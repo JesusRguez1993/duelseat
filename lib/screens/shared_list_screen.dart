@@ -23,7 +23,7 @@ class SharedListScreen extends StatefulWidget {
 
 class _SharedListScreenState extends State<SharedListScreen>
     with SingleTickerProviderStateMixin {
-  late final Stream<FoodList?> _list = Db.listStream(widget.listId);
+  late final Stream<FoodList?> _listStream = Db.listStream(widget.listId);
   late final Stream<List<Restaurant>> _restaurants =
       Db.listRestaurantsStream(widget.listId);
   late final Stream<List<Rating>> _ratings = Db.allListRatingsStream(widget.listId);
@@ -200,7 +200,7 @@ class _SharedListScreenState extends State<SharedListScreen>
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<FoodList?>(
-      stream: _list,
+      stream: _listStream,
       builder: (context, ls) {
         if (ls.hasError) return const MessageScaffold('No tienes acceso a esta lista.');
         if (ls.connectionState == ConnectionState.waiting) {
