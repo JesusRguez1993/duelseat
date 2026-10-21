@@ -1,0 +1,56 @@
+name: Deploy DEV
+
+# Cada push a main: analiza, testea, compila la web y la publica en
+# https://duelseat-dev.web.app junto con las reglas de Firestore.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Versiones
+        run: flutter --version
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Análisis
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Tests
+        run: flutter test
+
+      - name: Build web
+        run: flutter build web --release --dart-define=ENV=dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Deploy a Firebase (duelseat-dev)
+        env:
+          SA: ${{ secrets.FIREBASE_SA_DEV }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Falta el secret FIREBASE_SA_DEV en Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@latest deploy \
+            --only hosting,firestore:rules,firestore:indexes \
+            --project duelseat-dev --non-interactive --force

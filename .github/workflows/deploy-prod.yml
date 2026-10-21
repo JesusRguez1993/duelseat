@@ -1,0 +1,44 @@
+name: Deploy PROD
+
+# Manual: Actions > Deploy PROD > Run workflow.
+# Publica en https://duelseat-prod.web.app
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - run: flutter build web --release --dart-define=ENV=prod
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Deploy a Firebase (duelseat-prod)
+        env:
+          SA: ${{ secrets.FIREBASE_SA_PROD }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Falta el secret FIREBASE_SA_PROD en Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@latest deploy \
+            --only hosting,firestore:rules,firestore:indexes \
+            --project duelseat-prod --non-interactive --force

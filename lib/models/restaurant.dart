@@ -1,0 +1,115 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../logic/stats.dart';
+
+DateTime? tsToDate(Object? v) => v is Timestamp ? v.toDate() : null;
+
+/// Restaurante: en tus listas personales, en una lista compartida o propuesto en un duelo.
+class Restaurant {
+  final String id;
+  final String name;
+  final String zone;
+  final String cuisine;
+  final String notes;
+
+  /// 'pending' o 'visited'.
+  final String status;
+
+  /// Tu valoración (solo en listas personales). null = No aplica.
+  final Map<String, double?> scores;
+  final DateTime? visitedAt;
+  final DateTime? createdAt;
+
+  /// En listas compartidas y duelos: quién lo añadió / propuso.
+  final String? proposedBy;
+
+  /// En listas compartidas y duelos: quién lo ha valorado ya.
+  final List<String> ratedBy;
+
+  const Restaurant({
+    required this.id,
+    required this.name,
+    this.zone = '',
+    this.cuisine = '',
+    this.notes = '',
+    this.status = 'pending',
+    this.scores = const {},
+    this.visitedAt,
+    this.createdAt,
+    this.proposedBy,
+    this.ratedBy = const [],
+  });
+
+  bool get visited => status == 'visited';
+
+  double? get average => averageOf(scores.values);
+
+  String get subtitle =>
+      [zone, cuisine].where((s) => s.trim().isNotEmpty).join(' · ');
+
+  factory Restaurant.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data() ?? const <String, dynamic>{};
+    return Restaurant(
+      id: d.id,
+      name: (m['name'] ?? '').toString(),
+      zone: (m['zone'] ?? '').toString(),
+      cuisine: (m['cuisine'] ?? '').toString(),
+      notes: (m['notes'] ?? '').toString(),
+      status: (m['status'] ?? 'pending').toString(),
+      scores: parseScores(m['scores']),
+      visitedAt: tsToDate(m['visitedAt']),
+      createdAt: tsToDate(m['createdAt']),
+      proposedBy: m['proposedBy'] as String?,
+      ratedBy: List<String>.from((m['ratedBy'] as List?) ?? const []),
+    );
+  }
+}
+
+/// Datos que rellena el formulario de restaurante.
+class RestaurantDraft {
+  final String name;
+  final String zone;
+  final String cuisine;
+  final String notes;
+  final DateTime? visitedAt;
+
+  const RestaurantDraft({
+    required this.name,
+    this.zone = '',
+    this.cuisine = '',
+    this.notes = '',
+    this.visitedAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'zone': zone,
+        'cuisine': cuisine,
+        'notes': notes,
+        if (visitedAt != null) 'visitedAt': Timestamp.fromDate(visitedAt!),
+      };
+}
+
+/// Valoración de un miembro a un restaurante de una lista o duelo.
+class Rating {
+  final String restaurantId;
+  final String uid;
+  final Map<String, double?> scores;
+
+  const Rating({
+    required this.restaurantId,
+    required this.uid,
+    required this.scores,
+  });
+
+  double? get average => averageOf(scores.values);
+
+  factory Rating.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data() ?? const <String, dynamic>{};
+    return Rating(
+      restaurantId: (m['restaurantId'] ?? '').toString(),
+      uid: (m['uid'] ?? '').toString(),
+      scores: parseScores(m['scores']),
+    );
+  }
+}

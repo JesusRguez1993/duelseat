@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "duelseat-dev",
+    "dev": "duelseat-dev",
+    "prod": "duelseat-prod"
+  }
+}

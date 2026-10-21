@@ -1,0 +1,169 @@
+rules_version = '2';
+
+// Reglas de seguridad de DuelsEat.
+// Se despliegan automáticamente desde GitHub Actions (no editar en la consola).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ------------------------------------------------------------ Perfiles
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == userId
+        && request.resource.data.alias is string
+        && request.resource.data.alias.size() > 0
+        && request.resource.data.alias.size() <= 30;
+      allow delete: if signedIn() && me() == userId;
+
+      // Restaurantes personales: solo su dueño.
+      match /restaurants/{restaurantId} {
+        allow read, write: if signedIn() && me() == userId;
+      }
+    }
+
+    // ------------------------------------------------- Códigos de invitación
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    // ------------------------------------------ Listas compartidas y duelos
+    match /lists/{listId} {
+      function isMember() { return signedIn() && me() in resource.data.memberIds; }
+      function isOwner() { return signedIn() && resource.data.ownerId == me(); }
+      function isDuel() { return resource.data.type == 'duel'; }
+
+      function validNew() {
+        let d = request.resource.data;
+        return d.ownerId == me()
+          && d.memberIds == [me()]
+          && d.members.keys().hasOnly([me()])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && (d.type == 'shared' || (d.type == 'duel' && d.status == 'lobby'));
+      }
+
+      // Unirse con el código: solo se añade uno mismo. Duelos: solo en la sala
+      // de espera y como máximo 10.
+      function joining() {
+        let d = request.resource.data;
+        return signedIn()
+          && !(me() in resource.data.memberIds)
+          && changed().hasOnly(['memberIds', 'members'])
+          && d.memberIds.size() == resource.data.memberIds.size() + 1
+          && d.memberIds.hasAll(resource.data.memberIds)
+          && me() in d.memberIds
+          && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+          && (!isDuel() || (resource.data.status == 'lobby' && d.memberIds.size() <= 10));
+      }
+
+      function leaving() {
+        let d = request.resource.data;
+        return isMember() && !isOwner()
+          && changed().hasOnly(['memberIds', 'members'])
+          && d.memberIds.size() == resource.data.memberIds.size() - 1
+          && resource.data.memberIds.hasAll(d.memberIds)
+          && !(me() in d.memberIds)
+          && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+          && (!isDuel() || resource.data.status == 'lobby');
+      }
+
+      function ownerEdit() {
+        return isOwner() && (
+          (!isDuel() && changed().hasOnly(['name']))
+          || (isDuel() && resource.data.status == 'lobby'
+              && changed().hasOnly(['name', 'endMode', 'durationDays', 'perPerson',
+                                    'categories', 'prize', 'winBy']))
+        );
+      }
+
+      function starting() {
+        let d = request.resource.data;
+        return isOwner() && isDuel()
+          && resource.data.status == 'lobby'
+          && d.status == 'active'
+          && changed().hasOnly(['status', 'startedAt', 'endsAt'])
+          && resource.data.memberIds.size() >= 2
+          && (resource.data.endMode != 'date'
+              || (d.endsAt is timestamp && d.endsAt > request.time));
+      }
+
+      // Cualquier participante puede cerrar el duelo cuando se cumple la condición.
+      function finishing() {
+        return isMember() && isDuel()
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'finished'
+          && changed().hasOnly(['status', 'finishedAt'])
+          && (resource.data.endMode == 'count' || request.time >= resource.data.endsAt);
+      }
+
+      allow read: if isMember();
+      allow create: if signedIn() && validNew();
+      allow update: if joining() || leaving() || ownerEdit() || starting() || finishing();
+      allow delete: if isOwner();
+
+      function listData() {
+        return get(/databases/$(database)/documents/lists/$(listId)).data;
+      }
+      function listMember() { return signedIn() && me() in listData().memberIds; }
+      function editable() {
+        let l = listData();
+        return l.type == 'shared' || l.status == 'active';
+      }
+
+      // Restaurantes de la lista / propuestas del duelo.
+      match /restaurants/{restaurantId} {
+        allow read: if listMember();
+        allow create: if listMember() && editable()
+          && request.resource.data.proposedBy == me()
+          && request.resource.data.ratedBy == []
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0;
+        allow update: if listMember() && editable() && (
+          changed().size() == 0
+          // Marcarse como "ya he puntuado".
+          || (changed().hasOnly(['ratedBy'])
+              && request.resource.data.ratedBy.size() == resource.data.ratedBy.size() + 1
+              && request.resource.data.ratedBy.hasAll(resource.data.ratedBy)
+              && me() in request.resource.data.ratedBy)
+          // Editar datos: quien lo propuso (o cualquiera en listas compartidas).
+          || (!changed().hasAny(['proposedBy', 'ratedBy'])
+              && (resource.data.proposedBy == me() || listData().type == 'shared'))
+        );
+        allow delete: if listMember() && (
+          listData().ownerId == me()
+          || (resource.data.proposedBy == me() && editable())
+        );
+      }
+
+      // Notas: id = {restaurantId}_{uid}. En un duelo, cada uno solo ve las
+      // suyas hasta que termina.
+      match /ratings/{ratingId} {
+        function ratingRestaurant() { return ratingId.split('_')[0]; }
+        function ratingOwner() { return ratingId.split('_')[1]; }
+
+        allow read: if listMember() && (
+          resource.data.uid == me()
+          || listData().type == 'shared'
+          || listData().status == 'finished'
+        );
+        allow create, update: if listMember()
+          && ratingOwner() == me()
+          && request.resource.data.uid == me()
+          && request.resource.data.restaurantId == ratingRestaurant()
+          && request.resource.data.scores is map
+          && (listData().type == 'shared'
+              || (listData().status == 'active'
+                  && (listData().endMode == 'count' || request.time < listData().endsAt)));
+        allow delete: if listMember() && (
+          ratingOwner() == me()
+          || listData().ownerId == me()
+          || get(/databases/$(database)/documents/lists/$(listId)/restaurants/$(ratingRestaurant())).data.proposedBy == me()
+        );
+      }
+    }
+  }
+}

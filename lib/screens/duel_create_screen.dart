@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+
+import '../models/category.dart';
+import '../services/db.dart';
+import '../utils/format.dart';
+import '../widgets/common.dart';
+import 'duel_screen.dart';
+
+class DuelCreateScreen extends StatefulWidget {
+  const DuelCreateScreen({super.key});
+
+  @override
+  State<DuelCreateScreen> createState() => _DuelCreateScreenState();
+}
+
+class _DuelCreateScreenState extends State<DuelCreateScreen> {
+  final _name = TextEditingController();
+  final _prize = TextEditingController();
+  final _custom = TextEditingController();
+
+  String _endMode = 'date';
+  int _days = 30;
+  DateTime? _customEnd;
+  int _perPerson = 3;
+  String _winBy = 'others';
+  final Set<String> _selected = {for (final c in defaultCategories) c.id};
+  final List<RatingCategory> _customCats = [];
+  bool _busy = false;
+
+  static const _presets = [(7, '1 semana'), (14, '2 semanas'), (30, '1 mes'), (90, '3 meses')];
+  static const _prizeIdeas = ['Una cena', 'Unas copas', 'Un cine', 'Un brunch', 'Elegir el próximo sitio'];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _prize.dispose();
+    _custom.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickEnd() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _customEnd ?? now.add(const Duration(days: 30)),
+      firstDate: now.add(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (d == null) return;
+    setState(() {
+      _customEnd = d;
+      _days = DateTime(d.year, d.month, d.day)
+          .difference(DateTime(now.year, now.month, now.day))
+          .inDays
+          .clamp(1, 365)
+          .toInt();
+    });
+  }
+
+  void _addCustom() {
+    final name = _custom.text.trim();
+    if (name.isEmpty) return;
+    if (_customCats.length + _selected.length >= 15) {
+      showSnack(context, 'Máximo 15 apartados.');
+      return;
+    }
+    setState(() {
+      _customCats.add(RatingCategory('c${DateTime.now().millisecondsSinceEpoch}', name));
+      _custom.clear();
+    });
+  }
+
+  List<RatingCategory> get _categories => [
+        ...defaultCategories.where((c) => _selected.contains(c.id)),
+        ..._customCats,
+      ];
+
+  Future<void> _create() async {
+    final name = _name.text.trim();
+    final cats = _categories;
+    if (name.isEmpty) {
+      showSnack(context, 'Ponle un nombre al duelo.');
+      return;
+    }
+    if (cats.isEmpty) {
+      showSnack(context, 'Elige al menos un apartado para puntuar.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final id = await Db.createList(type: 'duel', name: name, extra: {
+        'status': 'lobby',
+        'endMode': _endMode,
+        'durationDays': _days,
+        'perPerson': _perPerson,
+        'categories': cats.map((c) => c.toMap()).toList(),
+        'prize': _prize.text.trim(),
+        'winBy': _winBy,
+      });
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => DuelScreen(listId: id)),
+      );
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, 'No se pudo crear: $e');
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final small = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: scheme.onSurfaceVariant);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nuevo duelo')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            children: [
+              TextField(
+                controller: _name,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre del duelo',
+                  hintText: 'Duelo de otoño, Batalla de las hamburguesas…',
+                ),
+              ),
+
+              const SectionTitle('¿Cuándo termina?'),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'date', label: Text('Por tiempo'), icon: Icon(Icons.timer_outlined)),
+                  ButtonSegment(value: 'count', label: Text('Por nº de sitios'), icon: Icon(Icons.restaurant)),
+                ],
+                selected: {_endMode},
+                onSelectionChanged: (s) => setState(() => _endMode = s.first),
+              ),
+              const SizedBox(height: 12),
+              if (_endMode == 'date') ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in _presets)
+                      ChoiceChip(
+                        label: Text(p.$2),
+                        selected: _customEnd == null && _days == p.$1,
+                        onSelected: (_) => setState(() {
+                          _customEnd = null;
+                          _days = p.$1;
+                        }),
+                      ),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.event, size: 18),
+                      label: Text(_customEnd == null ? 'Otra fecha' : 'Hasta el ${fmtDate(_customEnd)}'),
+                      selected: _customEnd != null,
+                      onSelected: (_) => _pickEnd(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('Durará $_days días desde que lo empecéis.', style: small),
+              ] else ...[
+                Row(
+                  children: [
+                    const Expanded(child: Text('Restaurantes que propone cada uno')),
+                    IconButton.outlined(
+                      onPressed: _perPerson > 1 ? () => setState(() => _perPerson--) : null,
+                      icon: const Icon(Icons.remove),
+                    ),
+                    SizedBox(
+                      width: 40,
+                      child: Text('$_perPerson',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton.outlined(
+                      onPressed: _perPerson < 20 ? () => setState(() => _perPerson++) : null,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                Text(
+                    'Termina cuando todos hayan propuesto los suyos y '
+                    'cada restaurante tenga la nota de todos.',
+                    style: small),
+              ],
+
+              const SectionTitle('Apartados a puntuar'),
+              Text('De 0 a 5 estrellas. Siempre se podrá marcar "No aplica".', style: small),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in defaultCategories)
+                    FilterChip(
+                      label: Text(c.name),
+                      tooltip: c.hint,
+                      selected: _selected.contains(c.id),
+                      onSelected: (s) => setState(() {
+                        if (s) {
+                          _selected.add(c.id);
+                        } else {
+                          _selected.remove(c.id);
+                        }
+                      }),
+                    ),
+                  for (final c in _customCats)
+                    InputChip(
+                      label: Text(c.name),
+                      selected: true,
+                      onDeleted: () => setState(() => _customCats.remove(c)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _custom,
+                      maxLength: 30,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => _addCustom(),
+                      decoration: const InputDecoration(
+                        labelText: 'Añadir apartado propio',
+                        hintText: 'Maridaje, Pan, Música…',
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(onPressed: _addCustom, icon: const Icon(Icons.add)),
+                ],
+              ),
+
+              const SectionTitle('Premio para el ganador'),
+              TextField(
+                controller: _prize,
+                maxLength: 80,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: '¿Qué se lleva quien gane?',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final idea in _prizeIdeas)
+                    ActionChip(
+                      label: Text(idea),
+                      onPressed: () => setState(() => _prize.text = idea),
+                    ),
+                ],
+              ),
+
+              const SectionTitle('¿Qué nota decide el ganador?'),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'others', label: Text('La de los demás')),
+                  ButtonSegment(value: 'all', label: Text('La total')),
+                ],
+                selected: {_winBy},
+                onSelectionChanged: (s) => setState(() => _winBy = s.first),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _winBy == 'others'
+                    ? 'Solo cuentan las notas que los demás ponen a tus restaurantes (las tuyas no).'
+                    : 'Cuentan todas las notas, incluida la que te pones a ti mismo.',
+                style: small,
+              ),
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                onPressed: _busy ? null : _create,
+                icon: const Icon(Icons.sports_mma),
+                label: const Text('Crear duelo'),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Después compartirás un código para que se unan. '
+                'Las condiciones no se pueden cambiar una vez empezado.',
+                textAlign: TextAlign.center,
+                style: small,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

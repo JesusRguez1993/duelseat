@@ -1,0 +1,500 @@
+import 'package:flutter/material.dart';
+
+import '../logic/duel_scoring.dart';
+import '../models/food_list.dart';
+import '../models/restaurant.dart';
+import '../services/db.dart';
+import '../utils/format.dart';
+import '../widgets/avatar.dart';
+import '../widgets/common.dart';
+import '../widgets/invite_card.dart';
+import 'duel_results_screen.dart';
+import 'rate_screen.dart';
+import 'restaurant_form_screen.dart';
+
+class DuelScreen extends StatefulWidget {
+  final String listId;
+  const DuelScreen({super.key, required this.listId});
+
+  @override
+  State<DuelScreen> createState() => _DuelScreenState();
+}
+
+class _DuelScreenState extends State<DuelScreen> {
+  late final Stream<FoodList?> _list = Db.listStream(widget.listId);
+  late final Stream<List<Restaurant>> _restaurants =
+      Db.listRestaurantsStream(widget.listId);
+  late final Stream<List<Rating>> _myRatings = Db.myListRatingsStream(widget.listId);
+  bool _finishing = false;
+
+  // ------------------------------------------------------------- Acciones
+
+  /// Cierra el duelo si ya se ha cumplido la condición de fin.
+  void _maybeFinish(FoodList l, List<Restaurant> rs) {
+    if (_finishing || !l.isActive) return;
+    final done = l.endMode == 'date'
+        ? l.timeExpired
+        : countModeComplete(
+            members: l.memberIds,
+            perPerson: l.perPerson,
+            restaurants: rs
+                .map((r) => ScoredRestaurant(r.id, r.proposedBy ?? '', r.ratedBy))
+                .toList(),
+          );
+    if (!done) return;
+    _finishing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await Db.finishDuel(l.id);
+      } catch (_) {
+        // Puede fallar si el reloj del dispositivo va adelantado; se reintenta luego.
+        Future.delayed(const Duration(seconds: 30), () => _finishing = false);
+      }
+    });
+  }
+
+  Future<void> _start(FoodList l) async {
+    final ok = await confirmDialog(
+      context,
+      title: '¡Que empiece el duelo!',
+      message: 'Sois ${l.memberIds.length}. Una vez empezado no podrá unirse '
+          'nadie más ni cambiar las condiciones.',
+      confirm: 'Empezar',
+    );
+    if (!ok) return;
+    try {
+      await Db.startDuel(l);
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo empezar: $e');
+    }
+  }
+
+  Future<void> _propose(FoodList l) async {
+    final draft = await Navigator.push<RestaurantDraft>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RestaurantFormScreen(
+          title: 'Proponer restaurante',
+          askDate: true,
+          submitLabel: 'Proponer',
+        ),
+      ),
+    );
+    if (draft == null) return;
+    try {
+      final id = await Db.addListRestaurant(l.id, draft, visited: true);
+      if (!mounted) return;
+      final rateNow = await confirmDialog(
+        context,
+        title: 'Propuesto 👌',
+        message: '¿Quieres puntuarlo ya? Tu nota es secreta hasta el final.',
+        confirm: 'Puntuar',
+      );
+      if (rateNow && mounted) {
+        await _rate(l, Restaurant(id: id, name: draft.name, proposedBy: Db.uid), null);
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo proponer: $e');
+    }
+  }
+
+  Future<void> _rate(FoodList l, Restaurant r, Rating? mine) async {
+    final scores = await Navigator.push<Map<String, double?>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RateScreen(
+          restaurantName: r.name,
+          categories: l.categories,
+          initial: mine?.scores,
+          note: '🤫 Nadie verá tu nota. Solo cuenta para los resultados finales.',
+        ),
+      ),
+    );
+    if (scores == null) return;
+    try {
+      await Db.saveListRating(l.id, r, scores);
+      if (mounted) showSnack(context, 'Nota guardada 🤫');
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo guardar (¿ha terminado el duelo?): $e');
+    }
+  }
+
+  Future<void> _editOrDelete(FoodList l, Restaurant r, String action) async {
+    if (action == 'edit') {
+      final draft = await Navigator.push<RestaurantDraft>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RestaurantFormScreen(
+              title: 'Editar propuesta', initial: r, askDate: true),
+        ),
+      );
+      if (draft != null) await Db.updateListRestaurant(l.id, r.id, draft.toMap());
+    } else if (action == 'delete') {
+      final ok = await confirmDialog(context,
+          title: 'Retirar propuesta',
+          message: 'Se borrará "${r.name}" y todas sus notas.',
+          confirm: 'Retirar',
+          destructive: true);
+      if (ok) await Db.deleteListRestaurant(l, r.id);
+    }
+  }
+
+  Future<void> _menu(FoodList l, String action) async {
+    switch (action) {
+      case 'leave':
+        final ok = await confirmDialog(context,
+            title: 'Salir del duelo',
+            message: 'Dejarás de participar en "${l.name}".',
+            confirm: 'Salir',
+            destructive: true);
+        if (!ok) return;
+        await Db.leaveList(l.id);
+        if (mounted) Navigator.pop(context);
+        break;
+      case 'delete':
+        final ok = await confirmDialog(context,
+            title: 'Eliminar duelo',
+            message: 'Se borrará "${l.name}" con todas sus propuestas y notas, para todos.',
+            confirm: 'Eliminar',
+            destructive: true);
+        if (!ok) return;
+        if (mounted) Navigator.pop(context);
+        await Db.deleteList(l);
+        break;
+      case 'help':
+        _showRules(l);
+        break;
+    }
+  }
+
+  void _showRules(FoodList l) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Reglas de este duelo',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              Text('• ${_endText(l)}'),
+              Text('• Gana ${l.winBy == 'all' ? 'la mejor nota total (incluida la propia)' : 'la mejor nota puesta por los demás'}.'),
+              const Text('• Hay que ir todos juntos a cada restaurante.'),
+              const Text('• Cada uno puntúa en secreto. Al terminar solo se ven las medias, nunca las notas de cada uno.'),
+              Text('• Apartados: ${l.categories.map((c) => c.name).join(', ')}.'),
+              if (l.prize.isNotEmpty) Text('• Premio: ${l.prize}.'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _endText(FoodList l) {
+    if (l.endMode == 'count') {
+      return 'Cada participante propone ${l.perPerson} restaurante${l.perPerson == 1 ? '' : 's'}; termina cuando todos estén puntuados por todos.';
+    }
+    if (l.endsAt != null) {
+      return 'Termina el ${fmtDate(l.endsAt)} (${fmtTimeLeft(l.endsAt!)}).';
+    }
+    return 'Durará ${l.durationDays} días desde que empiece.';
+  }
+
+  // ---------------------------------------------------------------- UI
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<FoodList?>(
+      stream: _list,
+      builder: (context, ls) {
+        if (ls.hasError) return const MessageScaffold('No tienes acceso a este duelo.');
+        if (ls.connectionState == ConnectionState.waiting) {
+          return const LoadingScaffold();
+        }
+        final l = ls.data;
+        if (l == null) return const MessageScaffold('Este duelo ya no existe.');
+        final me = Db.uid;
+        return StreamBuilder<List<Restaurant>>(
+          stream: _restaurants,
+          builder: (context, rs) {
+            final restaurants = rs.data ?? const <Restaurant>[];
+            if (rs.hasData) _maybeFinish(l, restaurants);
+            final mine = restaurants.where((r) => r.proposedBy == me).length;
+            final canPropose =
+                l.isActive && (l.endMode == 'date' || mine < l.perPerson);
+            return Scaffold(
+              appBar: AppBar(
+                title: Text(l.name),
+                actions: [
+                  PopupMenuButton<String>(
+                    onSelected: (a) => _menu(l, a),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'help', child: Text('Ver reglas')),
+                      if (l.ownerId != me && l.isLobby)
+                        const PopupMenuItem(value: 'leave', child: Text('Salir del duelo')),
+                      if (l.ownerId == me)
+                        const PopupMenuItem(value: 'delete', child: Text('Eliminar duelo')),
+                    ],
+                  ),
+                ],
+              ),
+              floatingActionButton: canPropose
+                  ? FloatingActionButton.extended(
+                      heroTag: 'fab-duel',
+                      onPressed: () => _propose(l),
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Proponer'),
+                    )
+                  : null,
+              body: StreamBuilder<List<Rating>>(
+                stream: _myRatings,
+                builder: (context, rt) {
+                  final myRatings = {
+                    for (final x in rt.data ?? const <Rating>[]) x.restaurantId: x
+                  };
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+                        children: [
+                          _header(l),
+                          if (l.isLobby) ..._lobby(l, me),
+                          if (l.isActive) ..._progress(l, restaurants),
+                          if (l.isFinished) _finishedCard(l),
+                          if (!l.isLobby) ...[
+                            SectionTitle('Restaurantes (${restaurants.length})'),
+                            if (restaurants.isEmpty)
+                              EmptyState(
+                                emoji: '🍽️',
+                                title: 'Aún no hay propuestas',
+                                message: l.isActive
+                                    ? 'Pulsa "Proponer" cuando hayáis ido a uno de tus sitios.'
+                                    : 'No se propuso ningún restaurante.',
+                                inList: true,
+                              ),
+                            for (final r in _sorted(restaurants))
+                              _restaurantTile(l, r, myRatings[r.id], me),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  List<Restaurant> _sorted(List<Restaurant> rs) => [...rs]
+    ..sort((a, b) => (b.visitedAt ?? b.createdAt ?? DateTime(2000))
+        .compareTo(a.visitedAt ?? a.createdAt ?? DateTime(2000)));
+
+  Widget _header(FoodList l) {
+    final scheme = Theme.of(context).colorScheme;
+    final (label, color) = switch (l.status) {
+      'active' => ('🔥 En marcha', scheme.primary),
+      'finished' => ('🏁 Terminado', scheme.tertiary),
+      _ => ('⏳ Esperando participantes', scheme.secondary),
+    };
+    return Card(
+      color: scheme.primaryContainer.withValues(alpha: 0.5),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 8),
+            Text(l.members.values.join('  vs  '),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            if (l.prize.isNotEmpty)
+              Text('🏆 Premio: ${l.prize}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text('⏱️ ${_endText(l)}'),
+            Text('⚖️ Gana ${l.winBy == 'all' ? 'la mejor nota total' : 'la mejor nota de los demás'}'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final c in l.categories)
+                  Chip(
+                    label: Text(c.name, style: const TextStyle(fontSize: 12)),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _lobby(FoodList l, String me) {
+    final isOwner = l.ownerId == me;
+    return [
+      InviteCard(
+        code: l.inviteCode,
+        text: 'Compártelo para que se unan (máximo 10).',
+      ),
+      SectionTitle('Participantes (${l.memberIds.length}/10)'),
+      for (final uid in l.memberIds)
+        Card(
+          child: ListTile(
+            leading: UserAvatar(uid: uid, name: l.alias(uid)),
+            title: Text(l.alias(uid)),
+            trailing: uid == l.ownerId ? const Text('Creador') : null,
+          ),
+        ),
+      const SizedBox(height: 16),
+      if (isOwner)
+        FilledButton.icon(
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+          onPressed: l.memberIds.length >= 2 ? () => _start(l) : null,
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: Text(l.memberIds.length >= 2
+              ? 'Empezar el duelo'
+              : 'Necesitas al menos un rival'),
+        )
+      else
+        Text(
+          'Esperando a que ${l.alias(l.ownerId)} empiece el duelo…',
+          textAlign: TextAlign.center,
+        ),
+    ];
+  }
+
+  List<Widget> _progress(FoodList l, List<Restaurant> rs) {
+    return [
+      const SectionTitle('Marcador de progreso'),
+      Card(
+        child: Column(
+          children: [
+            for (final uid in l.memberIds)
+              ListTile(
+                leading: UserAvatar(uid: uid, name: l.alias(uid)),
+                title: Text(l.alias(uid)),
+                subtitle: Text(_progressText(l, rs, uid)),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  String _progressText(FoodList l, List<Restaurant> rs, String uid) {
+    final proposed = rs.where((r) => r.proposedBy == uid).length;
+    final toRate = rs.where((r) => !r.ratedBy.contains(uid)).length;
+    final p = l.endMode == 'count'
+        ? '$proposed/${l.perPerson} propuestos'
+        : '$proposed propuesto${proposed == 1 ? '' : 's'}';
+    return toRate == 0 ? '$p · todo puntuado ✅' : '$p · le faltan $toRate por puntuar';
+  }
+
+  Widget _finishedCard(FoodList l) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Text('🏁', style: TextStyle(fontSize: 48)),
+            const SizedBox(height: 8),
+            Text('¡Duelo terminado!',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: scheme.onTertiaryContainer)),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => DuelResultsScreen(duel: l)),
+              ),
+              icon: const Icon(Icons.emoji_events),
+              label: const Text('Ver resultados'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _restaurantTile(FoodList l, Restaurant r, Rating? mine, String me) {
+    final scheme = Theme.of(context).colorScheme;
+    final isMine = r.proposedBy == me;
+    final sub = [
+      'Propuesto por ${isMine ? 'ti' : l.alias(r.proposedBy ?? '')}',
+      if (r.visitedAt != null) fmtDate(r.visitedAt),
+      if (r.subtitle.isNotEmpty) r.subtitle,
+    ].join(' · ');
+    final status = '${r.ratedBy.length}/${l.memberIds.length} han puntuado';
+
+    Widget trailing;
+    if (l.isActive) {
+      trailing = mine != null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ScoreBadge(mine.average),
+                Text('Tu nota', style: TextStyle(fontSize: 11, color: scheme.outline)),
+              ],
+            )
+          : FilledButton.tonal(
+              onPressed: () => _rate(l, r, null),
+              child: const Text('Puntuar'),
+            );
+    } else {
+      trailing = ScoreBadge(mine?.average);
+    }
+
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('$sub\n$status'),
+        isThreeLine: true,
+        onTap: l.isActive ? () => _rate(l, r, mine) : null,
+        onLongPress: isMine && l.isActive
+            ? () async {
+                final action = await showModalBottomSheet<String>(
+                  context: context,
+                  showDragHandle: true,
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.edit_outlined),
+                          title: const Text('Editar propuesta'),
+                          onTap: () => Navigator.pop(ctx, 'edit'),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.delete_outline),
+                          title: const Text('Retirar propuesta'),
+                          onTap: () => Navigator.pop(ctx, 'delete'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+                if (action != null) await _editOrDelete(l, r, action);
+              }
+            : null,
+        trailing: trailing,
+      ),
+    );
+  }
+}
