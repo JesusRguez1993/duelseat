@@ -21,7 +21,7 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: bash tool/ci_analyze.sh
       - run: flutter test
       - run: flutter build web --release --dart-define=ENV=prod
 

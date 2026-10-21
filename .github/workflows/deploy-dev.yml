@@ -22,20 +22,21 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Versiones
-        run: flutter --version
-
       - name: Dependencias
-        run: flutter pub get
+        run: |
+          flutter pub get
+          echo "::notice::$(flutter --version | head -1) | $(flutter pub deps --style=compact | grep -E '^- (firebase_core|firebase_auth|cloud_firestore|image_picker) ' | tr '\n' ' ')"
 
       - name: Análisis
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: bash tool/ci_analyze.sh
 
       - name: Tests
-        run: flutter test
+        run: |
+          flutter test --reporter expanded > test.txt 2>&1 || { grep -E "Error|Expected|Actual|FAILED|\[E\]" test.txt | head -20 | sed 's/^/::error::/'; cat test.txt; exit 1; }
 
       - name: Build web
-        run: flutter build web --release --dart-define=ENV=dev
+        run: |
+          flutter build web --release --dart-define=ENV=dev > build.txt 2>&1 || { grep -E "Error|error" build.txt | head -20 | sed 's/^/::error::/'; cat build.txt; exit 1; }
 
       - uses: actions/setup-node@v5
         with:
