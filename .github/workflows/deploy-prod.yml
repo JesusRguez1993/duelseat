@@ -41,4 +41,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx -y firebase-tools@latest deploy \
             --only hosting,firestore:rules,firestore:indexes \
-            --project duelseat-prod --non-interactive --force
+            --project duelseat-prod --non-interactive --force > deploy.txt 2>&1 \
+            || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat deploy.txt; exit 1; }
+          cat deploy.txt
+          grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true
