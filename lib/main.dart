@@ -20,8 +20,8 @@ class DuelsEatApp extends StatelessWidget {
     return MaterialApp(
       title: 'DuelsEat',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(),
+      themeMode: ThemeMode.light,
       locale: const Locale('es', 'ES'),
       supportedLocales: const [Locale('es', 'ES')],
       localizationsDelegates: const [

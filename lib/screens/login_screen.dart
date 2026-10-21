@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -69,99 +70,124 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     return Scaffold(
+      backgroundColor: AppColors.aubergine,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('⚔️🍽️',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 56)),
-                const SizedBox(height: 8),
-                Text('DuelsEat',
+                Center(
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: AppColors.peach,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: const Icon(Icons.restaurant_menu_rounded,
+                        size: 40, color: AppColors.aubergine),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text('DuelsEat',
                     textAlign: TextAlign.center,
-                    style: t.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: scheme.primary,
-                        letterSpacing: -1)),
+                    style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.5)),
                 const SizedBox(height: 8),
-                Text(
+                const Text(
                   'Apunta restaurantes, valóralos y reta a los tuyos: '
                   '¿quién elige mejor dónde comer?',
                   textAlign: TextAlign.center,
-                  style: t.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 16, color: Color(0xCCFFFFFF), height: 1.4),
                 ),
-                const SizedBox(height: 32),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16)),
-                  onPressed: _busy ? null : () => _run(AuthService.signInWithGoogle),
-                  icon: const Icon(Icons.account_circle),
-                  label: const Text('Continuar con Google'),
-                ),
-                const SizedBox(height: 24),
-                Row(children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('o con tu email', style: t.bodySmall),
+                const SizedBox(height: 28),
+                Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
                   ),
-                  const Expanded(child: Divider()),
-                ]),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(
-                      labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _password,
-                  obscureText: true,
-                  autofillHints: const [AutofillHints.password],
-                  onSubmitted: (_) => _submitEmail(),
-                  decoration: const InputDecoration(
-                      labelText: 'Contraseña', prefixIcon: Icon(Icons.lock_outline)),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: scheme.error)),
-                ],
-                const SizedBox(height: 16),
-                FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14)),
-                  onPressed: _busy ? null : _submitEmail,
-                  child: _busy
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(_register ? 'Crear cuenta' : 'Entrar'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _register = !_register;
-                            _error = null;
-                          }),
-                  child: Text(_register
-                      ? '¿Ya tienes cuenta? Entra'
-                      : '¿No tienes cuenta? Créala'),
-                ),
-                if (!_register)
-                  TextButton(
-                    onPressed: _busy ? null : _forgot,
-                    child: const Text('He olvidado mi contraseña'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _busy ? null : () => _run(AuthService.signInWithGoogle),
+                        icon: const Icon(Icons.account_circle_outlined),
+                        label: const Text('Continuar con Google'),
+                      ),
+                      const SizedBox(height: 18),
+                      const Row(children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('o con tu email',
+                              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                        ),
+                        Expanded(child: Divider()),
+                      ]),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                            labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _password,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => _submitEmail(),
+                        decoration: const InputDecoration(
+                            labelText: 'Contraseña',
+                            prefixIcon: Icon(Icons.lock_outline_rounded)),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(_error!, style: TextStyle(color: scheme.error)),
+                      ],
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.peach,
+                          foregroundColor: AppColors.aubergine,
+                        ),
+                        onPressed: _busy ? null : _submitEmail,
+                        child: _busy
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(_register ? 'Crear cuenta' : 'Entrar'),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                  _register = !_register;
+                                  _error = null;
+                                }),
+                        child: Text(_register
+                            ? '¿Ya tienes cuenta? Entra'
+                            : '¿No tienes cuenta? Créala'),
+                      ),
+                      if (!_register)
+                        TextButton(
+                          onPressed: _busy ? null : _forgot,
+                          child: const Text('He olvidado mi contraseña'),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

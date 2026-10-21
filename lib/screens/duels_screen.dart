@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/food_list.dart';
+import '../services/auth_service.dart';
 import '../services/db.dart';
+import '../theme.dart';
 import '../utils/format.dart';
-import '../widgets/common.dart';
+import '../widgets/avatar.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
 import 'join_flow.dart';
@@ -18,87 +20,98 @@ class DuelsScreen extends StatefulWidget {
 class _DuelsScreenState extends State<DuelsScreen> {
   late final Stream<List<FoodList>> _stream = Db.myListsStream();
 
+  /// null = elegir automáticamente la primera sección con duelos.
+  String? _filter;
+
   void _create() => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const DuelCreateScreen()),
       );
 
+  void _open(FoodList d) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DuelScreen(listId: d.id)),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Duelos'),
-        actions: [
-          IconButton(
-            tooltip: '¿Cómo funciona?',
-            icon: const Icon(Icons.help_outline),
-            onPressed: () => showHowItWorks(context),
-          ),
-          IconButton(
-            tooltip: 'Unirme con código',
-            icon: const Icon(Icons.group_add_outlined),
-            onPressed: () => joinWithCodeFlow(context),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-duels',
         onPressed: _create,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Nuevo duelo'),
       ),
       body: StreamBuilder<List<FoodList>>(
         stream: _stream,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final duels = snap.data!.where((l) => l.isDuel).toList()
+          final loading = !snap.hasData && !snap.hasError;
+          final duels = (snap.data ?? const <FoodList>[]).where((l) => l.isDuel).toList()
             ..sort((a, b) => (b.createdAt ?? DateTime.now())
                 .compareTo(a.createdAt ?? DateTime.now()));
-          if (duels.isEmpty) {
-            return EmptyState(
-              emoji: '⚔️',
-              title: 'Aún no tienes duelos',
-              message: 'Reta a tu pareja o a tus amigos: cada uno propone '
-                  'restaurantes, todos los puntuáis en secreto y al final '
-                  'se ve quién elige mejor.',
-              action: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    onPressed: _create,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Crear duelo'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => joinWithCodeFlow(context),
-                    icon: const Icon(Icons.group_add_outlined),
-                    label: const Text('Tengo un código'),
-                  ),
-                ],
-              ),
-            );
-          }
-          final active = duels.where((d) => d.isActive).toList();
-          final lobby = duels.where((d) => d.isLobby).toList();
-          final finished = duels.where((d) => d.isFinished).toList();
+          final groups = <String, List<FoodList>>{
+            'active': duels.where((d) => d.isActive).toList(),
+            'lobby': duels.where((d) => d.isLobby).toList(),
+            'finished': duels.where((d) => d.isFinished).toList(),
+          };
+          final filter = _filter ??
+              groups.entries
+                  .firstWhere((e) => e.value.isNotEmpty,
+                      orElse: () => const MapEntry('active', <FoodList>[]))
+                  .key;
+          final shown = groups[filter]!;
+
           return ListView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+            padding: EdgeInsets.zero,
             children: [
-              if (active.isNotEmpty) ...[
-                const SectionTitle('En marcha'),
-                for (final d in active) _DuelTile(d),
-              ],
-              if (lobby.isNotEmpty) ...[
-                const SectionTitle('Esperando participantes'),
-                for (final d in lobby) _DuelTile(d),
-              ],
-              if (finished.isNotEmpty) ...[
-                const SectionTitle('Terminados'),
-                for (final d in finished) _DuelTile(d),
-              ],
+              _Header(
+                counts: {for (final e in groups.entries) e.key: e.value.length},
+                selected: filter,
+                onSelect: (f) => setState(() => _filter = f),
+                onJoin: () => joinWithCodeFlow(context),
+                onHelp: () => showHowItWorks(context),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -56),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (snap.hasError)
+                            _WhiteBox(child: Text('Error: ${snap.error}'))
+                          else if (loading)
+                            const _WhiteBox(
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (duels.isEmpty)
+                            _EmptyDuels(onCreate: _create, onJoin: () => joinWithCodeFlow(context))
+                          else if (shown.isEmpty)
+                            _WhiteBox(
+                              child: Text(
+                                switch (filter) {
+                                  'active' => 'No tienes duelos en marcha.',
+                                  'lobby' => 'Ningún duelo esperando rivales.',
+                                  _ => 'Aún no has terminado ningún duelo.',
+                                },
+                                style: const TextStyle(color: AppColors.muted),
+                              ),
+                            )
+                          else
+                            for (final d in shown)
+                              d.isActive
+                                  ? _ActiveDuelCard(duel: d, onTap: () => _open(d))
+                                  : _CompactDuelTile(duel: d, onTap: () => _open(d)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 40),
             ],
           );
         },
@@ -107,38 +120,408 @@ class _DuelsScreenState extends State<DuelsScreen> {
   }
 }
 
-class _DuelTile extends StatelessWidget {
-  final FoodList d;
-  const _DuelTile(this.d);
+class _Header extends StatelessWidget {
+  final Map<String, int> counts;
+  final String selected;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onJoin;
+  final VoidCallback onHelp;
 
-  String get _status {
-    if (d.isLobby) return 'Esperando a que empiece';
-    if (d.isFinished) return 'Terminado · ver resultados';
-    if (d.endMode == 'date' && d.endsAt != null) {
-      return 'Hasta el ${fmtDate(d.endsAt)} · ${fmtTimeLeft(d.endsAt!)}';
-    }
-    return '${d.perPerson} restaurantes por persona';
-  }
+  const _Header({
+    required this.counts,
+    required this.selected,
+    required this.onSelect,
+    required this.onJoin,
+    required this.onHelp,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final emoji = d.isFinished ? '🏁' : (d.isLobby ? '⏳' : '🔥');
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: scheme.primaryContainer,
-          child: Text(emoji, style: const TextStyle(fontSize: 20)),
+    final user = AuthService.user;
+    const labels = {'active': 'Activos', 'lobby': 'Esperando', 'finished': 'Terminados'};
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.aubergine,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 86),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Duelos',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      _RoundIconButton(
+                        icon: Icons.help_outline_rounded,
+                        tooltip: '¿Cómo funciona?',
+                        onPressed: onHelp,
+                      ),
+                      const SizedBox(width: 8),
+                      _RoundIconButton(
+                        icon: Icons.group_add_outlined,
+                        tooltip: 'Unirme con código',
+                        onPressed: onJoin,
+                      ),
+                      const SizedBox(width: 8),
+                      if (user != null)
+                        UserAvatar(uid: user.uid, name: user.displayName ?? '', radius: 22),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final e in labels.entries)
+                        _FilterPill(
+                          label: '${e.value} · ${counts[e.key] ?? 0}',
+                          selected: selected == e.key,
+                          onTap: () => onSelect(e.key),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${d.members.values.join(' vs ')}\n$_status'),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => DuelScreen(listId: d.id)),
+      ),
+    );
+  }
+}
+
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  const _RoundIconButton({required this.icon, required this.tooltip, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.14),
+        foregroundColor: Colors.white,
+        fixedSize: const Size(44, 44),
+      ),
+      icon: Icon(icon, size: 21),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _FilterPill({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? AppColors.aubergine : Colors.white,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              fontSize: 14,
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _WhiteBox extends StatelessWidget {
+  final Widget child;
+  const _WhiteBox({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: const [
+            BoxShadow(color: Color(0x292A1533), blurRadius: 40, offset: Offset(0, 16)),
+          ],
+        ),
+        child: child,
+      );
+}
+
+class _ActiveDuelCard extends StatelessWidget {
+  final FoodList duel;
+  final VoidCallback onTap;
+  const _ActiveDuelCard({required this.duel, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = duel;
+    final time = d.endMode == 'date' && d.endsAt != null
+        ? fmtTimeLeft(d.endsAt!).replaceFirst('quedan ', '').replaceFirst('queda ', '')
+        : '${d.perPerson} por cabeza';
+    final members = d.memberIds.take(5).toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(color: Color(0x292A1533), blurRadius: 40, offset: Offset(0, 16)),
+              ],
+              color: Colors.white,
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      height: 40,
+                      width: 40.0 + (members.length - 1) * 28,
+                      child: Stack(
+                        children: [
+                          for (var i = 0; i < members.length; i++)
+                            Positioned(
+                              left: i * 28.0,
+                              child: Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: const BoxDecoration(
+                                    color: Colors.white, shape: BoxShape.circle),
+                                child: UserAvatar(
+                                    uid: members[i], name: d.alias(members[i]), radius: 17.5),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.mintSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(time,
+                          style: const TextStyle(
+                              color: AppColors.mintInk,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(d.name,
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+                const SizedBox(height: 4),
+                Text(d.members.values.join(' vs '),
+                    style: const TextStyle(color: AppColors.muted)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _InfoTile(
+                        label: 'Premio',
+                        value: d.prize.isEmpty ? 'La gloria' : d.prize,
+                        background: AppColors.peachSoft,
+                        labelColor: AppColors.peachInk,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _InfoTile(
+                        label: d.endMode == 'date' ? 'Termina' : 'Sitios',
+                        value: d.endMode == 'date'
+                            ? fmtDate(d.endsAt)
+                            : '${d.perPerson} cada uno',
+                        background: AppColors.lavender,
+                        labelColor: AppColors.lavenderInk,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton(onPressed: onTap, child: const Text('Abrir duelo')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color background;
+  final Color labelColor;
+  const _InfoTile({
+    required this.label,
+    required this.value,
+    required this.background,
+    required this.labelColor,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 12, color: labelColor)),
+            const SizedBox(height: 2),
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+}
+
+class _CompactDuelTile extends StatelessWidget {
+  final FoodList duel;
+  final VoidCallback onTap;
+  const _CompactDuelTile({required this.duel, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = duel;
+    final lobby = d.isLobby;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.border),
+              boxShadow: const [
+                BoxShadow(color: Color(0x142A1533), blurRadius: 24, offset: Offset(0, 8)),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: lobby ? AppColors.lavender : AppColors.peachSoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    lobby ? Icons.schedule_rounded : Icons.emoji_events_outlined,
+                    color: lobby ? AppColors.aubergineSoft : const Color(0xFFB4532A),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      Text(
+                        lobby
+                            ? 'Esperando · ${d.memberIds.length} de 10 · ${d.inviteCode}'
+                            : 'Terminado · ver resultados',
+                        style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyDuels extends StatelessWidget {
+  final VoidCallback onCreate;
+  final VoidCallback onJoin;
+  const _EmptyDuels({required this.onCreate, required this.onJoin});
+
+  @override
+  Widget build(BuildContext context) {
+    return _WhiteBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.peachSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Icon(Icons.restaurant_menu_rounded,
+                size: 32, color: Color(0xFFB4532A)),
+          ),
+          const SizedBox(height: 16),
+          const Text('Aún no tienes duelos',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text(
+            'Reta a tu pareja o a tus amigos: cada uno propone restaurantes, '
+            'todos los puntuáis en secreto y al final se ve quién elige mejor.',
+            style: TextStyle(color: AppColors.muted, height: 1.4),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(onPressed: onCreate, child: const Text('Crear mi primer duelo')),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: onJoin, child: const Text('Tengo un código')),
+        ],
       ),
     );
   }
@@ -147,7 +530,6 @@ class _DuelTile extends StatelessWidget {
 void showHowItWorks(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
@@ -186,7 +568,12 @@ class _Step extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(radius: 14, child: Text(n)),
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: AppColors.peach,
+            foregroundColor: AppColors.aubergine,
+            child: Text(n, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
