@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../firebase_options.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -188,6 +189,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
+                const Text('Versión $kBuild',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0x80FFFFFF), fontSize: 12)),
               ],
             ),
           ),

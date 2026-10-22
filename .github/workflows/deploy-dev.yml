@@ -36,7 +36,8 @@ jobs:
 
       - name: Build web
         run: |
-          flutter build web --release --dart-define=ENV=dev > build.txt 2>&1 || { grep -E "Error|error" build.txt | head -20 | sed 's/^/::error::/'; cat build.txt; exit 1; }
+          flutter build web --release --dart-define=ENV=dev --dart-define=BUILD=${GITHUB_SHA::7} > build.txt 2>&1 || { grep -E "Error|error" build.txt | head -20 | sed 's/^/::error::/'; cat build.txt; exit 1; }
+          cp tool/kill_service_worker.js build/web/flutter_service_worker.js
 
       - uses: actions/setup-node@v5
         with:

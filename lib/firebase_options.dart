@@ -5,6 +5,9 @@ const String kEnv = String.fromEnvironment('ENV', defaultValue: 'dev');
 
 bool get isProd => kEnv == 'prod';
 
+/// Commit con el que se compiló (lo pone GitHub Actions).
+const String kBuild = String.fromEnvironment('BUILD', defaultValue: 'local');
+
 /// Configuración de Firebase. Estas claves no son secretas:
 /// la seguridad la dan las reglas de Firestore.
 class DefaultFirebaseOptions {

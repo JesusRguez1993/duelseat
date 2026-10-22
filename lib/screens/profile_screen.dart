@@ -124,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('DuelsEat v0.1 · ${isProd ? 'producción' : 'pruebas'}',
+                  Text('DuelsEat v0.2 · ${isProd ? 'producción' : 'pruebas'} · versión $kBuild',
                       textAlign: TextAlign.center, style: t.bodySmall),
                 ],
               ),
