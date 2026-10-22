@@ -10,6 +10,7 @@ import '../utils/format.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
+import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 
@@ -99,6 +100,10 @@ class _SharedListScreenState extends State<SharedListScreen>
                   if (r.notes.isNotEmpty) r.notes,
                 ].join('\n')),
               ),
+              if (RestaurantContact.hasAny(r)) ...[
+                const Divider(),
+                RestaurantContact(r),
+              ],
               if (ratings.isNotEmpty) ...[
                 const Divider(),
                 for (final x in ratings)

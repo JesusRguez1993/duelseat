@@ -8,7 +8,9 @@ import 'shared_list_screen.dart';
 
 /// Listas compartidas (con la pareja, amigos…).
 class ListsScreen extends StatefulWidget {
-  const ListsScreen({super.key});
+  /// Dentro de otra pantalla (sin barra superior propia).
+  final bool embedded;
+  const ListsScreen({super.key, this.embedded = false});
 
   @override
   State<ListsScreen> createState() => _ListsScreenState();
@@ -38,7 +40,8 @@ class _ListsScreenState extends State<ListsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      appBar: widget.embedded ? null : AppBar(
         title: const Text('Listas compartidas'),
         actions: [
           IconButton(
@@ -49,9 +52,9 @@ class _ListsScreenState extends State<ListsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-lists',
+        heroTag: widget.embedded ? null : 'fab-lists',
         onPressed: _create,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.playlist_add_rounded),
         label: const Text('Nueva lista'),
       ),
       body: StreamBuilder<List<FoodList>>(

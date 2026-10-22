@@ -6,34 +6,64 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="DuelsEat: apunta restaurantes, valóralos y reta a los tuyos en duelos.">
-  <meta name="theme-color" content="#D9480F">
+  <meta name="theme-color" content="#2A1533">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="DuelsEat">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <link rel="icon" type="image/png" href="favicon.png"/>
   <title>DuelsEat</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    body { margin: 0; background: #FFF8F4; }
+    html, body { margin: 0; height: 100%; background: #2A1533; }
     #splash {
       position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      font-family: system-ui, -apple-system, sans-serif; color: #D9480F;
+      align-items: center; justify-content: center; gap: 28px;
+      font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: #FFFFFF; transition: opacity .25s ease;
     }
-    #splash .e { font-size: 56px; }
-    #splash .t { font-size: 28px; font-weight: 900; margin-top: 8px; }
+    #splash .name { font-size: 56px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; }
+    #splash .name span { color: #FFB08A; }
+    #splash .tag { font-size: 15px; color: rgba(255,255,255,.7); margin-top: -16px; }
+    #splash svg { width: 132px; height: 132px; overflow: visible; }
+    #splash svg g { transform-box: view-box; }
+    #splash .fork  { transform-origin: 32px 118px; animation: forkHit 1.1s cubic-bezier(.5,0,.3,1) infinite; }
+    #splash .spoon { transform-origin: 88px 118px; animation: spoonHit 1.1s cubic-bezier(.5,0,.3,1) infinite; }
+    #splash .spark { transform-origin: 60px 20px; animation: spark 1.1s ease-out infinite; opacity: 0; }
+    @keyframes forkHit  { 0%,45%,100% { transform: rotate(-30deg); } 60% { transform: rotate(9deg); } 72% { transform: rotate(-3deg); } }
+    @keyframes spoonHit { 0%,45%,100% { transform: rotate(30deg); } 60% { transform: rotate(-9deg); } 72% { transform: rotate(3deg); } }
+    @keyframes spark { 0%,56% { opacity: 0; transform: scale(.4); } 62% { opacity: 1; transform: scale(1.1); } 85%,100% { opacity: 0; transform: scale(1.4); } }
+    @media (prefers-reduced-motion: reduce) { #splash .fork, #splash .spoon, #splash .spark { animation: none; } }
   </style>
 </head>
 <body>
-  <div id="splash"><div class="e">⚔️🍽️</div><div class="t">DuelsEat</div></div>
+  <div id="splash" role="status" aria-label="Cargando DuelsEat">
+    <div class="name">Duels<span>Eat</span></div>
+    <div class="tag">¿Quién elige mejor dónde comer?</div>
+    <svg viewBox="0 0 120 130" aria-hidden="true">
+      <g class="spark" stroke="#6FD6B8" stroke-width="5" stroke-linecap="round">
+        <path d="M60 4 V-8 M46 8 L38 -2 M74 8 L82 -2 M44 20 H34 M76 20 H86"/>
+      </g>
+      <g class="fork" fill="#FFB08A">
+        <rect x="28" y="56" width="8" height="64" rx="4"/>
+        <rect x="19" y="46" width="26" height="13" rx="5"/>
+        <rect x="19" y="18" width="5.5" height="32" rx="2.75"/>
+        <rect x="29.25" y="18" width="5.5" height="32" rx="2.75"/>
+        <rect x="39.5" y="18" width="5.5" height="32" rx="2.75"/>
+      </g>
+      <g class="spoon" fill="#6FD6B8">
+        <ellipse cx="88" cy="36" rx="14" ry="19"/>
+        <rect x="84" y="52" width="8" height="68" rx="4"/>
+      </g>
+    </svg>
+  </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var s = document.getElementById('splash');
-      if (s) s.remove();
+      if (s) { s.style.opacity = '0'; setTimeout(function () { s.remove(); }, 260); }
     });
   </script>
   <script src="flutter_bootstrap.js" async></script>

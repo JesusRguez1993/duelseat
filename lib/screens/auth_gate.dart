@@ -7,6 +7,7 @@ import '../services/db.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 import 'profile_edit_screen.dart';
+import '../widgets/brand_splash.dart';
 
 /// Login -> (primera vez) crear perfil -> app.
 class AuthGate extends StatelessWidget {
@@ -18,7 +19,7 @@ class AuthGate extends StatelessWidget {
       stream: AuthService.changes,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const BrandSplash();
         }
         final user = snap.data;
         if (user == null) return const LoginScreen();
@@ -38,6 +39,7 @@ class _ProfileGate extends StatefulWidget {
 
 class _ProfileGateState extends State<_ProfileGate> {
   late final Stream<UserProfile?> _stream = Db.profileStream(widget.uid);
+  bool _synced = false;
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +68,14 @@ class _ProfileGateState extends State<_ProfileGate> {
           );
         }
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const BrandSplash();
         }
-        if (snap.data == null) return const ProfileEditScreen(firstTime: true);
+        final profile = snap.data;
+        if (profile == null) return const ProfileEditScreen(firstTime: true);
+        if (!_synced) {
+          _synced = true;
+          Db.ensureSearchFields(profile).catchError((_) {});
+        }
         return const HomeShell();
       },
     );

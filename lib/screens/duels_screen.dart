@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/food_list.dart';
-import '../services/auth_service.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
@@ -137,7 +136,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService.user;
     const labels = {'active': 'Activos', 'lobby': 'Esperando', 'finished': 'Terminados'};
     return Container(
       decoration: const BoxDecoration(
@@ -178,9 +176,7 @@ class _Header extends StatelessWidget {
                         tooltip: 'Unirme con código',
                         onPressed: onJoin,
                       ),
-                      const SizedBox(width: 8),
-                      if (user != null)
-                        UserAvatar(uid: user.uid, name: user.displayName ?? '', radius: 22),
+
                     ],
                   ),
                   const SizedBox(height: 16),

@@ -7,6 +7,45 @@ import '../models/food_list.dart';
 import '../models/profile.dart';
 import '../models/restaurant.dart';
 
+class Friendship {
+  final String id;
+  final String otherUid;
+  final String requester;
+  final String status;
+  final bool incoming;
+
+  const Friendship({
+    required this.id,
+    required this.otherUid,
+    required this.requester,
+    required this.status,
+    required this.incoming,
+  });
+
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+
+  factory Friendship.fromDoc(DocumentSnapshot<Map<String, dynamic>> d, String me) {
+    final m = d.data() ?? const <String, dynamic>{};
+    final users = List<String>.from((m['users'] as List?) ?? const []);
+    final requester = (m['requester'] ?? '').toString();
+    return Friendship(
+      id: d.id,
+      otherUid: users.firstWhere((u) => u != me, orElse: () => ''),
+      requester: requester,
+      status: (m['status'] ?? 'pending').toString(),
+      incoming: requester != me,
+    );
+  }
+}
+
+/// Restaurante pendiente y la lista compartida de la que viene (null = personal).
+class PendingPlace {
+  final Restaurant restaurant;
+  final FoodList? list;
+  const PendingPlace(this.restaurant, this.list);
+}
+
 class JoinError implements Exception {
   final String message;
   const JoinError(this.message);
@@ -52,12 +91,139 @@ class Db {
   static Future<void> saveProfile(UserProfile p) async {
     await userRef(p.uid).set(p.toMap(), SetOptions(merge: true));
     ProfileCache.invalidate(p.uid);
+    await syncEmailIndex();
+  }
+
+  /// Permite que otros te encuentren escribiendo tu email exacto
+  /// (el email no se publica en tu perfil).
+  static Future<void> syncEmailIndex() async {
+    final email = FirebaseAuth.instance.currentUser?.email?.trim().toLowerCase();
+    if (email == null || email.isEmpty) return;
+    try {
+      await fs.collection('emailIndex').doc(email).set({'uid': uid});
+    } catch (_) {
+      // No es crítico.
+    }
+  }
+
+  /// Rellena campos de búsqueda en perfiles creados con versiones anteriores.
+  static Future<void> ensureSearchFields(UserProfile p) async {
+    final d = await userRef(p.uid).get();
+    if (d.data()?['aliasLower'] == null) {
+      await userRef(p.uid)
+          .set({'aliasLower': p.alias.trim().toLowerCase()}, SetOptions(merge: true));
+    }
+    await syncEmailIndex();
   }
 
   static Future<void> deleteMyData() async {
     final mine = await _mine.get();
-    final refs = [...mine.docs.map((d) => d.reference), userRef(uid)];
+    final friends = await friendshipsQuery().get();
+    final refs = [
+      ...mine.docs.map((d) => d.reference),
+      ...friends.docs.map((d) => d.reference),
+      userRef(uid),
+    ];
     await _deleteInChunks(refs);
+    final email = FirebaseAuth.instance.currentUser?.email?.trim().toLowerCase();
+    if (email != null && email.isNotEmpty) {
+      try {
+        await fs.collection('emailIndex').doc(email).delete();
+      } catch (_) {}
+    }
+  }
+
+  // ---------------------------------------------------------------- Amigos
+
+  static String pairId(String a, String b) =>
+      a.compareTo(b) < 0 ? '${a}_$b' : '${b}_$a';
+
+  static Query<Map<String, dynamic>> friendshipsQuery() =>
+      fs.collection('friendships').where('users', arrayContains: uid);
+
+  static Stream<List<Friendship>> friendshipsStream() => friendshipsQuery()
+      .snapshots()
+      .map((s) => s.docs.map((d) => Friendship.fromDoc(d, uid)).toList());
+
+  /// Busca por alias (empieza por…) o por email exacto.
+  static Future<List<UserProfile>> searchUsers(String raw) async {
+    final q = raw.trim().toLowerCase();
+    if (q.length < 2) return const [];
+    final me = uid;
+    if (q.contains('@')) {
+      final idx = await fs.collection('emailIndex').doc(q).get();
+      final other = idx.data()?['uid'] as String?;
+      if (other == null || other == me) return const [];
+      final p = await getProfile(other);
+      return p == null ? const [] : [p];
+    }
+    final s = await fs
+        .collection('users')
+        .where('aliasLower', isGreaterThanOrEqualTo: q)
+        .where('aliasLower', isLessThan: '$q\uf8ff')
+        .limit(15)
+        .get();
+    return s.docs
+        .where((d) => d.id != me)
+        .map((d) => UserProfile.fromDoc(d))
+        .toList();
+  }
+
+  static Future<void> sendFriendRequest(String other) async {
+    final me = uid;
+    final ref = fs.collection('friendships').doc(pairId(me, other));
+    final existing = await ref.get();
+    if (existing.exists) {
+      final f = Friendship.fromDoc(existing, me);
+      // Si el otro ya me la había enviado, la acepto.
+      if (f.isPending && f.incoming) await acceptFriend(f.id);
+      return;
+    }
+    final users = [me, other]..sort();
+    await ref.set({
+      'users': users,
+      'requester': me,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  static Future<void> acceptFriend(String id) =>
+      fs.collection('friendships').doc(id).update({
+        'status': 'accepted',
+        'acceptedAt': FieldValue.serverTimestamp(),
+      });
+
+  /// Rechazar, cancelar o eliminar amistad.
+  static Future<void> removeFriendship(String id) =>
+      fs.collection('friendships').doc(id).delete();
+
+  // ------------------------------------------- Pendientes con ubicación
+
+  /// Restaurantes pendientes (personales y de listas compartidas) con coordenadas.
+  static Future<List<PendingPlace>> pendingWithLocation() async {
+    final out = <PendingPlace>[];
+    final mine = await _mine.where('status', isEqualTo: 'pending').get();
+    for (final d in mine.docs) {
+      final r = Restaurant.fromDoc(d);
+      if (r.hasLocation) out.add(PendingPlace(r, null));
+    }
+    final lists = await fs
+        .collection('lists')
+        .where('memberIds', arrayContains: uid)
+        .get();
+    for (final l in lists.docs) {
+      final list = FoodList.fromDoc(l);
+      if (list.isDuel) continue;
+      final rs = await listRestaurants(list.id)
+          .where('status', isEqualTo: 'pending')
+          .get();
+      for (final d in rs.docs) {
+        final r = Restaurant.fromDoc(d);
+        if (r.hasLocation) out.add(PendingPlace(r, list));
+      }
+    }
+    return out;
   }
 
   // -------------------------------------------- Restaurantes personales

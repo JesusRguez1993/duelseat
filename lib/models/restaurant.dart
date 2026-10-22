@@ -4,13 +4,27 @@ import '../logic/stats.dart';
 
 DateTime? tsToDate(Object? v) => v is Timestamp ? v.toDate() : null;
 
+String _s(Object? v) => (v ?? '').toString();
+double? _d(Object? v) => v is num ? v.toDouble() : null;
+
 /// Restaurante: en tus listas personales, en una lista compartida o propuesto en un duelo.
 class Restaurant {
   final String id;
   final String name;
+
+  /// Barrio o zona (texto corto).
   final String zone;
   final String cuisine;
   final String notes;
+
+  /// Dirección completa, coordenadas y contacto (vienen del buscador o a mano).
+  final String address;
+  final double? lat;
+  final double? lng;
+  final String phone;
+  final String website;
+  final String email;
+  final String osmId;
 
   /// 'pending' o 'visited'.
   final String status;
@@ -32,6 +46,13 @@ class Restaurant {
     this.zone = '',
     this.cuisine = '',
     this.notes = '',
+    this.address = '',
+    this.lat,
+    this.lng,
+    this.phone = '',
+    this.website = '',
+    this.email = '',
+    this.osmId = '',
     this.status = 'pending',
     this.scores = const {},
     this.visitedAt,
@@ -41,6 +62,7 @@ class Restaurant {
   });
 
   bool get visited => status == 'visited';
+  bool get hasLocation => lat != null && lng != null;
 
   double? get average => averageOf(scores.values);
 
@@ -51,10 +73,17 @@ class Restaurant {
     final m = d.data() ?? const <String, dynamic>{};
     return Restaurant(
       id: d.id,
-      name: (m['name'] ?? '').toString(),
-      zone: (m['zone'] ?? '').toString(),
-      cuisine: (m['cuisine'] ?? '').toString(),
-      notes: (m['notes'] ?? '').toString(),
+      name: _s(m['name']),
+      zone: _s(m['zone']),
+      cuisine: _s(m['cuisine']),
+      notes: _s(m['notes']),
+      address: _s(m['address']),
+      lat: _d(m['lat']),
+      lng: _d(m['lng']),
+      phone: _s(m['phone']),
+      website: _s(m['website']),
+      email: _s(m['email']),
+      osmId: _s(m['osmId']),
       status: (m['status'] ?? 'pending').toString(),
       scores: parseScores(m['scores']),
       visitedAt: tsToDate(m['visitedAt']),
@@ -71,6 +100,13 @@ class RestaurantDraft {
   final String zone;
   final String cuisine;
   final String notes;
+  final String address;
+  final double? lat;
+  final double? lng;
+  final String phone;
+  final String website;
+  final String email;
+  final String osmId;
   final DateTime? visitedAt;
 
   const RestaurantDraft({
@@ -78,6 +114,13 @@ class RestaurantDraft {
     this.zone = '',
     this.cuisine = '',
     this.notes = '',
+    this.address = '',
+    this.lat,
+    this.lng,
+    this.phone = '',
+    this.website = '',
+    this.email = '',
+    this.osmId = '',
     this.visitedAt,
   });
 
@@ -86,6 +129,13 @@ class RestaurantDraft {
         'zone': zone,
         'cuisine': cuisine,
         'notes': notes,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        'phone': phone,
+        'website': website,
+        'email': email,
+        'osmId': osmId,
         if (visitedAt != null) 'visitedAt': Timestamp.fromDate(visitedAt!),
       };
 }

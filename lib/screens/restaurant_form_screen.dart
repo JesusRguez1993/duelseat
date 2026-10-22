@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../logic/geo.dart';
 import '../models/restaurant.dart';
+import '../services/location_service.dart';
+import '../services/places_service.dart';
+import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 
-/// Formulario de restaurante. Devuelve un [RestaurantDraft] con Navigator.pop.
+/// Formulario de restaurante con buscador (OpenStreetMap).
+/// Devuelve un [RestaurantDraft] con Navigator.pop.
 class RestaurantFormScreen extends StatefulWidget {
   final String title;
   final Restaurant? initial;
@@ -26,11 +31,24 @@ class RestaurantFormScreen extends StatefulWidget {
 }
 
 class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
+  final _query = TextEditingController();
   late final TextEditingController _name;
   late final TextEditingController _zone;
   late final TextEditingController _cuisine;
+  late final TextEditingController _address;
+  late final TextEditingController _phone;
+  late final TextEditingController _website;
+  late final TextEditingController _email;
   late final TextEditingController _notes;
   late DateTime _date;
+  double? _lat;
+  double? _lng;
+  String _osmId = '';
+
+  bool _searching = false;
+  String? _searchError;
+  List<PlaceResult>? _results;
+  bool _showDetails = false;
 
   @override
   void initState() {
@@ -39,17 +57,64 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     _name = TextEditingController(text: r?.name ?? '');
     _zone = TextEditingController(text: r?.zone ?? '');
     _cuisine = TextEditingController(text: r?.cuisine ?? '');
+    _address = TextEditingController(text: r?.address ?? '');
+    _phone = TextEditingController(text: r?.phone ?? '');
+    _website = TextEditingController(text: r?.website ?? '');
+    _email = TextEditingController(text: r?.email ?? '');
     _notes = TextEditingController(text: r?.notes ?? '');
     _date = r?.visitedAt ?? DateTime.now();
+    _lat = r?.lat;
+    _lng = r?.lng;
+    _osmId = r?.osmId ?? '';
+    _showDetails = r != null;
+    // Para ordenar resultados por cercanía si ya hay permiso.
+    LocationService.hasPermission().then((ok) {
+      if (ok) LocationService.current(ask: false);
+    });
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _zone.dispose();
-    _cuisine.dispose();
-    _notes.dispose();
+    for (final c in [_query, _name, _zone, _cuisine, _address, _phone, _website, _email, _notes]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _search() async {
+    final q = _query.text.trim();
+    if (q.length < 2) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final res = await PlacesService.search(q);
+      if (!mounted) return;
+      setState(() => _results = res);
+    } catch (e) {
+      if (mounted) setState(() => _searchError = 'No se pudo buscar. Prueba de nuevo en unos segundos.');
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  void _pick(PlaceResult p) {
+    setState(() {
+      _name.text = p.name;
+      _zone.text = p.zone;
+      if (p.cuisine.isNotEmpty) _cuisine.text = p.cuisine;
+      _address.text = p.address;
+      _phone.text = p.phone;
+      _website.text = p.website;
+      _email.text = p.email;
+      _lat = p.lat;
+      _lng = p.lng;
+      _osmId = p.osmId;
+      _results = null;
+      _showDetails = true;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -66,7 +131,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      showSnack(context, 'Escribe el nombre del restaurante.');
+      showSnack(context, 'Busca el restaurante o escribe su nombre.');
+      setState(() => _showDetails = true);
       return;
     }
     Navigator.pop(
@@ -76,6 +142,13 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         zone: _zone.text.trim(),
         cuisine: _cuisine.text.trim(),
         notes: _notes.text.trim(),
+        address: _address.text.trim(),
+        lat: _lat,
+        lng: _lng,
+        phone: _phone.text.trim(),
+        website: _website.text.trim(),
+        email: _email.text.trim(),
+        osmId: _osmId,
         visitedAt: widget.askDate ? _date : null,
       ),
     );
@@ -83,53 +156,208 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final here = LocationService.last;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: 600),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
             children: [
-              TextField(
-                controller: _name,
-                autofocus: widget.initial == null,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nombre *'),
+              // ---------------------------------------------- Buscador
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _query,
+                      autofocus: widget.initial == null,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _search(),
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar restaurante',
+                        hintText: 'Nombre y ciudad, p. ej. "Sala de Despiece Madrid"',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton(
+                      onPressed: _searching ? null : _search,
+                      child: _searching
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('Buscar'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _zone,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Zona o dirección',
-                  hintText: 'Malasaña, Calle Pez 12…',
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+                child: Text('Datos de OpenStreetMap. Si no aparece, rellénalo a mano.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
+              if (_searchError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(_searchError!,
+                      style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _cuisine,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Tipo de cocina',
-                  hintText: 'Japonés, tapas, brunch…',
+              if (_results != null) ...[
+                const SizedBox(height: 10),
+                if (_results!.isEmpty)
+                  const Card(
+                    child: ListTile(
+                      title: Text('Sin resultados'),
+                      subtitle: Text('Prueba con otro nombre o añade la ciudad.'),
+                    ),
+                  ),
+                for (final p in _results!)
+                  Card(
+                    child: ListTile(
+                      leading: Icon(
+                        p.isFoodPlace ? Icons.restaurant_rounded : Icons.place_outlined,
+                        color: p.isFoodPlace ? AppColors.aubergineSoft : AppColors.muted,
+                      ),
+                      title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        [
+                          if (p.cuisine.isNotEmpty) p.cuisine,
+                          p.address,
+                        ].join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: here == null
+                          ? null
+                          : Text(fmtDistance(distanceKm(here.lat, here.lng, p.lat, p.lng)),
+                              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      onTap: () => _pick(p),
+                    ),
+                  ),
+              ],
+
+              // --------------------------------------------- Seleccionado
+              if (_lat != null && _results == null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.mintSoft,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.place_rounded, color: AppColors.mintInk),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _address.text.isEmpty ? 'Ubicación guardada' : _address.text,
+                          style: const TextStyle(color: AppColors.mintInk),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _lat = null;
+                          _lng = null;
+                          _osmId = '';
+                        }),
+                        child: const Text('Quitar'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notes,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Notas',
-                  hintText: 'Pedir la tarta de queso, reservar con antelación…',
+              ],
+
+              const SizedBox(height: 18),
+              if (!_showDetails)
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _showDetails = true),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Rellenar a mano'),
+                )
+              else ...[
+                const SectionTitle('Datos del restaurante'),
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nombre *'),
                 ),
-              ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _zone,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(labelText: 'Zona'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _cuisine,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(labelText: 'Cocina'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _address,
+                  decoration: const InputDecoration(
+                    labelText: 'Dirección',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Teléfono',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _website,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Web o reservas',
+                    prefixIcon: Icon(Icons.language_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.mail_outline_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Notas',
+                    hintText: 'Pedir la tarta de queso, reservar con antelación…',
+                  ),
+                ),
+              ],
               if (widget.askDate) ...[
                 const SizedBox(height: 12),
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.event),
+                    leading: const Icon(Icons.event_rounded),
                     title: const Text('Fecha de la visita'),
                     subtitle: Text(fmtDate(_date)),
                     trailing: const Icon(Icons.edit_calendar_outlined),
@@ -138,12 +366,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 ),
               ],
               const SizedBox(height: 24),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14)),
-                onPressed: _submit,
-                child: Text(widget.submitLabel),
-              ),
+              FilledButton(onPressed: _submit, child: Text(widget.submitLabel)),
             ],
           ),
         ),

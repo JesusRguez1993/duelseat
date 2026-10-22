@@ -24,6 +24,42 @@ service cloud.firestore {
       }
     }
 
+    // ------------------------------------------------------- Buscar por email
+    // Solo se puede consultar un email exacto (get), nunca listar.
+    match /emailIndex/{email} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.token.email is string
+        && email == request.auth.token.email.lower()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // --------------------------------------------------------------- Amigos
+    // id = {uidMenor}_{uidMayor}. Solicitud -> aceptación por el otro.
+    match /friendships/{pairId} {
+      function isParty() { return signedIn() && me() in resource.data.users; }
+
+      allow get: if signedIn() && (resource == null || me() in resource.data.users);
+      allow list: if isParty();
+      allow create: if signedIn()
+        && request.resource.data.users is list
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && pairId == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && me() in request.resource.data.users
+        && request.resource.data.requester == me()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['users', 'requester', 'status', 'createdAt']);
+      allow update: if isParty()
+        && resource.data.requester != me()
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted'
+        && changed().hasOnly(['status', 'acceptedAt']);
+      allow delete: if isParty();
+    }
+
     // ------------------------------------------------- Códigos de invitación
     match /invites/{code} {
       allow get: if signedIn();

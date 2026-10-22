@@ -17,6 +17,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late final Stream<UserProfile?> _stream = Db.profileStream(Db.uid);
+  late final Stream<UserProfile?> _barStream = Db.profileStream(Db.uid);
 
   Future<void> _deleteAccount() async {
     final ok = await confirmDialog(
@@ -45,7 +46,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final email = AuthService.user?.email ?? '';
     return Scaffold(
-      appBar: AppBar(title: const Text('Perfil')),
+      appBar: AppBar(
+        title: const Text('Mi perfil'),
+        actions: [
+          StreamBuilder<UserProfile?>(
+            stream: _barStream,
+            builder: (context, snap) => IconButton(
+              tooltip: 'Editar perfil',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: snap.data == null
+                  ? null
+                  : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => ProfileEditScreen(initial: snap.data)),
+                      ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: StreamBuilder<UserProfile?>(
         stream: _stream,
         builder: (context, snap) {

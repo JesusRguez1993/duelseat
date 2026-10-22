@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../utils/nav.dart';
 import 'duels_screen.dart';
-import 'lists_screen.dart';
+import 'friends_screen.dart';
+import 'home_screen.dart';
 import 'my_restaurants_screen.dart';
-import 'profile_screen.dart';
+import 'stats_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -21,21 +23,38 @@ class _NavItem {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  int get _index => homeTab.value;
 
   static const _pages = <Widget>[
+    HomeScreen(),
     DuelsScreen(),
     MyRestaurantsScreen(),
-    ListsScreen(),
-    ProfileScreen(),
+    FriendsScreen(),
+    StatsScreen(),
   ];
 
   static const _items = [
+    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
     _NavItem(Icons.emoji_events_outlined, Icons.emoji_events_rounded, 'Duelos'),
-    _NavItem(Icons.restaurant_outlined, Icons.restaurant_rounded, 'Mis sitios'),
-    _NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Listas'),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+    _NavItem(Icons.bookmark_outline_rounded, Icons.bookmark_rounded, 'Mis sitios'),
+    _NavItem(Icons.group_outlined, Icons.group_rounded, 'Amigos'),
+    _NavItem(Icons.insights_outlined, Icons.insights_rounded, 'Mis stats'),
   ];
+
+  void _onTab() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    homeTab.value = Tabs.home;
+    homeTab.addListener(_onTab);
+  }
+
+  @override
+  void dispose() {
+    homeTab.removeListener(_onTab);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +104,11 @@ class _HomeShellState extends State<HomeShell> {
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => setState(() => _index = i),
+          onTap: () => homeTab.value = i,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             height: 48,
-            padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 14),
+            padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 11),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
