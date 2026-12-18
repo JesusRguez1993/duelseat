@@ -1,0 +1,9 @@
+{
+  "name": "duelseat-metrics",
+  "private": true,
+  "type": "module",
+  "description": "Cálculo diario de métricas agregadas y medias anónimas de restaurantes",
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

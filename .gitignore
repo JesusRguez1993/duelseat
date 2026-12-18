@@ -23,3 +23,9 @@ sa.json
 android/key.properties
 *.jks
 *.keystore
+
+# Métricas
+tool/metrics/node_modules/
+tool/metrics/out/
+tool/metrics/package-lock.json
+tool/metrics/run.txt

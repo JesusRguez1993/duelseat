@@ -116,12 +116,40 @@ class Db {
     await syncEmailIndex();
   }
 
+  // ------------------------------------------------- Ajustes y admin
+
+  static DocumentReference<Map<String, dynamic>> get _settings =>
+      userRef(uid).collection('private').doc('settings');
+
+  /// true = el usuario NO quiere que sus valoraciones cuenten en las medias anónimas.
+  static Stream<bool> statsOptOutStream() =>
+      _settings.snapshots().map((d) => d.data()?['statsOptOut'] == true);
+
+  static Future<void> setStatsOptOut(bool value) =>
+      _settings.set({'statsOptOut': value}, SetOptions(merge: true));
+
+  static Future<bool> isAdmin() async {
+    try {
+      final d = await fs.collection('admins').doc(uid).get();
+      return d.exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Stream<Map<String, dynamic>?> latestStatsStream() => fs
+      .collection('stats')
+      .doc('latest')
+      .snapshots()
+      .map((d) => d.data());
+
   static Future<void> deleteMyData() async {
     final mine = await _mine.get();
     final friends = await friendshipsQuery().get();
     final refs = [
       ...mine.docs.map((d) => d.reference),
       ...friends.docs.map((d) => d.reference),
+      _settings,
       userRef(uid),
     ];
     await _deleteInChunks(refs);

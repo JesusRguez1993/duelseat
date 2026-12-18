@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../logic/geo.dart';
 import '../models/restaurant.dart';
 import '../services/location_service.dart';
+import '../services/metrics.dart';
 import '../services/places_service.dart';
 import '../theme.dart';
 import '../utils/format.dart';
@@ -91,6 +92,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     });
     try {
       final res = await PlacesService.search(q);
+      Metrics.log(Ev.placeSearch, {'results': res.length});
       if (!mounted) return;
       setState(() => _results = res);
     } catch (e) {

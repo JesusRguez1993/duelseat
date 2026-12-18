@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/db.dart';
+import '../services/metrics.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
 import 'shared_list_screen.dart';
@@ -17,6 +18,7 @@ Future<void> joinWithCodeFlow(BuildContext context) async {
   if (code == null || !context.mounted) return;
   try {
     final res = await Db.joinWithCode(code);
+    Metrics.log(Ev.joinCode, {'type': res.type});
     if (!context.mounted) return;
     await Navigator.push(
       context,

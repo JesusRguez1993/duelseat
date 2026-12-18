@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../firebase_options.dart';
 import '../services/auth_service.dart';
+import '../utils/legal.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -190,6 +191,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => openLegal('privacidad'),
+                      style: TextButton.styleFrom(foregroundColor: const Color(0xCCFFFFFF)),
+                      child: const Text('Privacidad'),
+                    ),
+                    const Text('·', style: TextStyle(color: Color(0x80FFFFFF))),
+                    TextButton(
+                      onPressed: () => openLegal('terminos'),
+                      style: TextButton.styleFrom(foregroundColor: const Color(0xCCFFFFFF)),
+                      child: const Text('Condiciones'),
+                    ),
+                  ],
+                ),
+                const Text('Al entrar aceptas las condiciones y la política de privacidad.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0x99FFFFFF), fontSize: 12)),
+                const SizedBox(height: 6),
                 const Text('Versión $kBuild',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0x80FFFFFF), fontSize: 12)),

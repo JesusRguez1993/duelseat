@@ -1,0 +1,78 @@
+name: Métricas diarias
+
+# Cada día calcula las métricas agregadas y las medias anónimas de restaurantes.
+# También se puede lanzar a mano: Actions > Métricas diarias > Run workflow.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - env: dev
+            project: duelseat-dev
+            secret: FIREBASE_SA_DEV
+          - env: prod
+            project: duelseat-prod
+            secret: FIREBASE_SA_PROD
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Calcular métricas (${{ matrix.env }})
+        id: run
+        env:
+          SA: ${{ secrets[matrix.secret] }}
+          PROJECT_ID: ${{ matrix.project }}
+          ENV: ${{ matrix.env }}
+          ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
+        working-directory: tool/metrics
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::notice::Sin secret ${{ matrix.secret }}: se omite ${{ matrix.env }}"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm install --no-audit --no-fund --silent
+          node compute.mjs > run.txt 2>&1 || { grep -iE "error|denied|permission" run.txt | head -20 | sed 's/^/::error::/'; cat run.txt; exit 1; }
+          cat run.txt
+          echo "::notice::$(tail -1 run.txt)"
+
+      # Copia agregada en la rama "metrics" (para el dashboard e histórico).
+      - name: Guardar copia en la rama metrics
+        if: steps.run.outputs.skipped != 'true'
+        run: |
+          cp tool/metrics/out/latest-${{ matrix.env }}.json "$RUNNER_TEMP/"
+          git config user.name "duelseat-metrics"
+          git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin metrics >/dev/null; then
+            git fetch -q origin metrics
+            git switch -q metrics
+          else
+            git switch -q --orphan metrics
+            git rm -rfq . || true
+          fi
+          mkdir -p ${{ matrix.env }}/history
+          cp "$RUNNER_TEMP/latest-${{ matrix.env }}.json" ${{ matrix.env }}/latest.json
+          cp "$RUNNER_TEMP/latest-${{ matrix.env }}.json" ${{ matrix.env }}/history/$(date -u +%F).json
+          git add ${{ matrix.env }}
+          git commit -qm "Métricas ${{ matrix.env }} $(date -u +%F)" || exit 0
+          git push -q origin metrics

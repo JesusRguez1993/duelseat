@@ -6,6 +6,7 @@ import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/community_score.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
@@ -88,7 +89,8 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
             ),
             if (RestaurantContact.hasAny(r)) ...[
               const Divider(),
-              RestaurantContact(r),
+              RestaurantContact(r, source: 'mine'),
+              CommunityScore(r.osmId),
             ],
             const Divider(),
             ListTile(

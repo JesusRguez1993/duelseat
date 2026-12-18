@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/metrics.dart';
 import '../theme.dart';
 import '../utils/nav.dart';
 import 'duels_screen.dart';
@@ -22,7 +23,7 @@ class _NavItem {
   const _NavItem(this.icon, this.selectedIcon, this.label);
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int get _index => homeTab.value;
 
   static const _pages = <Widget>[
@@ -48,10 +49,18 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     homeTab.value = Tabs.home;
     homeTab.addListener(_onTab);
+    WidgetsBinding.instance.addObserver(this);
+    Metrics.markActive();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) Metrics.markActive();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     homeTab.removeListener(_onTab);
     super.dispose();
   }

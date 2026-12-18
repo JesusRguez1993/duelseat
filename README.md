@@ -68,3 +68,13 @@ Roles de la cuenta de servicio: Administrador de Firebase, Usuario de cuenta de 
 - Android/iOS: registrar las apps en Firebase y generar las carpetas de plataforma desde CI.
 - Login con Apple (cuando haya cuenta de Apple Developer).
 - Notificaciones, fotos de platos, búsqueda de restaurantes con mapa.
+
+
+## Métricas y monetización (v0.3)
+
+- **Medición propia** (sin cookies ni terceros): `activity/{uid}_{día}` cuando el usuario abre la app y `events/` para acciones clave (`booking_click`, `voucher_interest`, `join_code`, `place_search`, `invite_copy`, `contact_click`). Los clientes solo escriben.
+- **Cálculo diario** (`.github/workflows/metrics.yml`, `tool/metrics/compute.mjs`): usuarios, DAU/WAU/MAU, retención D1/D7/D30, duelos, restaurantes, social y monetización → `stats/latest` + histórico, copia JSON en la rama `metrics`. Borra datos de uso de más de 13 meses y de cuentas eliminadas.
+- **Media DuelsEat** (`restaurantStats/`): medias anónimas por restaurante solo con ≥ 5 personas; duelos solo cuando han terminado; respeta el interruptor de privacidad del perfil.
+- **Administradores**: variable de repositorio `ADMIN_EMAILS` (emails separados por comas). Ven *Perfil → Métricas (admin)*.
+- **Monetización preparada**: botón Reservar en las fichas (medido), prueba de interés del bono del premio en los resultados del duelo.
+- **Legal (borrador)**: `web/legal/privacidad.html` y `web/legal/terminos.html`, pendientes de datos del responsable y revisión por abogado.

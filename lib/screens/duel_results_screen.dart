@@ -6,6 +6,8 @@ import '../models/food_list.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
+import '../services/metrics.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 
 /// Resultados de un duelo terminado. Solo muestra medias, nunca la nota
@@ -19,6 +21,73 @@ class DuelResultsScreen extends StatefulWidget {
 }
 
 class _DuelResultsScreenState extends State<DuelResultsScreen> {
+  String? _voucherAnswer;
+
+  /// Prueba de interés: el bono aún no se vende; medimos si la gente lo usaría.
+  Widget _voucherCard() {
+    final answered = _voucherAnswer != null;
+    void answer(String a) {
+      setState(() => _voucherAnswer = a);
+      Metrics.log(Ev.voucherInterest, {
+        'answer': a,
+        'participants': d.memberIds.length,
+      });
+    }
+
+    return Card(
+      color: AppColors.peachSoft,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.card_giftcard_rounded, color: AppColors.peachInk),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('Paga el premio desde la app',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              answered
+                  ? (_voucherAnswer == 'yes'
+                      ? '¡Apuntado! Te avisaremos cuando esté disponible.'
+                      : 'Gracias, nos ayuda a decidir qué hacer.')
+                  : 'Estamos pensando en que el perdedor pueda comprar "${d.prize}" '
+                      'como bono de un restaurante y regalárselo al ganador aquí mismo. '
+                      '¿Lo usarías?',
+              style: const TextStyle(color: AppColors.peachInk),
+            ),
+            if (!answered) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => answer('no'),
+                      child: const Text('No'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => answer('yes'),
+                      child: const Text('Sí, lo usaría'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   late final Future<DuelResults> _future = _load();
   late String _view = widget.duel.winBy;
 
@@ -60,6 +129,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
                 children: [
                   _winnerCard(res),
+                  if (d.prize.isNotEmpty && res.winners(d.winBy).isNotEmpty) _voucherCard(),
                   const SectionTitle('Clasificación'),
                   _ranking(res),
                   const SectionTitle('Premios de broma'),

@@ -6,6 +6,9 @@ import '../services/auth_service.dart';
 import '../services/db.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../theme.dart';
+import '../utils/legal.dart';
+import 'admin_metrics_screen.dart';
 import 'profile_edit_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -18,6 +21,8 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   late final Stream<UserProfile?> _stream = Db.profileStream(Db.uid);
   late final Stream<UserProfile?> _barStream = Db.profileStream(Db.uid);
+  late final Stream<bool> _optOut = Db.statsOptOutStream();
+  late final Future<bool> _isAdmin = Db.isAdmin();
 
   Future<void> _deleteAccount() async {
     final ok = await confirmDialog(
@@ -122,6 +127,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ],
                     ),
+                  ),
+                  const SectionTitle('Privacidad'),
+                  Card(
+                    child: Column(
+                      children: [
+                        StreamBuilder<bool>(
+                          stream: _optOut,
+                          builder: (context, s) => SwitchListTile(
+                            secondary: const Icon(Icons.insights_outlined),
+                            title: const Text('Contribuir a las medias anónimas'),
+                            subtitle: const Text(
+                                'Tus notas cuentan en la "Media DuelsEat" de cada restaurante, '
+                                'siempre mezcladas con las de al menos 5 personas.'),
+                            value: !(s.data ?? false),
+                            onChanged: s.hasData
+                                ? (v) => Db.setStatsOptOut(!v)
+                                : null,
+                          ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.privacy_tip_outlined),
+                          title: const Text('Política de privacidad'),
+                          trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                          onTap: () => openLegal('privacidad'),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.description_outlined),
+                          title: const Text('Condiciones de uso'),
+                          trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                          onTap: () => openLegal('terminos'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FutureBuilder<bool>(
+                    future: _isAdmin,
+                    builder: (context, s) => s.data == true
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Card(
+                              color: AppColors.lavender,
+                              child: ListTile(
+                                leading: const Icon(Icons.query_stats_rounded,
+                                    color: AppColors.aubergine),
+                                title: const Text('Métricas (admin)',
+                                    style: TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: const Text('Uso, duelos, retención y monetización'),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const AdminMetricsScreen()),
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                   const SizedBox(height: 16),
                   Text('DuelsEat v0.2 · ${isProd ? 'producción' : 'pruebas'} · versión $kBuild',

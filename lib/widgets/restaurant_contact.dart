@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/restaurant.dart';
+import '../services/metrics.dart';
 import '../theme.dart';
 
 Future<void> _open(Uri uri) async {
@@ -10,48 +11,97 @@ Future<void> _open(Uri uri) async {
   } catch (_) {}
 }
 
-/// Dirección, teléfono, web y email de un restaurante, con acceso directo.
+/// Botón Reservar, dirección, teléfono, web y email de un restaurante.
+/// [source] indica desde qué pantalla se abre (para las métricas).
 class RestaurantContact extends StatelessWidget {
   final Restaurant r;
-  const RestaurantContact(this.r, {super.key});
+  final String source;
+  const RestaurantContact(this.r, {super.key, this.source = 'sheet'});
 
-  static bool hasAny(Restaurant r) =>
-      r.address.isNotEmpty ||
-      r.hasLocation ||
-      r.phone.isNotEmpty ||
-      r.website.isNotEmpty ||
-      r.email.isNotEmpty;
+  /// Siempre hay algo que mostrar: como mínimo, el botón Reservar.
+  static bool hasAny(Restaurant r) => r.name.trim().isNotEmpty;
+
+  Uri get _bookingUri {
+    if (r.website.isNotEmpty) {
+      return Uri.parse(r.website.startsWith('http') ? r.website : 'https://${r.website}');
+    }
+    // Sin web conocida: búsqueda para encontrar dónde reservar.
+    final q = [r.name, if (r.zone.isNotEmpty) r.zone, 'reservar'].join(' ');
+    return Uri.https('www.google.com', '/search', {'q': q});
+  }
+
+  void _track(String kind) => Metrics.log(Ev.contactClick, {
+        'kind': kind,
+        'osmId': r.osmId,
+        'source': source,
+      });
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
+    final rows = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.peach,
+            foregroundColor: AppColors.aubergine,
+          ),
+          onPressed: () {
+            Metrics.log(Ev.bookingClick, {
+              'osmId': r.osmId,
+              'hasWebsite': r.website.isNotEmpty,
+              'source': source,
+            });
+            _open(_bookingUri);
+          },
+          icon: const Icon(Icons.event_available_rounded),
+          label: Text(r.website.isNotEmpty ? 'Reservar' : 'Buscar dónde reservar'),
+        ),
+      ),
+    ];
     if (r.address.isNotEmpty || r.hasLocation) {
       rows.add(_row(
         Icons.place_outlined,
         r.address.isNotEmpty ? r.address : 'Ver en el mapa',
         r.hasLocation
-            ? () => _open(Uri.https('www.openstreetmap.org', '/', {
+            ? () {
+                _track('map');
+                _open(Uri.https('www.openstreetmap.org', '/', {
                   'mlat': '${r.lat}',
                   'mlon': '${r.lng}',
                   'zoom': '18',
-                }))
+                }));
+              }
             : null,
       ));
     }
     if (r.phone.isNotEmpty) {
-      rows.add(_row(Icons.phone_outlined, r.phone,
-          () => _open(Uri(scheme: 'tel', path: r.phone.replaceAll(' ', '')))));
+      rows.add(_row(Icons.phone_outlined, r.phone, () {
+        _track('phone');
+        _open(Uri(scheme: 'tel', path: r.phone.replaceAll(' ', '')));
+      }));
     }
     if (r.website.isNotEmpty) {
-      final url = r.website.startsWith('http') ? r.website : 'https://${r.website}';
-      rows.add(_row(Icons.language_rounded,
-          r.website.replaceFirst(RegExp(r'^https?://(www\.)?'), ''), () => _open(Uri.parse(url))));
+      rows.add(_row(
+        Icons.language_rounded,
+        r.website.replaceFirst(RegExp(r'^https?://(www\.)?'), ''),
+        () {
+          _track('web');
+          _open(_bookingUri);
+        },
+      ));
     }
     if (r.email.isNotEmpty) {
-      rows.add(_row(Icons.mail_outline_rounded, r.email,
-          () => _open(Uri(scheme: 'mailto', path: r.email))));
+      rows.add(_row(Icons.mail_outline_rounded, r.email, () {
+        _track('email');
+        _open(Uri(scheme: 'mailto', path: r.email));
+      }));
     }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
   }
 
   Widget _row(IconData icon, String text, VoidCallback? onTap) => ListTile(

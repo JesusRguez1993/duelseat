@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/metrics.dart';
 import 'common.dart';
 
 /// Tarjeta con el código de invitación y botón para copiarlo.
@@ -48,6 +49,7 @@ class InviteCard extends StatelessWidget {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(
                     text: '¡Únete en DuelsEat con el código $code!'));
+                Metrics.log(Ev.inviteCopy);
                 if (context.mounted) showSnack(context, 'Copiado. Pégalo por WhatsApp 😉');
               },
             ),
