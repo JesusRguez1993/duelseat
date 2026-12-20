@@ -55,7 +55,7 @@ jobs:
           RELEASE: ${{ steps.rel.outputs.release }}
           MIN_CONF: ${{ github.event.inputs.min_conf || '0.5' }}
         run: |
-          python tool/catalog/build.py > build.log 2>&1 || { tail -30 build.log | sed 's/^/::error::/'; exit 1; }
+          python tool/catalog/build.py > build.log 2>&1 || { echo "::error::$(tail -c 1500 build.log | tr '\n' ' ')"; exit 1; }
           grep -E "^(Lugares|Sitios en el catálogo|Tamaño total)" build.log | sed 's/^/::notice::/'
           du -sh out/catalog | sed 's/^/::notice::Ocupa /'
 

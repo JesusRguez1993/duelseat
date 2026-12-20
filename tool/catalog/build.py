@@ -49,24 +49,54 @@ schema = con.execute(f"DESCRIBE SELECT * FROM read_parquet('{SRC}', hive_partiti
 types = {r[0]: r[1] for r in schema}
 rep(f"# Catálogo DuelsEat · Overture {RELEASE}")
 rep()
-rep(f"Generado: {datetime.datetime.utcnow().isoformat(timespec='seconds')}Z · zona {TILE}° · confianza mínima {MIN_CONF}")
+rep(f"Generado: {datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S")}Z · zona {TILE}° · confianza mínima {MIN_CONF}")
 rep()
 rep("## Esquema")
 for k, v in types.items():
     rep(f"- `{k}`: {v[:300]}")
 rep()
 
-wanted = ["id", "names", "basic_category", "taxonomy", "categories", "confidence",
-          "operating_status", "addresses", "websites", "phones", "brand", "sources", "bbox"]
-cols = [c for c in wanted if c in types]
 missing = [c for c in ["id", "names", "bbox", "addresses"] if c not in types]
 if missing:
     sys.exit(f"Faltan columnas imprescindibles: {missing}")
 
+con.execute("SET preserve_insertion_order=false; SET memory_limit='10GB'; SET temp_directory='duck_tmp';")
+
+
+def has(col, sub=None):
+    return col in types and (sub is None or sub in types[col])
+
+
+if has("taxonomy", "primary"):
+    cat_expr = "taxonomy.primary"
+elif has("categories"):
+    cat_expr = "categories.primary"
+else:
+    cat_expr = "NULL::VARCHAR"
+sel = {
+    "id": "id",
+    "name": "names.primary",
+    "cat": cat_expr,
+    "basic": "basic_category" if has("basic_category") else "NULL::VARCHAR",
+    "conf": "CAST(confidence AS DOUBLE)" if has("confidence") else "1.0",
+    "st": "operating_status" if has("operating_status") else "NULL::VARCHAR",
+    "free": "addresses[1].freeform",
+    "loc": "addresses[1].locality",
+    "pc": "addresses[1].postcode",
+    "region": "addresses[1].region",
+    "country": "addresses[1].country",
+    "phone": "phones[1]" if has("phones") else "NULL::VARCHAR",
+    "web": "websites[1]" if has("websites") else "NULL::VARCHAR",
+    "srcs": "list_transform(sources, lambda s: s.dataset)" if has("sources") else "[]::VARCHAR[]",
+    "lat": "CAST(bbox.ymin AS DOUBLE)",
+    "lon": "CAST(bbox.xmin AS DOUBLE)",
+}
+rep(f"Categoría usada: `{cat_expr}`")
+
 # ------------------------------------------------------- 2. Extraer España
 con.execute(f"""
 COPY (
-  SELECT {', '.join(cols)}
+  SELECT {', '.join(f'{v} AS {k}' for k, v in sel.items())}
   FROM read_parquet('{SRC}', hive_partitioning=1)
   WHERE bbox.xmin BETWEEN -18.5 AND 4.6 AND bbox.ymin BETWEEN 27.4 AND 44.0
 ) TO 'es_raw.parquet' (FORMAT parquet)
@@ -80,36 +110,21 @@ def q(sql):
     return con.execute(sql).fetchall()
 
 
-country = "addresses[1].country"
 rep("\nPaíses (primera dirección):")
-for c, n in q(f"SELECT {country} c, count(*) n FROM raw GROUP BY c ORDER BY n DESC LIMIT 8"):
+for c, n in q("SELECT country, count(*) n FROM raw GROUP BY country ORDER BY n DESC LIMIT 8"):
     rep(f"- {c}: {n:,}")
-
-# Categoría principal según el esquema disponible.
-if "taxonomy" in types and "primary" in types["taxonomy"]:
-    cat_expr = "taxonomy.primary"
-elif "categories" in types:
-    cat_expr = "categories.primary"
-else:
-    cat_expr = "NULL"
-basic_expr = "basic_category" if "basic_category" in types else "NULL"
-status_expr = "operating_status" if "operating_status" in types else "NULL"
-conf_expr = "confidence" if "confidence" in types else "1.0"
-src_expr = ("list_transform(sources, lambda s: s.dataset)" if "sources" in types else "[]")
-
-rep(f"\nCategoría usada: `{cat_expr}` · categoría básica: `{basic_expr}`")
 
 FOOD = re.compile(
     r"(restaurant|(^|_)bar($|_)|(^|_)pub($|_)|tavern|cafe|coffee|tapas|bistro|brasserie|eatery|"
     r"diner|pizzeria|pizza|burger|steakhouse|steak_house|sushi|ramen|taqueria|food_court|fast_food|"
-    r"ice_cream|gelato|creperie|churr|bodega|winery_bar|cocktail|beer_garden|beer_hall|brewpub|"
+    r"ice_cream|gelato|creperie|churr|bodega|cocktail|beer_garden|beer_hall|brewpub|"
     r"tea_room|buffet|(^|_)grill|kebab|chiringuito|canteen|cafeteria|noodle|dim_sum|poke|"
-    r"food_stand|food_truck|snack|bubble_tea|juice_bar|dessert|patisserie_cafe|bagel|sandwich|"
+    r"food_stand|food_truck|snack|bubble_tea|juice_bar|dessert|bagel|sandwich|"
     r"hot_dog|chicken_wings|fish_and_chips|gastropub|lounge|wine_bar|tapas_bar|sports_bar)")
 NOT_FOOD = re.compile(
     r"(store|shop$|_shop_|supplier|supply|wholesale|delivery_service|school|equipment|distribut|"
     r"manufactur|internet_cafe|repair|rental|consultant|agency|service$|_services|market$|barber|"
-    r"cat_cafe_supplies|vending|catering)")
+    r"vending|catering)")
 
 
 def is_food(cat, basic):
@@ -122,46 +137,34 @@ def is_food(cat, basic):
 con.create_function("is_food", is_food, ["VARCHAR", "VARCHAR"], "BOOLEAN", null_handling="special")
 
 rep("\nEstados de apertura:")
-for s, n in q(f"SELECT {status_expr} s, count(*) n FROM raw GROUP BY s ORDER BY n DESC LIMIT 10"):
-    rep(f"- {s}: {n:,}")
+for s_, n in q("SELECT st, count(*) n FROM raw GROUP BY st ORDER BY n DESC LIMIT 10"):
+    rep(f"- {s_}: {n:,}")
 
 rep("\nFuentes (todas las categorías):")
-for s, n in q(f"SELECT s, count(*) n FROM (SELECT unnest({src_expr}) s FROM raw) GROUP BY s ORDER BY n DESC LIMIT 15"):
-    rep(f"- {s}: {n:,}")
+for s_, n in q("SELECT s, count(*) n FROM (SELECT unnest(srcs) s FROM raw) GROUP BY s ORDER BY n DESC LIMIT 15"):
+    rep(f"- {s_}: {n:,}")
 
-con.execute(f"""
-CREATE TABLE food AS
-SELECT *, {cat_expr} AS cat, {basic_expr} AS basic, {status_expr} AS st, CAST({conf_expr} AS DOUBLE) AS conf,
-       {src_expr} AS srcs
-FROM raw
-WHERE {country} = 'ES' AND is_food({cat_expr}, {basic_expr})
-""")
+con.execute("CREATE TABLE food AS SELECT * FROM raw WHERE country = 'ES' AND is_food(cat, basic)")
 nfood = q("SELECT count(*) FROM food")[0][0]
 rep(f"\n## Hostelería en España (antes de filtrar)\n\nLugares: {nfood:,}")
 rep("\nCategorías básicas:")
-for s, n in q("SELECT basic, count(*) n FROM food GROUP BY basic ORDER BY n DESC LIMIT 60"):
-    rep(f"- {s}: {n:,}")
+for s_, n in q("SELECT basic, count(*) n FROM food GROUP BY basic ORDER BY n DESC LIMIT 60"):
+    rep(f"- {s_}: {n:,}")
 rep("\nCategorías principales:")
-for s, n in q("SELECT cat, count(*) n FROM food GROUP BY cat ORDER BY n DESC LIMIT 200"):
-    rep(f"- {s}: {n:,}")
+for s_, n in q("SELECT cat, count(*) n FROM food GROUP BY cat ORDER BY n DESC LIMIT 200"):
+    rep(f"- {s_}: {n:,}")
 rep("\nConfianza (percentiles 10/25/50/75/90):")
 rep("- " + ", ".join(f"{v:.2f}" for v in q(
     "SELECT quantile_cont(conf, [0.1,0.25,0.5,0.75,0.9]) FROM food")[0][0]))
-
-# Categorías de todo el recuadro que NO entraron, para revisar si falta alguna.
 rep("\nCategorías principales descartadas más frecuentes (para revisar):")
-for s, n in q(f"""SELECT {cat_expr} c, count(*) n FROM raw WHERE {country}='ES' AND NOT is_food({cat_expr},{basic_expr})
-               GROUP BY c ORDER BY n DESC LIMIT 60"""):
-    rep(f"- {s}: {n:,}")
+for s_, n in q("""SELECT cat, count(*) n FROM raw WHERE country='ES' AND NOT is_food(cat, basic)
+               GROUP BY cat ORDER BY n DESC LIMIT 80"""):
+    rep(f"- {s_}: {n:,}")
 
 # ------------------------------------------------------- 3. Filtrar y limpiar
-rows = q(f"""
-SELECT id, names.primary, CAST(bbox.ymin AS DOUBLE), CAST(bbox.xmin AS DOUBLE), cat, basic, conf, st,
-       addresses[1].freeform, addresses[1].locality, addresses[1].postcode, addresses[1].region,
-       {'phones[1]' if 'phones' in types else 'NULL'}, {'websites[1]' if 'websites' in types else 'NULL'},
-       srcs
-FROM food
-WHERE names.primary IS NOT NULL AND length(trim(names.primary)) > 1
+rows = q("""
+SELECT id, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, web, srcs
+FROM food WHERE name IS NOT NULL AND length(trim(name)) > 1
 """)
 
 CUISINE = {
@@ -329,7 +332,7 @@ latest = {
     "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles),
     "cats": cats, "kinds": kinds,
     "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website"],
-    "built": datetime.datetime.utcnow().isoformat(timespec="seconds") + "Z",
+    "built": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S") + "Z",
     "attribution": "Datos de lugares: Overture Maps Foundation (CDLA Permissive 2.0)",
 }
 with open(f"{OUT}/catalog/latest.json", "w", encoding="utf-8") as f:
