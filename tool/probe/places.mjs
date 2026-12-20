@@ -1,5 +1,5 @@
 // Prueba del buscador: Photon (búsqueda) + Nominatim (detalles). Imprime resúmenes.
-const UA = { 'User-Agent': 'DuelsEat-CI/1.0 (github.com/JesusRguez1993/duelseat)' };
+const UA = { 'User-Agent': 'DuelsEat-CI/1.0 (github.com/JesusRguez1993/duelseat)', Origin: 'https://duelseat-dev.web.app' };
 const q = [
   ['sala de despiece', 40.4168, -3.7038],
   ['la tasquita de enfrente', 40.4168, -3.7038],
