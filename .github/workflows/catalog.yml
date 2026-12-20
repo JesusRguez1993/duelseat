@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: Dependencias
-        run: pip install duckdb
+        run: pip install duckdb numpy
 
       - name: Versión de Overture
         id: rel
