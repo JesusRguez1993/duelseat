@@ -12,3 +12,16 @@ jobs:
         with:
           node-version: 22
       - run: node tool/probe/places.mjs
+      - name: Catálogo publicado en DEV
+        run: |
+          B=https://duelseat-dev.web.app
+          REL=$(curl -s $B/catalog/latest.json | jq -r .release)
+          echo "::notice::latest.json -> release $REL"
+          # Zona de la Puerta del Sol con TILE 0.02
+          T="$B/catalog/$REL/t/-186_2020.json"
+          H=$(curl -s -o /tmp/t.json -D - -H 'Accept-Encoding: gzip, br' -H 'Origin: https://example.com' "$T" | tr -d '\r' | grep -iE '^(content-type|content-encoding|cache-control|access-control-allow-origin|content-length):' | tr '\n' ' ')
+          echo "::notice::Zona Sol: $H"
+          N=$(curl -s --compressed "$T" | jq '.p | length')
+          echo "::notice::Zona Sol: $N sitios"
+          M=$(curl -s -o /dev/null -w '%{content_type}' "$B/catalog/$REL/t/9999_9999.json")
+          echo "::notice::Zona inexistente devuelve: $M"
