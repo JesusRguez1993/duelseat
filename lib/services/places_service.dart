@@ -4,9 +4,9 @@ import 'package:http/http.dart' as http;
 
 import 'location_service.dart';
 
-/// Resultado del buscador de lugares (OpenStreetMap / Nominatim).
+/// Resultado del buscador de lugares (OpenStreetMap).
 class PlaceResult {
-  final String osmId;
+  final String osmId; // "node/123", "way/456"…
   final String name;
   final String address;
   final String zone;
@@ -23,10 +23,10 @@ class PlaceResult {
     required this.name,
     required this.address,
     required this.zone,
-    required this.cuisine,
-    required this.phone,
-    required this.website,
-    required this.email,
+    this.cuisine = '',
+    this.phone = '',
+    this.website = '',
+    this.email = '',
     required this.lat,
     required this.lng,
     required this.kind,
@@ -42,14 +42,47 @@ class PlaceResult {
         'ice_cream',
         'biergarten',
       }.contains(kind);
+
+  PlaceResult withDetails({String? cuisine, String? phone, String? website, String? email}) =>
+      PlaceResult(
+        osmId: osmId,
+        name: name,
+        address: address,
+        zone: zone,
+        cuisine: cuisine ?? this.cuisine,
+        phone: phone ?? this.phone,
+        website: website ?? this.website,
+        email: email ?? this.email,
+        lat: lat,
+        lng: lng,
+        kind: kind,
+      );
 }
 
-/// Búsqueda gratuita en OpenStreetMap (Nominatim). Política de uso:
-/// máximo 1 petición por segundo y sin autocompletar a cada tecla.
+/// Dónde buscar.
+enum SearchArea { nearMe, spain }
+
+/// Búsqueda gratuita sobre OpenStreetMap:
+/// - Photon (komoot) para buscar: tolera errores de escritura y filtra por tipo de local.
+/// - Nominatim para los detalles (teléfono, web, email, cocina) al elegir uno.
 class PlacesService {
   PlacesService._();
 
-  static DateTime _lastCall = DateTime.fromMillisecondsSinceEpoch(0);
+  static DateTime _lastLookup = DateTime.fromMillisecondsSinceEpoch(0);
+
+  static const _foodTags = [
+    'amenity:restaurant',
+    'amenity:cafe',
+    'amenity:bar',
+    'amenity:pub',
+    'amenity:fast_food',
+    'amenity:food_court',
+    'amenity:ice_cream',
+    'amenity:biergarten',
+  ];
+
+  /// España peninsular, Baleares y Canarias.
+  static const _spainBbox = '-18.3,27.5,4.4,43.9';
 
   static const _cuisines = {
     'spanish': 'Española',
@@ -95,79 +128,102 @@ class PlacesService {
       .take(2)
       .join(', ');
 
-  static Future<List<PlaceResult>> search(String query) async {
+  static const _osmType = {'N': 'node', 'W': 'way', 'R': 'relation'};
+
+  /// Busca bares y restaurantes. Con [onlyFood] = false busca cualquier lugar.
+  static Future<List<PlaceResult>> search(String query,
+      {SearchArea area = SearchArea.spain, bool onlyFood = true}) async {
     final q = query.trim();
     if (q.length < 2) return const [];
-
-    final wait = const Duration(milliseconds: 1100) -
-        DateTime.now().difference(_lastCall);
-    if (!wait.isNegative) await Future.delayed(wait);
-    _lastCall = DateTime.now();
-
-    final params = <String, String>{
-      'q': q,
-      'format': 'jsonv2',
-      'addressdetails': '1',
-      'extratags': '1',
-      'namedetails': '0',
-      'limit': '12',
-      'accept-language': 'es',
-    };
     final here = LocationService.last;
-    if (here != null) {
-      // Prioriza resultados cerca de ti (sin excluir los demás).
-      params['viewbox'] =
-          '${here.lng - 0.25},${here.lat + 0.2},${here.lng + 0.25},${here.lat - 0.2}';
+    final params = <String, dynamic>{
+      'q': q,
+      'limit': '15',
+      'lang': 'default',
+      if (onlyFood) 'osm_tag': _foodTags,
+    };
+    if (area == SearchArea.nearMe && here != null) {
+      params['lat'] = '${here.lat}';
+      params['lon'] = '${here.lng}';
+      params['bbox'] =
+          '${here.lng - 0.6},${here.lat - 0.45},${here.lng + 0.6},${here.lat + 0.45}';
+    } else {
+      params['bbox'] = _spainBbox;
+      if (here != null) {
+        params['lat'] = '${here.lat}';
+        params['lon'] = '${here.lng}';
+      }
     }
-    final uri = Uri.https('nominatim.openstreetmap.org', '/search', params);
+    final uri = Uri.https('photon.komoot.io', '/api/', params);
     final res = await http.get(uri).timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) {
       throw Exception('El buscador no responde (${res.statusCode}).');
     }
-    final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+    final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final out = <PlaceResult>[];
-    for (final raw in list) {
-      if (raw is! Map) continue;
-      final a = Map<String, dynamic>.from((raw['address'] as Map?) ?? const {});
-      final x = Map<String, dynamic>.from((raw['extratags'] as Map?) ?? const {});
-      String s(Object? v) => (v ?? '').toString();
-      final kind = s(raw['type']);
-      final name = s(raw['name']).isNotEmpty
-          ? s(raw['name'])
-          : s(raw['display_name']).split(',').first;
-      final street = [s(a['road']), s(a['house_number'])]
-          .where((e) => e.isNotEmpty)
-          .join(' ');
-      final city = s(a['city']).isNotEmpty
-          ? s(a['city'])
-          : (s(a['town']).isNotEmpty ? s(a['town']) : s(a['village']));
-      final address = [street, s(a['postcode']), city]
-          .where((e) => e.isNotEmpty)
-          .join(', ');
+    final seen = <String>{};
+    for (final f in (body['features'] as List? ?? const [])) {
+      if (f is! Map) continue;
+      final p = Map<String, dynamic>.from((f['properties'] as Map?) ?? const {});
+      final coords = ((f['geometry'] as Map?)?['coordinates'] as List?) ?? const [];
+      if (coords.length < 2) continue;
+      String s(String k) => (p[k] ?? '').toString();
+      final name = s('name');
+      if (name.isEmpty) continue;
+      final type = _osmType[s('osm_type')] ?? 'node';
+      final osmId = '$type/${s('osm_id')}';
+      if (!seen.add(osmId)) continue;
+      final city = s('city').isNotEmpty ? s('city') : s('county');
+      final street = [s('street'), s('housenumber')].where((e) => e.isNotEmpty).join(' ');
+      final address =
+          [street, s('postcode'), city].where((e) => e.isNotEmpty).join(', ');
       final zone = [
-        s(a['suburb']).isNotEmpty ? s(a['suburb']) : s(a['neighbourhood']),
+        s('district').isNotEmpty ? s('district') : s('locality'),
         city,
       ].where((e) => e.isNotEmpty).join(', ');
-      final lat = double.tryParse(s(raw['lat']));
-      final lng = double.tryParse(s(raw['lon']));
-      if (lat == null || lng == null) continue;
       out.add(PlaceResult(
-        osmId: '${s(raw['osm_type'])}/${s(raw['osm_id'])}',
+        osmId: osmId,
         name: name,
-        address: address.isNotEmpty ? address : s(raw['display_name']),
+        address: address.isNotEmpty ? address : [city, s('state')].where((e) => e.isNotEmpty).join(', '),
         zone: zone,
-        cuisine: _cuisine(s(x['cuisine'])),
-        phone: s(x['phone']).isNotEmpty ? s(x['phone']) : s(x['contact:phone']),
-        website:
-            s(x['website']).isNotEmpty ? s(x['website']) : s(x['contact:website']),
-        email: s(x['email']).isNotEmpty ? s(x['email']) : s(x['contact:email']),
-        lat: lat,
-        lng: lng,
-        kind: kind,
+        lat: (coords[1] as num).toDouble(),
+        lng: (coords[0] as num).toDouble(),
+        kind: s('osm_value'),
       ));
     }
-    // Primero bares y restaurantes.
-    out.sort((a, b) => (b.isFoodPlace ? 1 : 0) - (a.isFoodPlace ? 1 : 0));
     return out;
+  }
+
+  /// Completa teléfono, web, email y cocina con Nominatim (máx. 1 petición/s).
+  static Future<PlaceResult> details(PlaceResult p) async {
+    final parts = p.osmId.split('/');
+    if (parts.length != 2) return p;
+    final letter = {'node': 'N', 'way': 'W', 'relation': 'R'}[parts[0]] ?? 'N';
+    final wait = const Duration(milliseconds: 1100) - DateTime.now().difference(_lastLookup);
+    if (!wait.isNegative) await Future.delayed(wait);
+    _lastLookup = DateTime.now();
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/lookup', {
+        'osm_ids': '$letter${parts[1]}',
+        'format': 'jsonv2',
+        'extratags': '1',
+        'accept-language': 'es',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return p;
+      final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+      if (list.isEmpty || list.first is! Map) return p;
+      final x = Map<String, dynamic>.from(((list.first as Map)['extratags'] as Map?) ?? const {});
+      String s(String a, String b) =>
+          (x[a] ?? x[b] ?? '').toString().split(';').first.trim();
+      return p.withDetails(
+        cuisine: _cuisine((x['cuisine'] ?? '').toString()),
+        phone: s('phone', 'contact:phone'),
+        website: s('website', 'contact:website'),
+        email: s('email', 'contact:email'),
+      );
+    } catch (_) {
+      return p;
+    }
   }
 }

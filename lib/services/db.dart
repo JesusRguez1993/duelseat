@@ -228,14 +228,10 @@ class Db {
 
   // ------------------------------------------- Pendientes con ubicación
 
-  /// Restaurantes pendientes (personales y de listas compartidas) con coordenadas.
-  static Future<List<PendingPlace>> pendingWithLocation() async {
+  /// Pendientes de listas compartidas con coordenadas (los personales se
+  /// leen en directo del stream de "Mis sitios").
+  static Future<List<PendingPlace>> sharedPendingWithLocation() async {
     final out = <PendingPlace>[];
-    final mine = await _mine.where('status', isEqualTo: 'pending').get();
-    for (final d in mine.docs) {
-      final r = Restaurant.fromDoc(d);
-      if (r.hasLocation) out.add(PendingPlace(r, null));
-    }
     final lists = await fs
         .collection('lists')
         .where('memberIds', arrayContains: uid)
@@ -263,21 +259,62 @@ class Db {
       .snapshots()
       .map((s) => s.docs.map((d) => Restaurant.fromDoc(d)).toList());
 
+  /// Nuevo sitio personal: "quiero ir" o ya visitado (con su fecha).
   static Future<String> addMyRestaurant(RestaurantDraft d,
       {required bool visited}) async {
+    final date = d.visitedAt ?? DateTime.now();
     final ref = await _mine.add({
       ...d.toMap(),
       'status': visited ? 'visited' : 'pending',
+      'wantToGo': !visited,
+      'favorite': false,
+      'visits': visited ? [Timestamp.fromDate(date)] : <Timestamp>[],
       'scores': <String, dynamic>{},
       'createdAt': FieldValue.serverTimestamp(),
-      if (visited && d.visitedAt == null)
-        'visitedAt': Timestamp.fromDate(DateTime.now()),
+      if (visited) 'visitedAt': Timestamp.fromDate(date),
     });
     return ref.id;
   }
 
   static Future<void> updateMyRestaurant(String id, Map<String, dynamic> data) =>
       _mine.doc(id).update(data);
+
+  /// Suma una visita. La primera lo saca de "Quiero ir".
+  static Future<void> addVisit(Restaurant r, DateTime date,
+      {Map<String, double?>? scores}) async {
+    final dates = [
+      // Un visitado de antes sin lista de visitas conserva su fecha.
+      if (r.visitDates.isEmpty && r.visited && r.visitedAt != null) r.visitedAt!,
+      ...r.visitDates,
+      date,
+    ];
+    final last = dates.reduce((a, b) => a.isAfter(b) ? a : b);
+    await _mine.doc(r.id).update({
+      'visits': dates.map(Timestamp.fromDate).toList(),
+      'visitedAt': Timestamp.fromDate(last),
+      'status': 'visited',
+      if (!r.visited) 'wantToGo': false,
+      if (scores != null) 'scores': scores,
+    });
+  }
+
+  /// Quita la última visita (por si se sumó sin querer).
+  static Future<void> removeLastVisit(Restaurant r) async {
+    final dates = [...r.visitDates]..sort();
+    if (dates.isNotEmpty) dates.removeLast();
+    await _mine.doc(r.id).update({
+      'visits': dates.map(Timestamp.fromDate).toList(),
+      'visitedAt': dates.isEmpty ? FieldValue.delete() : Timestamp.fromDate(dates.last),
+      'status': dates.isEmpty ? 'pending' : 'visited',
+      if (dates.isEmpty) 'favorite': false,
+    });
+  }
+
+  static Future<void> setWantToGo(String id, bool value) =>
+      _mine.doc(id).update({'wantToGo': value});
+
+  static Future<void> setFavorite(String id, bool value) =>
+      _mine.doc(id).update({'favorite': value});
 
   static Future<void> deleteMyRestaurant(String id) => _mine.doc(id).delete();
 
@@ -405,7 +442,45 @@ class Db {
     await listRef(l.id).delete();
   }
 
+  /// Duelos a los que me han retado y aún no he respondido.
+  static Stream<List<FoodList>> invitationsStream() => fs
+      .collection('lists')
+      .where('invitedIds', arrayContains: uid)
+      .snapshots()
+      .map((s) => s.docs
+          .map((d) => FoodList.fromDoc(d))
+          .where((l) => l.isDuel && l.isLobby)
+          .toList());
+
+  static Future<void> acceptInvite(FoodList l) async {
+    final me = uid;
+    final profile = await getProfile(me);
+    await listRef(l.id).update({
+      'memberIds': FieldValue.arrayUnion([me]),
+      'members.$me': profile?.alias ?? 'Alguien',
+      'invitedIds': FieldValue.arrayRemove([me]),
+    });
+  }
+
+  static Future<void> declineInvite(FoodList l) =>
+      listRef(l.id).update({'invitedIds': FieldValue.arrayRemove([uid])});
+
+  /// El creador invita a más amigos mientras el duelo está en la sala de espera.
+  static Future<void> inviteToDuel(FoodList l, List<String> uids) =>
+      listRef(l.id).update({'invitedIds': FieldValue.arrayUnion(uids)});
+
+  /// Amigos aceptados (uids).
+  static Future<List<String>> friendUids() async {
+    final s = await friendshipsQuery().get();
+    return s.docs
+        .map((d) => Friendship.fromDoc(d, uid))
+        .where((f) => f.isAccepted)
+        .map((f) => f.otherUid)
+        .toList();
+  }
+
   static Future<void> startDuel(FoodList l) => listRef(l.id).update({
+        'invitedIds': <String>[],
         'status': 'active',
         'startedAt': FieldValue.serverTimestamp(),
         if (l.endMode == 'date')

@@ -12,6 +12,7 @@ import '../utils/format.dart';
 import '../utils/nav.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
 import 'friends_screen.dart';
@@ -36,12 +37,13 @@ class _HomeScreenState extends State<HomeScreen> {
   LatLng? _here;
   bool _locating = false;
   bool _askedLocation = false;
-  Future<List<PendingPlace>>? _pending;
+  late final Stream<List<Restaurant>> _mineNearby = Db.myRestaurantsStream();
+  Future<List<PendingPlace>>? _shared;
 
   @override
   void initState() {
     super.initState();
-    _pending = Db.pendingWithLocation();
+    _shared = Db.sharedPendingWithLocation();
     LocationService.hasPermission().then((ok) {
       if (ok) _locate(ask: false);
     });
@@ -57,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _here = p;
       _locating = false;
-      _pending = Db.pendingWithLocation();
+      _shared = Db.sharedPendingWithLocation();
     });
   }
 
@@ -89,6 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         builder: (context, snap) =>
                             _SummaryCard(restaurants: snap.data),
                       ),
+                      const InvitationsSection(),
                       SectionTitle(
                         'Cerca de ti',
                         trailing: _here == null
@@ -99,7 +102,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 onPressed: _locating ? null : () => _locate(),
                               ),
                       ),
-                      _nearby(),
+                      StreamBuilder<List<Restaurant>>(
+                        stream: _mineNearby,
+                        builder: (context, snap) => _nearby(snap.data),
+                      ),
                       SectionTitle(
                         'Duelos pendientes',
                         trailing: TextButton(
@@ -122,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _nearby() {
+  Widget _nearby(List<Restaurant>? mine) {
     if (_here == null) {
       return _InfoCard(
         icon: Icons.near_me_outlined,
@@ -143,28 +149,36 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     return FutureBuilder<List<PendingPlace>>(
-      future: _pending,
+      future: _shared,
       builder: (context, snap) {
-        if (!snap.hasData) {
+        if (mine == null || (!snap.hasData && !snap.hasError)) {
           return const Padding(
             padding: EdgeInsets.all(20),
             child: Center(child: CircularProgressIndicator()),
           );
         }
         final here = _here!;
-        final places = [...snap.data!]..sort((a, b) {
+        final wanted = mine.where((r) => r.wantToGo).toList();
+        final places = [
+          for (final r in wanted)
+            if (r.hasLocation) PendingPlace(r, null),
+          ...?snap.data,
+        ]..sort((a, b) {
             final da = distanceKm(here.lat, here.lng, a.restaurant.lat!, a.restaurant.lng!);
             final db = distanceKm(here.lat, here.lng, b.restaurant.lat!, b.restaurant.lng!);
             return da.compareTo(db);
           });
         if (places.isEmpty) {
+          final n = wanted.length;
           return _InfoCard(
             icon: Icons.bookmark_add_outlined,
-            title: 'Nada guardado con ubicación',
-            text: 'Guarda sitios usando el buscador y aquí te propondremos los más cercanos.',
+            title: n == 0 ? 'Nada en "Quiero ir"' : 'Tus sitios no tienen ubicación',
+            text: n == 0
+                ? 'Guarda sitios con el buscador y aquí te propondremos los más cercanos.'
+                : 'Tienes $n ${n == 1 ? 'sitio' : 'sitios'} en "Quiero ir", pero sin ubicación. '
+                    'Ábrelos, pulsa "Editar datos" y búscalos para añadirla.',
             action: FilledButton.icon(
-              onPressed: () => addMyRestaurant(context, visited: false)
-                  .then((_) => setState(() => _pending = Db.pendingWithLocation())),
+              onPressed: () => addMyRestaurant(context, visited: false),
               icon: const Icon(Icons.search_rounded),
               label: const Text('Buscar y guardar'),
             ),
@@ -368,8 +382,8 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = restaurants ?? const <Restaurant>[];
     final visited = all.where((r) => r.visited).toList()
-      ..sort((a, b) => (b.visitedAt ?? DateTime(2000)).compareTo(a.visitedAt ?? DateTime(2000)));
-    final saved = all.where((r) => !r.visited).length;
+      ..sort((a, b) => (b.lastVisit ?? DateTime(2000)).compareTo(a.lastVisit ?? DateTime(2000)));
+    final saved = all.where((r) => r.wantToGo).length;
     final avg = averageOf(visited.map((r) => r.average));
     final last = visited.isEmpty ? null : visited.first;
     return Container(
@@ -403,7 +417,7 @@ class _SummaryCard extends StatelessWidget {
               const SizedBox(width: 8),
               _Metric(fmtScore(avg), 'nota media', AppColors.peachSoft, AppColors.peachInk),
               const SizedBox(width: 8),
-              _Metric('$saved', 'guardados', AppColors.mintSoft, AppColors.mintInk),
+              _Metric('$saved', 'quiero ir', AppColors.mintSoft, AppColors.mintInk),
             ],
           ),
           if (last != null) ...[
@@ -425,9 +439,9 @@ class _SummaryCard extends StatelessWidget {
                           TextSpan(
                               text: last.name,
                               style: const TextStyle(fontWeight: FontWeight.w600)),
-                          if (last.visitedAt != null)
+                          if (last.lastVisit != null)
                             TextSpan(
-                                text: ' · ${fmtDate(last.visitedAt)}',
+                                text: ' · ${fmtDate(last.lastVisit)}',
                                 style: const TextStyle(color: AppColors.muted)),
                         ]),
                         maxLines: 1,
@@ -501,7 +515,7 @@ class _NearbyTile extends StatelessWidget {
         subtitle: Text(
           [
             if (r.cuisine.isNotEmpty) r.cuisine,
-            place.list == null ? 'Guardado' : 'Lista: ${place.list!.name}',
+            place.list == null ? 'Quiero ir' : 'Lista: ${place.list!.name}',
           ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

@@ -26,8 +26,17 @@ class Restaurant {
   final String email;
   final String osmId;
 
-  /// 'pending' o 'visited'.
+  /// 'pending' o 'visited' (se mantiene para listas, duelos y métricas).
   final String status;
+
+  /// Personales: lo quieres visitar (independiente de si ya has ido).
+  final bool wantToGo;
+
+  /// Personales: marcado como favorito (tras valorarlo).
+  final bool favorite;
+
+  /// Personales: fechas de cada visita.
+  final List<DateTime> visitDates;
 
   /// Tu valoración (solo en listas personales). null = No aplica.
   final Map<String, double?> scores;
@@ -54,6 +63,9 @@ class Restaurant {
     this.email = '',
     this.osmId = '',
     this.status = 'pending',
+    this.wantToGo = false,
+    this.favorite = false,
+    this.visitDates = const [],
     this.scores = const {},
     this.visitedAt,
     this.createdAt,
@@ -61,7 +73,16 @@ class Restaurant {
     this.ratedBy = const [],
   });
 
-  bool get visited => status == 'visited';
+  bool get visited => status == 'visited' || visitDates.isNotEmpty;
+
+  /// Número de visitas (los visitados de antes cuentan como una).
+  int get visitCount => visitDates.isNotEmpty ? visitDates.length : (visited ? 1 : 0);
+
+  /// Fecha de la última visita.
+  DateTime? get lastVisit {
+    if (visitDates.isEmpty) return visitedAt;
+    return visitDates.reduce((a, b) => a.isAfter(b) ? a : b);
+  }
   bool get hasLocation => lat != null && lng != null;
 
   double? get average => averageOf(scores.values);
@@ -71,8 +92,16 @@ class Restaurant {
 
   factory Restaurant.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? const <String, dynamic>{};
+    final status = (m['status'] ?? 'pending').toString();
+    final visits = ((m['visits'] as List?) ?? const [])
+        .map(tsToDate)
+        .whereType<DateTime>()
+        .toList();
     return Restaurant(
       id: d.id,
+      wantToGo: m['wantToGo'] is bool ? m['wantToGo'] as bool : status != 'visited',
+      favorite: m['favorite'] == true,
+      visitDates: visits,
       name: _s(m['name']),
       zone: _s(m['zone']),
       cuisine: _s(m['cuisine']),
@@ -84,7 +113,7 @@ class Restaurant {
       website: _s(m['website']),
       email: _s(m['email']),
       osmId: _s(m['osmId']),
-      status: (m['status'] ?? 'pending').toString(),
+      status: status,
       scores: parseScores(m['scores']),
       visitedAt: tsToDate(m['visitedAt']),
       createdAt: tsToDate(m['createdAt']),

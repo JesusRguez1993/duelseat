@@ -120,7 +120,37 @@ service cloud.firestore {
           && d.memberIds == [me()]
           && d.members.keys().hasOnly([me()])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
-          && (d.type == 'shared' || (d.type == 'duel' && d.status == 'lobby'));
+          && (d.type == 'shared' || (d.type == 'duel' && d.status == 'lobby'))
+          && validInvites(d);
+      }
+
+      // Amigos invitados a un duelo: como máximo 9 y nunca uno mismo.
+      function validInvites(d) {
+        return !('invitedIds' in d)
+          || (d.invitedIds is list && d.invitedIds.size() <= 9 && !(me() in d.invitedIds));
+      }
+      function isInvited() {
+        return signedIn() && me() in resource.data.get('invitedIds', []);
+      }
+
+      // Aceptar una invitación: entrar y salir de la lista de invitados a la vez.
+      function acceptingInvite() {
+        let d = request.resource.data;
+        return isInvited() && isDuel() && resource.data.status == 'lobby'
+          && changed().hasOnly(['memberIds', 'members', 'invitedIds'])
+          && d.memberIds.size() == resource.data.memberIds.size() + 1
+          && d.memberIds.hasAll(resource.data.memberIds)
+          && me() in d.memberIds
+          && d.memberIds.size() <= 10
+          && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+          && d.invitedIds == resource.data.invitedIds.removeAll([me()]);
+      }
+
+      // Rechazar: solo quitarse de los invitados.
+      function decliningInvite() {
+        return isInvited()
+          && changed().hasOnly(['invitedIds'])
+          && request.resource.data.invitedIds == resource.data.invitedIds.removeAll([me()]);
       }
 
       // Unirse con el código: solo se añade uno mismo. Duelos: solo en la sala
@@ -153,7 +183,8 @@ service cloud.firestore {
           (!isDuel() && changed().hasOnly(['name']))
           || (isDuel() && resource.data.status == 'lobby'
               && changed().hasOnly(['name', 'endMode', 'durationDays', 'perPerson',
-                                    'categories', 'prize', 'winBy']))
+                                    'categories', 'prize', 'winBy', 'invitedIds'])
+              && validInvites(request.resource.data))
         );
       }
 
@@ -162,7 +193,7 @@ service cloud.firestore {
         return isOwner() && isDuel()
           && resource.data.status == 'lobby'
           && d.status == 'active'
-          && changed().hasOnly(['status', 'startedAt', 'endsAt'])
+          && changed().hasOnly(['status', 'startedAt', 'endsAt', 'invitedIds'])
           && resource.data.memberIds.size() >= 2
           && (resource.data.endMode != 'date'
               || (d.endsAt is timestamp && d.endsAt > request.time));
@@ -177,9 +208,10 @@ service cloud.firestore {
           && (resource.data.endMode == 'count' || request.time >= resource.data.endsAt);
       }
 
-      allow read: if isMember();
+      allow read: if isMember() || isInvited();
       allow create: if signedIn() && validNew();
-      allow update: if joining() || leaving() || ownerEdit() || starting() || finishing();
+      allow update: if joining() || leaving() || ownerEdit() || starting() || finishing()
+        || acceptingInvite() || decliningInvite();
       allow delete: if isOwner();
 
       function listData() {

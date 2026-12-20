@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../logic/duel_scoring.dart';
 import '../models/food_list.dart';
+import '../models/profile.dart';
 import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
@@ -356,6 +357,20 @@ class _DuelScreenState extends State<DuelScreen> {
             trailing: uid == l.ownerId ? const Text('Creador') : null,
           ),
         ),
+      if (l.invitedIds.isNotEmpty) ...[
+        SectionTitle('Retados, sin responder (${l.invitedIds.length})'),
+        for (final uid in l.invitedIds)
+          Card(
+            child: FutureBuilder<UserProfile?>(
+              future: ProfileCache.get(uid),
+              builder: (context, snap) => ListTile(
+                leading: ProfileAvatar(profile: snap.data, name: snap.data?.alias ?? '?'),
+                title: Text(snap.data?.alias ?? '…'),
+                trailing: const Text('Pendiente'),
+              ),
+            ),
+          ),
+      ],
       const SizedBox(height: 16),
       if (isOwner)
         FilledButton.icon(

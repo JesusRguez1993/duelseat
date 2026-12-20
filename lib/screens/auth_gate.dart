@@ -7,6 +7,7 @@ import '../services/db.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 import 'profile_edit_screen.dart';
+import '../utils/nav.dart';
 import '../widgets/brand_splash.dart';
 
 /// Login -> (primera vez) crear perfil -> app.
@@ -22,7 +23,13 @@ class AuthGate extends StatelessWidget {
           return const BrandSplash();
         }
         final user = snap.data;
-        if (user == null) return const LoginScreen();
+        if (user == null) {
+          // Cierra perfil, duelos… que quedaran abiertos encima del inicio.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            appNavigator.currentState?.popUntil((r) => r.isFirst);
+          });
+          return const LoginScreen();
+        }
         return _ProfileGate(key: ValueKey(user.uid), uid: user.uid);
       },
     );

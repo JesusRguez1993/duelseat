@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'firebase_options.dart';
 import 'screens/auth_gate.dart';
 import 'theme.dart';
+import 'utils/nav.dart';
 import 'utils/reload.dart';
 
 Future<void> main() async {
@@ -21,6 +22,7 @@ class DuelsEatApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'DuelsEat',
+      navigatorKey: appNavigator,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       themeMode: ThemeMode.light,

@@ -7,6 +7,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import 'duel_create_screen.dart';
 
 /// Pestaña Amigos: solicitudes recibidas, enviadas y lista de amigos.
 class FriendsScreen extends StatefulWidget {
@@ -163,7 +164,33 @@ void showFriendSheet(BuildContext context, Friendship f) {
                   const SizedBox(height: 8),
                   Text(p!.bio, textAlign: TextAlign.center),
                 ],
+                if (p != null && (p.cuisines.isNotEmpty || p.budget.isNotEmpty)) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (p.budget.isNotEmpty) Chip(label: Text(p.budget)),
+                      for (final c in p.cuisines) Chip(label: Text(c)),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => DuelCreateScreen(initialInvites: [f.otherUid]),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.sports_mma_rounded),
+                  label: Text('Retar a $name'),
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
                     Navigator.pop(ctx);

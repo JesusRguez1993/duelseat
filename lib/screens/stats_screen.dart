@@ -20,7 +20,6 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   late final Stream<List<Restaurant>> _stream = Db.myRestaurantsStream();
-  String _sort = 'date';
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +46,18 @@ class _StatsScreenState extends State<StatsScreen> {
             );
           }
           final now = DateTime.now();
-          final thisMonth = visited
-              .where((r) =>
-                  r.visitedAt != null &&
-                  r.visitedAt!.year == now.year &&
-                  r.visitedAt!.month == now.month)
+          // Visitas (no sitios añadidos) cuya fecha cae en este mes.
+          final allVisits = [
+            for (final r in visited)
+              ...(r.visitDates.isNotEmpty
+                  ? r.visitDates
+                  : [if (r.visitedAt != null) r.visitedAt!]),
+          ];
+          final thisMonth = allVisits
+              .where((d) => d.year == now.year && d.month == now.month)
               .length;
+          final repeated = [...visited.where((r) => r.visitCount > 1)]
+            ..sort((a, b) => b.visitCount.compareTo(a.visitCount));
           final avg = averageOf(visited.map((r) => r.average));
           final top = [...visited.where((r) => r.average != null)]
             ..sort((a, b) => b.average!.compareTo(a.average!));
@@ -69,13 +74,6 @@ class _StatsScreenState extends State<StatsScreen> {
               ? null
               : (cuisines.entries.toList()..sort((a, b) => b.value - a.value)).first;
 
-          final list = [...visited];
-          if (_sort == 'score') {
-            list.sort((a, b) => (b.average ?? -1).compareTo(a.average ?? -1));
-          } else {
-            list.sort((a, b) => (b.visitedAt ?? DateTime(2000))
-                .compareTo(a.visitedAt ?? DateTime(2000)));
-          }
 
           return Center(
             child: ConstrainedBox(
@@ -91,10 +89,10 @@ class _StatsScreenState extends State<StatsScreen> {
                     crossAxisSpacing: 10,
                     childAspectRatio: 1.9,
                     children: [
-                      _StatTile('Visitados', '${visited.length}', AppColors.lavender, AppColors.lavenderInk),
+                      _StatTile('Sitios visitados', '${visited.length}', AppColors.lavender, AppColors.lavenderInk),
                       _StatTile('Nota media', fmtScore(avg), AppColors.peachSoft, AppColors.peachInk),
-                      _StatTile('Este mes', '$thisMonth', AppColors.mintSoft, AppColors.mintInk),
-                      _StatTile('Cocina favorita', topCuisine?.key ?? '—', Colors.white, AppColors.muted),
+                      _StatTile('Visitas este mes', '$thisMonth', AppColors.mintSoft, AppColors.mintInk),
+                      _StatTile('Visitas en total', '${allVisits.length}', Colors.white, AppColors.muted),
                     ],
                   ),
                   if (top.isNotEmpty) ...[
@@ -145,31 +143,37 @@ class _StatsScreenState extends State<StatsScreen> {
                       ),
                     ),
                   ],
-                  SectionTitle(
-                    'Todos los visitados',
-                    trailing: SegmentedButton<String>(
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                      segments: const [
-                        ButtonSegment(value: 'date', label: Text('Fecha')),
-                        ButtonSegment(value: 'score', label: Text('Nota')),
-                      ],
-                      selected: {_sort},
-                      onSelectionChanged: (s) => setState(() => _sort = s.first),
-                    ),
-                  ),
-                  for (final r in list)
+                  if (repeated.isNotEmpty) ...[
+                    const SectionTitle('Los que más repites'),
                     Card(
-                      child: ListTile(
-                        title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text([
-                          if (r.subtitle.isNotEmpty) r.subtitle,
-                          if (r.visitedAt != null) fmtDate(r.visitedAt),
-                        ].join(' · ')),
-                        trailing: ScoreBadge(r.average),
-                        onTap: () => showMyRestaurantSheet(context, r),
+                      child: Column(
+                        children: [
+                          for (final r in repeated.take(5))
+                            ListTile(
+                              title: Text(r.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text('${r.visitCount} visitas'
+                                  '${r.lastVisit != null ? ' · última el ${fmtDate(r.lastVisit)}' : ''}'),
+                              trailing: ScoreBadge(r.average),
+                              onTap: () => showMyRestaurantSheet(context, r),
+                            ),
+                        ],
                       ),
                     ),
+                  ],
+                  if (topCuisine != null) ...[
+                    const SectionTitle('Tus cocinas'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final e in (cuisines.entries.toList()
+                              ..sort((a, b) => b.value - a.value))
+                            .take(8))
+                          Chip(label: Text('${e.key} · ${e.value}')),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

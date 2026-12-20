@@ -33,6 +33,9 @@ class FoodList {
   final DateTime? endsAt;
   final DateTime? finishedAt;
 
+  /// Amigos invitados que aún no han aceptado (duelos en sala de espera).
+  final List<String> invitedIds;
+
   const FoodList({
     required this.id,
     required this.type,
@@ -52,6 +55,7 @@ class FoodList {
     this.startedAt,
     this.endsAt,
     this.finishedAt,
+    this.invitedIds = const [],
   });
 
   bool get isDuel => type == 'duel';
@@ -91,6 +95,7 @@ class FoodList {
       startedAt: tsToDate(m['startedAt']),
       endsAt: tsToDate(m['endsAt']),
       finishedAt: tsToDate(m['finishedAt']),
+      invitedIds: List<String>.from((m['invitedIds'] as List?) ?? const []),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Pestañas de la barra inferior.
 class Tabs {
@@ -12,3 +13,6 @@ class Tabs {
 
 /// Pestaña seleccionada (para saltar de una a otra desde cualquier pantalla).
 final ValueNotifier<int> homeTab = ValueNotifier<int>(Tabs.home);
+
+/// Navegador de la app, para volver al inicio al cerrar sesión.
+final GlobalKey<NavigatorState> appNavigator = GlobalKey<NavigatorState>();

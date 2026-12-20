@@ -94,6 +94,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 8),
                     Text(p.bio, textAlign: TextAlign.center),
                   ],
+                  if (p.cuisines.isNotEmpty || p.budget.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (p.budget.isNotEmpty) Chip(label: Text(p.budget)),
+                        for (final c in p.cuisines) Chip(label: Text(c)),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(email,
                       textAlign: TextAlign.center,

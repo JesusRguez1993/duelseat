@@ -47,6 +47,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   String _osmId = '';
 
   bool _searching = false;
+  bool _fetchingDetails = false;
+  SearchArea _area = SearchArea.spain;
   String? _searchError;
   List<PlaceResult>? _results;
   bool _showDetails = false;
@@ -69,8 +71,12 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     _osmId = r?.osmId ?? '';
     _showDetails = r != null;
     // Para ordenar resultados por cercanía si ya hay permiso.
-    LocationService.hasPermission().then((ok) {
-      if (ok) LocationService.current(ask: false);
+    LocationService.hasPermission().then((ok) async {
+      if (!ok) return;
+      await LocationService.current(ask: false);
+      if (mounted && LocationService.last != null) {
+        setState(() => _area = SearchArea.nearMe);
+      }
     });
   }
 
@@ -91,7 +97,16 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       _searchError = null;
     });
     try {
-      final res = await PlacesService.search(q);
+      if (_area == SearchArea.nearMe && LocationService.last == null) {
+        await LocationService.current(ask: true);
+        if (LocationService.last == null && mounted) {
+          setState(() => _area = SearchArea.spain);
+          showSnack(context, 'Sin ubicación: busco en toda España.');
+        }
+      }
+      var res = await PlacesService.search(q, area: _area);
+      // Si no hay bares ni restaurantes, busca cualquier lugar con ese nombre.
+      if (res.isEmpty) res = await PlacesService.search(q, area: _area, onlyFood: false);
       Metrics.log(Ev.placeSearch, {'results': res.length});
       if (!mounted) return;
       setState(() => _results = res);
@@ -102,7 +117,21 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     }
   }
 
-  void _pick(PlaceResult p) {
+  Future<void> _pick(PlaceResult p) async {
+    _fill(p);
+    setState(() => _fetchingDetails = true);
+    final full = await PlacesService.details(p);
+    if (!mounted) return;
+    setState(() {
+      _fetchingDetails = false;
+      if (_cuisine.text.isEmpty && full.cuisine.isNotEmpty) _cuisine.text = full.cuisine;
+      if (_phone.text.isEmpty) _phone.text = full.phone;
+      if (_website.text.isEmpty) _website.text = full.website;
+      if (_email.text.isEmpty) _email.text = full.email;
+    });
+  }
+
+  void _fill(PlaceResult p) {
     setState(() {
       _name.text = p.name;
       _zone.text = p.zone;
@@ -178,7 +207,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       onSubmitted: (_) => _search(),
                       decoration: const InputDecoration(
                         labelText: 'Buscar restaurante',
-                        hintText: 'Nombre y ciudad, p. ej. "Sala de Despiece Madrid"',
+                        hintText: 'Nombre del sitio, p. ej. "Sala de Despiece"',
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
@@ -198,9 +227,31 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ChoiceChip(
+                    avatar: const Icon(Icons.near_me_outlined, size: 18),
+                    label: const Text('Cerca de mí'),
+                    selected: _area == SearchArea.nearMe,
+                    onSelected: (_) => setState(() => _area = SearchArea.nearMe),
+                  ),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.public_rounded, size: 18),
+                    label: const Text('Toda España'),
+                    selected: _area == SearchArea.spain,
+                    onSelected: (_) => setState(() => _area = SearchArea.spain),
+                  ),
+                ],
+              ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
-                child: Text('Datos de OpenStreetMap. Si no aparece, rellénalo a mano.',
+                child: Text(
+                    'Datos de OpenStreetMap. Si hay varios con el mismo nombre, añade la ciudad. '
+                    'Si no aparece, rellénalo a mano.',
                     style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ),
               if (_searchError != null)
@@ -258,7 +309,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          _address.text.isEmpty ? 'Ubicación guardada' : _address.text,
+                          _fetchingDetails
+                              ? 'Buscando teléfono y web…'
+                              : (_address.text.isEmpty ? 'Ubicación guardada' : _address.text),
                           style: const TextStyle(color: AppColors.mintInk),
                         ),
                       ),

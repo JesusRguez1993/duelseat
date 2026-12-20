@@ -15,6 +15,12 @@ class UserProfile {
   final String bio;
   final String city;
 
+  /// Tipos de comida favoritos.
+  final List<String> cuisines;
+
+  /// Presupuesto habitual: '€', '€€', '€€€' o '€€€€' ('' sin indicar).
+  final String budget;
+
   UserProfile({
     required this.uid,
     required this.alias,
@@ -22,6 +28,8 @@ class UserProfile {
     this.photoUrl,
     this.bio = '',
     this.city = '',
+    this.cuisines = const [],
+    this.budget = '',
   });
 
   late final Uint8List? photoBytes = _decode(photo);
@@ -44,6 +52,8 @@ class UserProfile {
       photoUrl: m['photoUrl'] as String?,
       bio: (m['bio'] ?? '').toString(),
       city: (m['city'] ?? '').toString(),
+      cuisines: List<String>.from((m['cuisines'] as List?) ?? const []),
+      budget: (m['budget'] ?? '').toString(),
     );
   }
 
@@ -54,6 +64,18 @@ class UserProfile {
         'photoUrl': photoUrl,
         'bio': bio,
         'city': city,
+        'cuisines': cuisines,
+        'budget': budget,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 }
+
+/// Opciones de cocina para el perfil.
+const List<String> kCuisineOptions = [
+  'Española', 'Tapas', 'Mediterránea', 'Italiana', 'Pizza', 'Japonesa', 'Sushi',
+  'Ramen', 'China', 'Coreana', 'Tailandesa', 'India', 'Mexicana', 'Peruana',
+  'Argentina', 'Hamburguesas', 'Carnes', 'Marisco', 'Libanesa', 'Griega',
+  'Vegetariana', 'Vegana', 'Brunch', 'Postres',
+];
+
+const List<String> kBudgetOptions = ['€', '€€', '€€€', '€€€€'];

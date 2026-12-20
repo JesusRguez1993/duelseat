@@ -23,6 +23,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   late final TextEditingController _alias;
   late final TextEditingController _bio;
   late final TextEditingController _city;
+  late final Set<String> _cuisines = {...?widget.initial?.cuisines};
+  late String _budget = widget.initial?.budget ?? '';
   String? _photo;
   String? _photoUrl;
   bool _busy = false;
@@ -87,6 +89,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         photoUrl: _photoUrl,
         bio: _bio.text.trim(),
         city: _city.text.trim(),
+        cuisines: kCuisineOptions.where(_cuisines.contains).toList(),
+        budget: _budget,
       ));
       if (!mounted) return;
       if (!widget.firstTime) Navigator.pop(context);
@@ -177,6 +181,40 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   hintText: 'Fan del ramen, enemigo del cilantro…',
                 ),
               ),
+              const SizedBox(height: 8),
+              const Text('Tus cocinas favoritas',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in kCuisineOptions)
+                    FilterChip(
+                      label: Text(c),
+                      selected: _cuisines.contains(c),
+                      onSelected: (s) => setState(() => s ? _cuisines.add(c) : _cuisines.remove(c)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text('Presupuesto habitual por persona',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final b in kBudgetOptions)
+                    ChoiceChip(
+                      label: Text(b),
+                      selected: _budget == b,
+                      onSelected: (s) => setState(() => _budget = s ? b : ''),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text('€ hasta 15 € · €€ 15–30 € · €€€ 30–60 € · €€€€ más de 60 €',
+                  style: TextStyle(fontSize: 12)),
               const SizedBox(height: 16),
               FilledButton(
                 style: FilledButton.styleFrom(

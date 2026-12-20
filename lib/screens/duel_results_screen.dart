@@ -9,6 +9,7 @@ import '../widgets/avatar.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'results_story_screen.dart';
 
 /// Resultados de un duelo terminado. Solo muestra medias, nunca la nota
 /// concreta que cada persona puso a cada restaurante.
@@ -113,7 +114,27 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Resultados')),
+      appBar: AppBar(
+        title: const Text('Resultados'),
+        actions: [
+          FutureBuilder<DuelResults>(
+            future: _future,
+            builder: (context, snap) => IconButton(
+              tooltip: 'Compartir como historia',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: !snap.hasData
+                  ? null
+                  : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ResultsStoryScreen(duel: d, results: snap.data!),
+                        ),
+                      ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: FutureBuilder<DuelResults>(
         future: _future,
         builder: (context, snap) {
@@ -129,6 +150,19 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
                 children: [
                   _winnerCard(res),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ResultsStoryScreen(duel: d, results: res),
+                        ),
+                      ),
+                      icon: const Icon(Icons.ios_share_rounded),
+                      label: const Text('Compartir en tu historia'),
+                    ),
+                  ),
                   if (d.prize.isNotEmpty && res.winners(d.winBy).isNotEmpty) _voucherCard(),
                   const SectionTitle('Clasificación'),
                   _ranking(res),

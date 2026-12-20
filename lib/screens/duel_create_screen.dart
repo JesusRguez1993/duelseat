@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
+import '../models/profile.dart';
 import '../services/db.dart';
+import '../widgets/avatar.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
 
 class DuelCreateScreen extends StatefulWidget {
-  const DuelCreateScreen({super.key});
+  /// Amigos ya elegidos (p. ej. al retar desde la ficha de un amigo).
+  final List<String> initialInvites;
+  const DuelCreateScreen({super.key, this.initialInvites = const []});
 
   @override
   State<DuelCreateScreen> createState() => _DuelCreateScreenState();
@@ -26,6 +30,16 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
   final Set<String> _selected = {for (final c in defaultCategories) c.id};
   final List<RatingCategory> _customCats = [];
   bool _busy = false;
+  late final Set<String> _invites = {...widget.initialInvites};
+  late final Future<List<UserProfile>> _friends = _loadFriends();
+
+  Future<List<UserProfile>> _loadFriends() async {
+    final uids = await Db.friendUids();
+    final profiles = await Future.wait(uids.map(ProfileCache.get));
+    final list = profiles.whereType<UserProfile>().toList()
+      ..sort((a, b) => a.alias.toLowerCase().compareTo(b.alias.toLowerCase()));
+    return list;
+  }
 
   static const _presets = [(7, '1 semana'), (14, '2 semanas'), (30, '1 mes'), (90, '3 meses')];
   static const _prizeIdeas = ['Una cena', 'Unas copas', 'Un cine', 'Un brunch', 'Elegir el próximo sitio'];
@@ -96,6 +110,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
         'categories': cats.map((c) => c.toMap()).toList(),
         'prize': _prize.text.trim(),
         'winBy': _winBy,
+        if (_invites.isNotEmpty) 'invitedIds': _invites.toList(),
       });
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -243,6 +258,56 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                   const SizedBox(width: 8),
                   IconButton.filledTonal(onPressed: _addCustom, icon: const Icon(Icons.add)),
                 ],
+              ),
+
+              const SectionTitle('Rivales'),
+              FutureBuilder<List<UserProfile>>(
+                future: _friends,
+                builder: (context, snap) {
+                  if (!snap.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: LinearProgressIndicator(),
+                    );
+                  }
+                  final friends = snap.data!;
+                  if (friends.isEmpty) {
+                    return Text(
+                        'Aún no tienes amigos en la app. Podrás invitar con un código al crear el duelo.',
+                        style: small);
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Les llegará el reto en su Inicio. También podrás compartir un código.',
+                          style: small),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final f in friends)
+                            FilterChip(
+                              avatar: ProfileAvatar(profile: f, name: f.alias, radius: 12),
+                              label: Text(f.alias),
+                              selected: _invites.contains(f.uid),
+                              onSelected: (s) => setState(() {
+                                if (s) {
+                                  if (_invites.length >= 9) {
+                                    showSnack(context, 'Máximo 10 personas por duelo.');
+                                    return;
+                                  }
+                                  _invites.add(f.uid);
+                                } else {
+                                  _invites.remove(f.uid);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
 
               const SectionTitle('Premio para el ganador'),

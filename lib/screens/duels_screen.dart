@@ -5,6 +5,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
+import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
 import 'join_flow.dart';
@@ -107,6 +108,14 @@ class _DuelsScreenState extends State<DuelsScreen> {
                         ],
                       ),
                     ),
+                  ),
+                ),
+              ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: const InvitationsSection(
+                    padding: EdgeInsets.fromLTRB(18, 0, 18, 0),
                   ),
                 ),
               ),

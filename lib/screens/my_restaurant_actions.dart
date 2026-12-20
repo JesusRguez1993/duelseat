@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
 import '../models/restaurant.dart';
 import '../services/db.dart';
+import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/community_score.dart';
@@ -11,28 +11,22 @@ import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 
-/// Acciones sobre los restaurantes personales (guardados y visitados).
+/// Acciones sobre los restaurantes personales: quiero ir, visitas, favoritos.
 
-Future<void> addMyRestaurant(BuildContext context, {required bool visited}) async {
-  final draft = await Navigator.push<RestaurantDraft>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => RestaurantFormScreen(
-        title: visited ? 'Restaurante visitado' : 'Guardar restaurante',
-        askDate: visited,
-        submitLabel: visited ? 'Guardar y valorar' : 'Guardar',
-      ),
-    ),
+/// Pide la fecha de una visita (por defecto hoy). null = cancelado.
+Future<DateTime?> pickVisitDate(BuildContext context, {String help = '¿Cuándo fuiste?'}) {
+  final now = DateTime.now();
+  return showDatePicker(
+    context: context,
+    helpText: help,
+    initialDate: now,
+    firstDate: DateTime(now.year - 15),
+    lastDate: now,
   );
-  if (draft == null || !context.mounted) return;
-  final id = await Db.addMyRestaurant(draft, visited: visited);
-  if (visited && context.mounted) {
-    await rateMyRestaurant(context, Restaurant(id: id, name: draft.name));
-  }
 }
 
-Future<void> rateMyRestaurant(BuildContext context, Restaurant r) async {
-  final scores = await Navigator.push<Map<String, double?>>(
+Future<Map<String, double?>?> _rate(BuildContext context, Restaurant r) {
+  return Navigator.push<Map<String, double?>>(
     context,
     MaterialPageRoute(
       builder: (_) => RateScreen(
@@ -42,98 +36,202 @@ Future<void> rateMyRestaurant(BuildContext context, Restaurant r) async {
       ),
     ),
   );
-  if (scores == null) return;
-  await Db.updateMyRestaurant(r.id, {
-    'scores': scores,
-    'status': 'visited',
-    if (r.visitedAt == null) 'visitedAt': Timestamp.fromDate(DateTime.now()),
-  });
-  if (context.mounted && !r.visited) {
-    showSnack(context, '¡Valorado! Lo tienes en Mis stats.');
+}
+
+Future<void> addMyRestaurant(BuildContext context, {required bool visited}) async {
+  final draft = await Navigator.push<RestaurantDraft>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => RestaurantFormScreen(
+        title: visited ? 'Restaurante visitado' : 'Quiero ir',
+        askDate: visited,
+        submitLabel: visited ? 'Guardar y valorar' : 'Guardar',
+      ),
+    ),
+  );
+  if (draft == null || !context.mounted) return;
+  final id = await Db.addMyRestaurant(draft, visited: visited);
+  if (visited && context.mounted) {
+    final scores = await _rate(context, Restaurant(id: id, name: draft.name));
+    if (scores != null) await Db.updateMyRestaurant(id, {'scores': scores});
   }
+}
+
+/// "He ido": pide la fecha, valora y suma la visita.
+Future<void> markVisited(BuildContext context, Restaurant r) async {
+  final date = await pickVisitDate(context);
+  if (date == null || !context.mounted) return;
+  final scores = await _rate(context, r);
+  await Db.addVisit(r, date, scores: scores);
+  if (context.mounted) showSnack(context, '¡Visita guardada! Ya está en Visitados.');
+}
+
+/// Repite visita: fecha y, si quiere, actualiza la valoración.
+Future<void> addRepeatVisit(BuildContext context, Restaurant r) async {
+  final date = await pickVisitDate(context, help: '¿Cuándo volviste?');
+  if (date == null || !context.mounted) return;
+  await Db.addVisit(r, date);
+  if (!context.mounted) return;
+  final again = await confirmDialog(
+    context,
+    title: 'Visita nº ${r.visitCount + 1} guardada',
+    message: '¿Quieres actualizar tu valoración con esta visita?',
+    confirm: 'Valorar',
+  );
+  if (again && context.mounted) {
+    final scores = await _rate(context, r);
+    if (scores != null) await Db.updateMyRestaurant(r.id, {'scores': scores});
+  }
+}
+
+/// Cambia la valoración (o, si aún no fue, hace el flujo de "He ido").
+Future<void> rateMyRestaurant(BuildContext context, Restaurant r) async {
+  if (!r.visited) return markVisited(context, r);
+  final scores = await _rate(context, r);
+  if (scores == null) return;
+  await Db.updateMyRestaurant(r.id, {'scores': scores});
 }
 
 Future<void> editMyRestaurant(BuildContext context, Restaurant r) async {
   final draft = await Navigator.push<RestaurantDraft>(
     context,
     MaterialPageRoute(
-      builder: (_) => RestaurantFormScreen(
-        title: 'Editar restaurante',
-        initial: r,
-        askDate: r.visited,
-      ),
+      builder: (_) => RestaurantFormScreen(title: 'Editar restaurante', initial: r),
     ),
   );
   if (draft == null) return;
-  await Db.updateMyRestaurant(r.id, draft.toMap());
+  final data = draft.toMap()..remove('visitedAt');
+  await Db.updateMyRestaurant(r.id, data);
 }
 
 void showMyRestaurantSheet(BuildContext context, Restaurant r) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(r.name,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
-              subtitle: Text([
-                if (r.subtitle.isNotEmpty) r.subtitle,
-                if (r.visited && r.visitedAt != null) 'Visitado el ${fmtDate(r.visitedAt)}',
-                if (r.notes.isNotEmpty) r.notes,
-              ].join('\n')),
-              trailing: r.visited ? ScoreBadge(r.average, big: true) : null,
-            ),
-            if (RestaurantContact.hasAny(r)) ...[
-              const Divider(),
+    builder: (ctx) {
+      final visitsText = r.visited
+          ? '${r.visitCount} ${r.visitCount == 1 ? 'visita' : 'visitas'}'
+              '${r.lastVisit != null ? ' · última el ${fmtDate(r.lastVisit)}' : ''}'
+          : null;
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(r.name,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                subtitle: Text([
+                  if (r.subtitle.isNotEmpty) r.subtitle,
+                  if (visitsText != null) visitsText,
+                  if (r.notes.isNotEmpty) r.notes,
+                ].join('\n')),
+                trailing: r.visited ? ScoreBadge(r.average, big: true) : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilterChip(
+                      avatar: Icon(
+                          r.wantToGo ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                          size: 18,
+                          color: AppColors.aubergineSoft),
+                      label: Text(r.visited ? 'Quiero volver' : 'Quiero ir'),
+                      selected: r.wantToGo,
+                      onSelected: (v) {
+                        Navigator.pop(ctx);
+                        Db.setWantToGo(r.id, v);
+                      },
+                    ),
+                    if (r.visited)
+                      FilterChip(
+                        avatar: Icon(
+                            r.favorite ? Icons.favorite_rounded : Icons.favorite_outline_rounded,
+                            size: 18,
+                            color: const Color(0xFFD6336C)),
+                        label: const Text('Favorito'),
+                        selected: r.favorite,
+                        onSelected: (v) {
+                          Navigator.pop(ctx);
+                          Db.setFavorite(r.id, v);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
               RestaurantContact(r, source: 'mine'),
               CommunityScore(r.osmId),
-            ],
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.star_outline_rounded),
-              title: Text(r.visited ? 'Cambiar valoración' : 'He ido: valorar'),
-              onTap: () {
-                Navigator.pop(ctx);
-                rateMyRestaurant(context, r);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Editar datos'),
-              onTap: () {
-                Navigator.pop(ctx);
-                editMyRestaurant(context, r);
-              },
-            ),
-            if (r.visited)
+              const Divider(),
+              if (!r.visited)
+                ListTile(
+                  leading: const Icon(Icons.check_circle_outline_rounded),
+                  title: const Text('He ido: guardar visita y valorar'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    markVisited(context, r);
+                  },
+                )
+              else ...[
+                ListTile(
+                  leading: const Icon(Icons.replay_rounded),
+                  title: const Text('He vuelto: sumar visita'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    addRepeatVisit(context, r);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.star_outline_rounded),
+                  title: const Text('Cambiar valoración'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    rateMyRestaurant(context, r);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.undo_rounded),
+                  title: Text(r.visitCount > 1 ? 'Quitar la última visita' : 'Quitar la visita'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final ok = await confirmDialog(context,
+                        title: 'Quitar visita',
+                        message: r.visitCount > 1
+                            ? 'Se quitará la visita más reciente.'
+                            : 'Dejará de contar como visitado (la valoración se conserva).',
+                        confirm: 'Quitar');
+                    if (ok) await Db.removeLastVisit(r);
+                  },
+                ),
+              ],
               ListTile(
-                leading: const Icon(Icons.bookmark_add_outlined),
-                title: const Text('Volver a guardados'),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Editar datos'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  Db.updateMyRestaurant(r.id, {'status': 'pending'});
+                  editMyRestaurant(context, r);
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline_rounded),
-              title: const Text('Eliminar'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final ok = await confirmDialog(context,
-                    title: 'Eliminar restaurante',
-                    message: '¿Seguro que quieres eliminar "${r.name}"?',
-                    confirm: 'Eliminar',
-                    destructive: true);
-                if (ok) await Db.deleteMyRestaurant(r.id);
-              },
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: const Text('Eliminar'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final ok = await confirmDialog(context,
+                      title: 'Eliminar restaurante',
+                      message: '¿Seguro que quieres eliminar "${r.name}"? Se borrarán sus visitas.',
+                      confirm: 'Eliminar',
+                      destructive: true);
+                  if (ok) await Db.deleteMyRestaurant(r.id);
+                },
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
