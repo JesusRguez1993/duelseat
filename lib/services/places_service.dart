@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'catalog_service.dart';
 import 'location_service.dart';
 
 /// Resultado del buscador de lugares (OpenStreetMap).
@@ -136,6 +137,11 @@ class PlacesService {
     final q = query.trim();
     if (q.length < 2) return const [];
     final here = LocationService.last;
+    // Cerca de mí: primero el catálogo propio (sin límites de uso).
+    if (area == SearchArea.nearMe && here != null && onlyFood) {
+      final own = await CatalogService.search(q, here.lat, here.lng);
+      if (own != null && own.isNotEmpty) return own;
+    }
     final params = <String, dynamic>{
       'q': q,
       'limit': '15',
@@ -196,6 +202,7 @@ class PlacesService {
 
   /// Completa teléfono, web, email y cocina con Nominatim (máx. 1 petición/s).
   static Future<PlaceResult> details(PlaceResult p) async {
+    if (p.osmId.startsWith('ov/')) return p; // el catálogo ya trae los datos
     final parts = p.osmId.split('/');
     if (parts.length != 2) return p;
     final letter = {'node': 'N', 'way': 'W', 'relation': 'R'}[parts[0]] ?? 'N';

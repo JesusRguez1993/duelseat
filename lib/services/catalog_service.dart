@@ -1,0 +1,180 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../firebase_options.dart';
+import 'places_service.dart';
+
+/// Catálogo propio de bares y restaurantes de España.
+///
+/// Lo genera cada mes `.github/workflows/catalog.yml` a partir de Overture Maps
+/// (datos abiertos, CDLA Permissive 2.0) y se publica como ficheros estáticos en
+/// Firebase Hosting: `/catalog/latest.json` y una zona por fichero en
+/// `/catalog/<versión>/t/<x>_<y>.json`. No usa Firestore, así que no gasta cuota:
+/// la app descarga solo las zonas que tiene alrededor y el navegador las guarda.
+class CatalogService {
+  CatalogService._();
+
+  static const attribution = 'Overture Maps Foundation';
+
+  static String get _base {
+    if (kIsWeb) return Uri.base.origin;
+    return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
+  }
+
+  static Future<_Meta?>? _meta;
+  static final _tiles = <String, Future<List<PlaceResult>>>{};
+
+  static Future<_Meta?> _loadMeta() async {
+    try {
+      final res = await http
+          .get(Uri.parse('$_base/catalog/latest.json'))
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return null;
+      final m = jsonDecode(utf8.decode(res.bodyBytes));
+      if (m is! Map || m['release'] == null) return null;
+      return _Meta(
+        release: m['release'].toString(),
+        tile: (m['tile'] as num?)?.toDouble() ?? 0.05,
+        cats: [for (final c in (m['cats'] as List? ?? const [])) c.toString()],
+        kinds: [for (final c in (m['kinds'] as List? ?? const [])) c.toString()],
+        count: (m['count'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<_Meta?> _getMeta() {
+    final f = _meta ??= _loadMeta();
+    // Si falló, que lo vuelva a intentar la próxima vez.
+    f.then((m) {
+      if (m == null) _meta = null;
+    });
+    return f;
+  }
+
+  /// ¿Hay catálogo publicado? Devuelve cuántos sitios tiene (0 si no hay).
+  static Future<int> available() async => (await _getMeta())?.count ?? 0;
+
+  static Future<List<PlaceResult>> _tile(_Meta meta, int x, int y) {
+    final key = '${meta.release}/${x}_$y';
+    return _tiles.putIfAbsent(key, () async {
+      try {
+        final res = await http
+            .get(Uri.parse('$_base/catalog/${meta.release}/t/${x}_$y.json'))
+            .timeout(const Duration(seconds: 12));
+        if (res.statusCode != 200) return const [];
+        // Las zonas sin sitios no existen y Hosting devuelve la página de la app.
+        final body = utf8.decode(res.bodyBytes);
+        if (!body.startsWith('{')) return const [];
+        final m = jsonDecode(body) as Map;
+        return [
+          for (final r in (m['p'] as List? ?? const []))
+            if (r is List && r.length >= 10) _place(meta, r),
+        ];
+      } catch (_) {
+        _tiles.remove(key);
+        return const [];
+      }
+    });
+  }
+
+  static const _generic = {'Restaurante', 'Bar', 'Cafetería'};
+
+  static PlaceResult _place(_Meta meta, List r) {
+    final ci = (r[4] as num).toInt();
+    final ki = (r[5] as num).toInt();
+    final cat = ci < meta.cats.length ? meta.cats[ci] : '';
+    return PlaceResult(
+      osmId: 'ov/${r[0]}',
+      name: r[1].toString(),
+      lat: (r[2] as num).toDouble(),
+      lng: (r[3] as num).toDouble(),
+      cuisine: _generic.contains(cat) ? '' : cat,
+      kind: ki < meta.kinds.length ? meta.kinds[ki] : 'restaurant',
+      address: r[6].toString(),
+      zone: r[7].toString(),
+      phone: r[8].toString(),
+      website: r[9].toString(),
+    );
+  }
+
+  static String normalize(String s) {
+    const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+    const to = 'aaaaaeeeeiiiiooooouuuuncaaaaaeeeeiiiiooooouuuunc';
+    final b = StringBuffer();
+    for (final ch in s.split('')) {
+      final i = from.indexOf(ch);
+      b.write(i >= 0 ? to[i] : ch);
+    }
+    return b.toString().toLowerCase().replaceAll(RegExp(r"[^a-z0-9]+"), ' ').trim();
+  }
+
+  static double _km(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180;
+    final dLng = (lng2 - lng1) * math.pi / 180;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180) *
+            math.cos(lat2 * math.pi / 180) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    return 2 * r * math.asin(math.sqrt(a));
+  }
+
+  /// Busca por nombre alrededor de un punto. Mira primero las zonas vecinas
+  /// (unos 15 km) y, si hay pocos resultados, amplía a unos 25 km.
+  /// Devuelve null si no hay catálogo publicado.
+  static Future<List<PlaceResult>?> search(String query, double lat, double lng,
+      {int limit = 15}) async {
+    final meta = await _getMeta();
+    if (meta == null) return null;
+    final tokens = normalize(query).split(' ').where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return const [];
+    final cx = (lng / meta.tile).floor();
+    final cy = (lat / meta.tile).floor();
+    final seen = <String>{};
+    final hits = <(PlaceResult, double)>[];
+    for (final ring in [1, 2]) {
+      final futures = <Future<List<PlaceResult>>>[];
+      for (var dx = -ring; dx <= ring; dx++) {
+        for (var dy = -ring; dy <= ring; dy++) {
+          if (ring == 2 && dx.abs() < 2 && dy.abs() < 2) continue;
+          futures.add(_tile(meta, cx + dx, cy + dy));
+        }
+      }
+      for (final list in await Future.wait(futures)) {
+        for (final p in list) {
+          if (!seen.add(p.osmId)) continue;
+          final n = ' ${normalize(p.name)} ';
+          if (!tokens.every((t) => n.contains(t))) continue;
+          var score = _km(lat, lng, p.lat, p.lng);
+          // Primero los que coinciden desde el principio de una palabra.
+          if (!tokens.every((t) => n.contains(' $t'))) score += 30;
+          hits.add((p, score));
+        }
+      }
+      if (hits.length >= 5) break;
+    }
+    hits.sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final h in hits.take(limit)) h.$1];
+  }
+}
+
+class _Meta {
+  final String release;
+  final double tile;
+  final List<String> cats;
+  final List<String> kinds;
+  final int count;
+  const _Meta({
+    required this.release,
+    required this.tile,
+    required this.cats,
+    required this.kinds,
+    required this.count,
+  });
+}

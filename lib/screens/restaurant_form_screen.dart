@@ -250,8 +250,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text(
-                    'Datos de OpenStreetMap. Si hay varios con el mismo nombre, añade la ciudad. '
-                    'Si no aparece, rellénalo a mano.',
+                    'Datos: catálogo DuelsEat (Overture Maps Foundation) y OpenStreetMap. '
+                    'Si hay varios con el mismo nombre, añade la ciudad. Si no aparece, rellénalo a mano.',
                     style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ),
               if (_searchError != null)
