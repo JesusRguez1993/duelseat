@@ -25,7 +25,7 @@ import unicodedata
 import duckdb
 
 RELEASE = os.environ["RELEASE"]
-TILE = float(os.environ.get("TILE", "0.05"))
+TILE = float(os.environ.get("TILE", "0.02"))
 MIN_CONF = float(os.environ.get("MIN_CONF", "0.5"))
 SRC = os.environ.get("SRC") or f"s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/*"
 OUT = "out"
@@ -122,16 +122,24 @@ FOOD = re.compile(
     r"food_stand|food_truck|snack|bubble_tea|juice_bar|dessert|bagel|sandwich|"
     r"hot_dog|chicken_wings|fish_and_chips|gastropub|lounge|wine_bar|tapas_bar|sports_bar)")
 NOT_FOOD = re.compile(
-    r"(store|shop$|_shop_|supplier|supply|wholesale|delivery_service|school|equipment|distribut|"
+    r"(store|supplier|supply|wholesale|delivery_service|school|equipment|distribut|"
     r"manufactur|internet_cafe|repair|rental|consultant|agency|service$|_services|market$|barber|"
-    r"vending|catering)")
+    r"vending|catering|bakery|candy|delicatessen|chocolatier|cupcake|pie_shop|butcher|winery$)")
+# Tiendas que sí son para comer o tomar algo allí.
+SHOP_OK = {"coffee_shop", "ice_cream_shop", "gelato_shop", "frozen_yogurt_shop", "sandwich_shop",
+           "dessert_shop", "tea_shop", "bubble_tea_shop", "juice_shop", "churros_shop", "crepe_shop"}
 
 
 def is_food(cat, basic):
-    for v in (cat, basic):
-        if v and FOOD.search(v) and not NOT_FOOD.search(v):
-            return True
-    return False
+    # Decide la categoría principal; la básica solo si no hay principal.
+    v = cat or basic
+    if not v:
+        return False
+    if v in SHOP_OK:
+        return True
+    if v.endswith("_shop") or NOT_FOOD.search(v):
+        return False
+    return bool(FOOD.search(v))
 
 
 con.create_function("is_food", is_food, ["VARCHAR", "VARCHAR"], "BOOLEAN", null_handling="special")
@@ -189,7 +197,7 @@ CUISINE = {
     "sandwich": "Bocadillos", "bagel": "Bagels", "hot_dog": "Perritos", "creperie": "Crepería",
     "churreria": "Churrería", "ice_cream": "Heladería", "gelato": "Heladería", "dessert": "Postres",
     "bubble_tea": "Bubble tea", "juice_bar": "Zumos", "tea_room": "Salón de té",
-    "cafe": "Cafetería", "coffee_shop": "Cafetería", "cafeteria": "Cafetería", "coffee": "Cafetería",
+    "cafe": "Cafetería", "coffee_shop": "Cafetería", "tea_shop": "Salón de té", "frozen_yogurt": "Yogur helado", "cafeteria": "Cafetería", "coffee": "Cafetería",
     "wine_bar": "Vinos", "cocktail_bar": "Cócteles", "beer_bar": "Cervezas", "beer_garden": "Cervezas",
     "brewpub": "Cervezas", "pub": "Pub", "irish_pub": "Pub", "sports_bar": "Bar deportivo",
     "tapas_bar": "Tapas", "bar": "Bar", "lounge": "Bar de copas", "tavern": "Taberna",
@@ -249,6 +257,9 @@ for (pid, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, we
         continue
     if conf is not None and conf < MIN_CONF:
         drop[f"confianza < {MIN_CONF}"] += 1
+        continue
+    if (conf or 0) < 0.8 and not (free and re.search(r"\d", free)):
+        drop["dudoso (sin dirección completa y confianza < 0,8)"] += 1
         continue
     lab = label(cat)
     if lab not in cat_idx:
