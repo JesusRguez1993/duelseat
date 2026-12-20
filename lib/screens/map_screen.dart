@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/restaurant.dart';
 import '../services/db.dart';
-import '../services/location_service.dart';
+import '../services/location_service.dart' hide LatLng;
 import '../theme.dart';
 import 'my_restaurant_actions.dart';
 
