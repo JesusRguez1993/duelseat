@@ -278,7 +278,7 @@ class _TerraceCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.name.isEmpty ? 'Terraza' : t.name,
+                        Text(t.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -317,7 +317,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(t.name.isEmpty ? 'Terraza' : t.name,
+            Text(t.displayName,
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
             Text([t.address, if (t.location.isNotEmpty) t.location].join(' · ')),
             const SizedBox(height: 12),
@@ -361,7 +361,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                       Navigator.pop(ctx);
                       await Db.addMyRestaurant(
                         RestaurantDraft(
-                          name: t.name.isEmpty ? 'Terraza' : t.name,
+                          name: t.displayName,
                           address: t.address,
                           zone: 'Madrid',
                           lat: t.lat,
