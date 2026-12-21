@@ -28,9 +28,10 @@ service cloud.firestore {
         allow read, write: if signedIn() && me() == userId;
       }
 
-      // Visitas por confirmar (importadas de reservas o de la cronología): solo su dueño.
+      // Visitas por confirmar (reservas y cronología): solo su dueño y solo si está autorizado.
       match /suggestions/{sid} {
-        allow read, write: if signedIn() && me() == userId;
+        allow read, write: if signedIn() && me() == userId
+          && exists(/databases/$(database)/documents/features/$(userId));
       }
     }
 
@@ -64,6 +65,11 @@ service cloud.firestore {
     }
     match /admins/{adminUid} {
       allow get: if signedIn() && adminUid == me();
+    }
+
+    // Funciones restringidas (p. ej. precarga de visitas). Solo las escribe el proceso diario.
+    match /features/{fUid} {
+      allow get: if signedIn() && fUid == me();
     }
 
     // Medias anónimas por restaurante (solo existen con 5 personas o más).

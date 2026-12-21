@@ -141,6 +141,14 @@ class Db {
         'hidden': FieldValue.arrayUnion([placeId]),
       }, SetOptions(merge: true));
 
+  /// ¿Puede usar la precarga de visitas? (lo concede el proceso diario de métricas).
+  static Stream<bool> canPreloadStream() => fs
+      .collection('features')
+      .doc(uid)
+      .snapshots()
+      .map((d) => d.exists && d.data()?['preload'] == true)
+      .handleError((_) {});
+
   static Future<bool> isAdmin() async {
     try {
       final d = await fs.collection('admins').doc(uid).get();

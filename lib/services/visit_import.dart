@@ -13,6 +13,9 @@ class Suggestion {
   final String id;
   final String name;
   final String source; // 'reserva' | 'ubicacion'
+
+  /// 'fui' (reserva confirmada ya pasada), 'cancelada', 'proxima' o 'ubicacion'.
+  final String kind;
   final List<DateTime> dates;
   final String time;
   final int people;
@@ -32,6 +35,7 @@ class Suggestion {
     required this.id,
     required this.name,
     required this.source,
+    this.kind = 'fui',
     required this.dates,
     this.time = '',
     this.people = 0,
@@ -48,7 +52,7 @@ class Suggestion {
     this.status = 'pending',
   });
 
-  bool get sure => source == 'reserva';
+  bool get sure => kind == 'fui';
 
   factory Suggestion.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? const {};
@@ -56,6 +60,7 @@ class Suggestion {
       id: d.id,
       name: (m['name'] ?? '').toString(),
       source: (m['source'] ?? 'reserva').toString(),
+      kind: (m['kind'] ?? ((m['source'] ?? '') == 'ubicacion' ? 'ubicacion' : 'fui')).toString(),
       dates: [for (final t in (m['dates'] as List? ?? const [])) if (t is Timestamp) t.toDate()],
       time: (m['time'] ?? '').toString(),
       people: (m['people'] as num?)?.toInt() ?? 0,
@@ -105,9 +110,9 @@ class VisitImport {
   static Stream<List<Suggestion>> stream() => _col
       .where('status', isEqualTo: 'pending')
       .snapshots()
+      .handleError((_) {})
       .map((s) => s.docs.map(Suggestion.fromDoc).toList()
         ..sort((a, b) {
-          if (a.sure != b.sure) return a.sure ? -1 : 1;
           final da = a.dates.isEmpty ? DateTime(2000) : a.dates.last;
           final db = b.dates.isEmpty ? DateTime(2000) : b.dates.last;
           return db.compareTo(da);
@@ -136,10 +141,12 @@ class VisitImport {
         if (it is! Map) continue;
         final date = DateTime.tryParse((it['date'] ?? '').toString());
         if (date == null) continue;
-        final id = 'r_${_slug(it['name'].toString())}_${it['date']}';
+        final kind = (it['kind'] ?? 'fui').toString();
+        final id = 'r_${_slug(it['name'].toString())}_${it['date']}_$kind';
         docs[id] = {
           'name': it['name'],
           'source': 'reserva',
+          'kind': kind,
           'dates': [Timestamp.fromDate(date)],
           'time': it['time'] ?? '',
           'people': it['people'] ?? 0,
@@ -170,6 +177,7 @@ class VisitImport {
         final e = byPlace.putIfAbsent(key, () => {
               ..._placeMap(best),
               'source': 'ubicacion',
+              'kind': 'ubicacion',
               'dates': <Timestamp>[],
               'note': '',
               'alternatives': [for (final c in cands.skip(1).take(3)) _placeMap(c)],

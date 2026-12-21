@@ -22,6 +22,7 @@ class MyRestaurantsScreen extends StatefulWidget {
 
 class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
   late final Stream<List<Restaurant>> _stream = Db.myRestaurantsStream();
+  late final Stream<bool> _canPreload = Db.canPreloadStream();
 
   @override
   Widget build(BuildContext context) {
@@ -31,13 +32,18 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
         appBar: AppBar(
           title: const Text('Mis sitios'),
           actions: [
-            IconButton(
-              tooltip: 'Visitas por confirmar',
-              icon: const Icon(Icons.fact_check_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
-              ),
+            StreamBuilder<bool>(
+              stream: _canPreload,
+              builder: (context, snap) => snap.data == true
+                  ? IconButton(
+                      tooltip: 'Precarga de visitas',
+                      icon: const Icon(Icons.fact_check_outlined),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
             IconButton(
               tooltip: 'Ver en el mapa',

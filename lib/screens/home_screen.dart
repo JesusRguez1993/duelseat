@@ -106,9 +106,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: AppColors.mintSoft,
                             child: ListTile(
                               leading: const Icon(Icons.fact_check_outlined, color: AppColors.mintInk),
-                              title: Text('Tienes $n visita${n == 1 ? '' : 's'} por confirmar',
+                              title: Text('Tienes $n sitio${n == 1 ? '' : 's'} por revisar',
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
-                              subtitle: const Text('Sacadas de tus reservas y tu ubicación'),
+                              subtitle: const Text('Precarga: tus reservas y tu cronología'),
                               trailing: const Icon(Icons.chevron_right_rounded),
                               onTap: () => Navigator.push(
                                 context,

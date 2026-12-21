@@ -353,6 +353,26 @@ if (ADMIN_EMAILS.length) {
   console.log('ADMIN_EMAILS vacío: no se cambian los administradores.');
 }
 
+// Precarga de visitas (reservas y cronología): solo para quien esté autorizado.
+// Emails de PRELOAD_EMAILS (variable de GitHub) y los administradores.
+{
+  const allowed = new Set([
+    ...(process.env.PRELOAD_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    ...ADMIN_EMAILS,
+  ]);
+  const uids = new Set();
+  for (const u of authUsers) {
+    if (u.email && allowed.has(u.email.toLowerCase())) uids.add(u.uid);
+  }
+  const current = await all(db.collection('features'));
+  await batchWrites([
+    ...[...uids].map((uid) => (b) =>
+      b.set(db.collection('features').doc(uid), { preload: true, since: FieldValue.serverTimestamp() }, { merge: true })),
+    ...current.filter((d) => !uids.has(d.id)).map((d) => (b) => b.delete(d.ref)),
+  ]);
+  console.log(`Precarga de visitas autorizada: ${uids.size}`);
+}
+
 // Retención de datos de uso (13 meses) y limpieza de cuentas borradas.
 const authUids = new Set(authUsers.map((u) => u.uid));
 const cutoffDay = dayKey(daysAgo(400));

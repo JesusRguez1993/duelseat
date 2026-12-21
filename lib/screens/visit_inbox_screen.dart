@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../models/category.dart';
 import '../models/restaurant.dart';
 import '../services/catalog_service.dart';
 import '../services/db.dart';
@@ -8,10 +9,11 @@ import '../services/visit_import.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
-import 'my_restaurant_actions.dart';
+import 'rate_screen.dart';
 
-/// "Por confirmar": visitas sacadas de tus reservas (seguras) y de tu cronología de
-/// Google Maps (posibles). Confirmas las que sí, descartas las que no.
+/// Precarga de visitas (solo usuarios autorizados): sitios sacados de tus reservas y de tu
+/// cronología de Google Maps. Nada pasa a tu app hasta que lo revisas: si fuiste, lo valoras;
+/// si no, lo descartas o lo guardas en "Quiero ir".
 class VisitInboxScreen extends StatefulWidget {
   const VisitInboxScreen({super.key});
 
@@ -25,10 +27,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
   String? _busy;
 
   Future<void> _import() async {
-    final res = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: true,
-    );
+    final res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
     final bytes = res?.files.single.bytes;
     if (bytes == null) return;
     setState(() => _busy = 'Leyendo el archivo…');
@@ -47,62 +46,97 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     }
   }
 
-  Future<void> _accept(Suggestion s, List<Restaurant> mine) async {
+  Restaurant? _existing(Suggestion s, List<Restaurant> mine) {
     final key = CatalogService.normalize(s.name);
-    Restaurant? existing;
     for (final r in mine) {
       if ((s.placeId.isNotEmpty && r.osmId == s.placeId) || CatalogService.normalize(r.name) == key) {
-        existing = r;
-        break;
+        return r;
       }
     }
-    final dates = [...s.dates]..sort();
-    if (dates.isEmpty) dates.add(DateTime.now());
-    Restaurant target;
-    if (existing != null) {
-      var r = existing;
-      for (final d in dates) {
-        if (r.visitDates.any((v) => v.year == d.year && v.month == d.month && v.day == d.day)) continue;
-        await Db.addVisit(r, d);
-        r = Restaurant(
-            id: r.id, name: r.name, visitDates: [...r.visitDates, d], status: 'visited',
-            scores: r.scores, history: r.history, visitedAt: d);
-      }
-      target = r;
-    } else {
-      final draft = s.toDraft();
-      final id = await Db.addMyRestaurant(
-        RestaurantDraft(
-          name: draft.name, zone: draft.zone, cuisine: draft.cuisine, address: draft.address,
-          lat: draft.lat, lng: draft.lng, phone: draft.phone, website: draft.website,
-          osmId: draft.osmId, visitedAt: dates.first,
-        ),
-        visited: true,
-      );
-      var r = Restaurant(id: id, name: s.name, visitDates: [dates.first], status: 'visited');
-      for (final d in dates.skip(1)) {
-        await Db.addVisit(r, d);
-        r = Restaurant(id: id, name: s.name, visitDates: [...r.visitDates, d], status: 'visited');
-      }
-      target = r;
-    }
-    await VisitImport.setStatus(s.id, 'accepted');
-    if (!mounted) return;
-    final rate = await confirmDialog(
+    return null;
+  }
+
+  /// "He ido": primero se valora (obligatorio) y después se guarda con sus fechas.
+  Future<void> _went(Suggestion s, List<Restaurant> mine) async {
+    final scores = await Navigator.push<Map<String, double?>>(
       context,
-      title: '¡Guardado en Visitados!',
-      message: '¿Lo valoras ahora? También puedes hacerlo luego desde Mis sitios.',
-      confirm: 'Valorar',
-      cancel: 'Luego',
+      MaterialPageRoute(
+        builder: (_) => RateScreen(
+          restaurantName: s.name,
+          categories: defaultCategories,
+          note: 'Valóralo para pasarlo a tus visitados.',
+        ),
+      ),
     );
-    if (rate && mounted) await rateMyRestaurant(context, target);
+    if (scores == null) return; // sin valoración no se guarda nada
+    var dates = [...s.dates]..sort();
+    if (s.kind != 'fui' && s.kind != 'ubicacion') dates = [];
+    if (dates.isEmpty) {
+      if (!mounted) return;
+      final d = await showDatePicker(
+        context: context,
+        helpText: '¿Cuándo fuiste?',
+        initialDate: DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime.now(),
+      );
+      if (d == null) return;
+      dates = [d];
+    }
+    try {
+      final existing = _existing(s, mine);
+      Restaurant r;
+      if (existing != null) {
+        r = existing;
+        for (final d in dates) {
+          if (r.visitDates.any((v) => v.year == d.year && v.month == d.month && v.day == d.day)) continue;
+          await Db.addVisit(r, d);
+          r = Restaurant(id: r.id, name: r.name, status: 'visited', visitDates: [...r.visitDates, d],
+              scores: r.scores, history: r.history, visitedAt: d);
+        }
+      } else {
+        final d = s.toDraft();
+        final id = await Db.addMyRestaurant(
+          RestaurantDraft(
+            name: d.name, zone: d.zone, cuisine: d.cuisine, address: d.address, lat: d.lat,
+            lng: d.lng, phone: d.phone, website: d.website, osmId: d.osmId, visitedAt: dates.first,
+          ),
+          visited: true,
+        );
+        r = Restaurant(id: id, name: s.name, status: 'visited', visitDates: [dates.first]);
+        for (final x in dates.skip(1)) {
+          await Db.addVisit(r, x);
+          r = Restaurant(id: id, name: s.name, status: 'visited', visitDates: [...r.visitDates, x]);
+        }
+      }
+      await Db.saveMyRating(r, scores, date: dates.last);
+      await VisitImport.setStatus(s.id, 'accepted');
+      if (mounted) showSnack(context, '"${s.name}" guardado en Visitados ✅');
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+    }
+  }
+
+  Future<void> _wantToGo(Suggestion s, List<Restaurant> mine) async {
+    try {
+      final existing = _existing(s, mine);
+      if (existing != null) {
+        await Db.setWantToGo(existing.id, true);
+      } else {
+        await Db.addMyRestaurant(s.toDraft(), visited: false);
+      }
+      await VisitImport.setStatus(s.id, 'wantToGo');
+      if (mounted) showSnack(context, '"${s.name}" guardado en Quiero ir 🔖');
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
-      appBar: AppBar(title: const Text('Por confirmar')),
+      appBar: AppBar(title: const Text('Precarga de visitas')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _busy == null ? _import : null,
         icon: const Icon(Icons.upload_file_rounded),
@@ -114,8 +148,14 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
           stream: _items,
           builder: (context, snap) {
             final items = snap.data ?? const <Suggestion>[];
-            final sure = items.where((s) => s.sure).toList();
-            final maybe = items.where((s) => !s.sure).toList();
+            final mine = mineSnap.data ?? const <Restaurant>[];
+            List<Suggestion> of(String k) => items.where((s) => s.kind == k).toList();
+            final groups = [
+              ('fui', '✅ Fuiste · reservas confirmadas'),
+              ('cancelada', '❌ Reservas canceladas'),
+              ('proxima', '📅 Próximas reservas'),
+              ('ubicacion', '📍 En tu cronología · revísalos'),
+            ];
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
               children: [
@@ -127,29 +167,29 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                       title: Text(_busy!),
                     ),
                   ),
-                if (items.isEmpty && snap.hasData)
-                  Card(
-                    color: AppColors.peachSoft,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        'Aquí aparecen los sitios donde has estado para que los confirmes y valores.\n\n'
-                        '• Reservas: importa el archivo de reservas que te preparó Claude a partir de tu correo.\n'
-                        '• Ubicación: exporta tu cronología de Google Maps (Android: Ajustes → Ubicación → '
-                        'Servicios de ubicación → Cronología → Exportar) e impórtala aquí. Se procesa en tu '
-                        'móvil; no se sube a ningún sitio.',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      ),
+                Card(
+                  color: AppColors.peachSoft,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      items.isEmpty
+                          ? 'Importa el archivo de reservas que te preparó Claude o tu cronología de '
+                              'Google Maps (Android: Ajustes → Ubicación → Servicios de ubicación → '
+                              'Cronología → Exportar). La cronología se procesa en tu móvil.'
+                          : 'Nada pasa a tu app hasta que lo revisas. Si fuiste, lo valoras y se guarda '
+                              'en Visitados con su fecha; si no, descártalo o guárdalo en Quiero ir.',
                     ),
                   ),
-                if (sure.isNotEmpty) SectionTitle('Seguras · por reserva (${sure.length})'),
-                for (final s in sure) _card(s, mineSnap.data ?? const []),
-                if (maybe.isNotEmpty) SectionTitle('Posibles · por ubicación (${maybe.length})'),
-                for (final s in maybe) _card(s, mineSnap.data ?? const []),
+                ),
+                for (final (k, title) in groups)
+                  if (of(k).isNotEmpty) ...[
+                    SectionTitle('$title (${of(k).length})'),
+                    for (final s in of(k)) _card(s, mine),
+                  ],
                 if (items.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Las que confirmes se guardan en Visitados con su fecha.',
+                    child: Text('Solo tú ves esta sección.',
                         textAlign: TextAlign.center, style: TextStyle(color: outline, fontSize: 12)),
                   ),
               ],
@@ -169,28 +209,30 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
             ? [fmtDate(dates.first), if (s.time.isNotEmpty) s.time, if (s.people > 0) '${s.people} personas']
                 .join(' · ')
             : '${dates.length} veces · última el ${fmtDate(dates.first)}';
+    final hint = switch (s.kind) {
+      'fui' => 'Has ido: la reserva estaba confirmada. Valóralo.',
+      'cancelada' => 'Cancelaste la reserva. ¿Lo quieres visitar?',
+      'proxima' => 'Tienes reserva. ¿Lo guardo en Quiero ir?',
+      _ => 'Aparece en tu cronología. Revísalo.',
+    };
+    final already = _existing(s, mine) != null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(s.sure ? '📅' : '📍', style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(s.name,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                ),
-              ],
-            ),
-            Text(when, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            if (when.isNotEmpty) Text(when, style: const TextStyle(fontWeight: FontWeight.w600)),
             if (s.cuisine.isNotEmpty || s.address.isNotEmpty)
               Text([s.cuisine, s.address].where((v) => v.isNotEmpty).join(' · '),
                   style: TextStyle(color: outline, fontSize: 13)),
-            if (s.note.isNotEmpty)
-              Text(s.note, style: const TextStyle(color: AppColors.aubergineSoft, fontSize: 13)),
+            Text(hint,
+                style: const TextStyle(color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
+            if (s.note.isNotEmpty) Text(s.note, style: TextStyle(color: outline, fontSize: 13)),
+            if (already)
+              Text('Ya lo tienes en tus sitios: se sumará la visita.',
+                  style: TextStyle(color: outline, fontSize: 12)),
             if (s.alternatives.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text('¿O era otro de al lado?', style: TextStyle(color: outline, fontSize: 12)),
@@ -205,19 +247,25 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 ],
               ),
             ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
               children: [
                 TextButton(
                   onPressed: () => VisitImport.setStatus(s.id, 'rejected'),
-                  child: const Text('No fui'),
+                  child: Text(s.kind == 'fui' || s.kind == 'ubicacion' ? 'No fui' : 'Descartar'),
                 ),
-                const SizedBox(width: 6),
-                FilledButton.icon(
-                  onPressed: () => _accept(s, mine),
-                  icon: const Icon(Icons.check_rounded),
-                  label: const Text('Sí, fui'),
+                OutlinedButton.icon(
+                  onPressed: () => _wantToGo(s, mine),
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: const Text('Quiero ir'),
                 ),
+                if (s.kind != 'proxima')
+                  FilledButton.icon(
+                    onPressed: () => _went(s, mine),
+                    icon: const Icon(Icons.star_rounded, size: 18),
+                    label: const Text('Fui: valorar'),
+                  ),
               ],
             ),
           ],
