@@ -303,7 +303,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
           child: ListTile(
             leading: const Text('☀️', style: TextStyle(fontSize: 26)),
             title: const Text('Terrazas al sol', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Hasta qué hora da el sol en cada terraza (Madrid)'),
+            subtitle: const Text('Hasta qué hora da el sol en cada terraza'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.push(
               context,

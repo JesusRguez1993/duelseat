@@ -37,7 +37,9 @@ class Terrace {
   });
 
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
-  String get displayName => name.trim().isNotEmpty ? name : 'Terraza en $address';
+  String get displayName => name.trim().isNotEmpty
+      ? name
+      : (address.trim().isNotEmpty ? 'Terraza en $address' : 'Terraza');
 
   /// Id del sitio del catálogo con el formato de la app ('ov/…'), o ''.
   String get placeId => catalogId.isEmpty ? '' : 'ov/$catalogId';
@@ -47,7 +49,7 @@ class Terrace {
   List<(DateTime, DateTime)> intervals(DateTime day) => sun.sunIntervals(horizon, lat, lng, day);
 }
 
-/// Datos de sol en terrazas (Madrid), publicados como ficheros en Hosting por
+/// Datos de sol en terrazas (España), publicados como ficheros en Hosting por
 /// `.github/workflows/sun.yml`. No usa Firestore.
 class SunService {
   SunService._();

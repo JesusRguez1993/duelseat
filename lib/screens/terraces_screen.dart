@@ -169,10 +169,11 @@ class _TerracesScreenState extends State<TerracesScreen> {
                     leading: const Icon(Icons.location_city_rounded),
                     title: Text(_usingCentre
                         ? 'Mostrando el centro de Madrid'
-                        : 'Por ahora solo tenemos terrazas de Madrid'),
+                        : 'No tenemos terrazas con datos cerca de aquí'),
                     subtitle: Text(_usingCentre
                         ? 'Activa la ubicación desde Inicio para ver las tuyas.'
-                        : 'Pulsa para ver el centro de Madrid.'),
+                        : 'Aún no hay terrazas registradas en esta zona (o es País Vasco o '
+                            'Navarra, sin datos de edificios). Pulsa para ver el centro de Madrid.'),
                     onTap: _usingCentre ? null : _useCentre,
                   ),
                 ),
