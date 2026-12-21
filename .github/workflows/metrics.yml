@@ -41,7 +41,7 @@ jobs:
           SA: ${{ secrets[matrix.secret] }}
           PROJECT_ID: ${{ matrix.project }}
           ENV: ${{ matrix.env }}
-          ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           # Quién puede usar la precarga de visitas (separados por comas).
           PRELOAD_EMAILS: ${{ vars.PRELOAD_EMAILS || 'jesus.rguez1993@gmail.com' }}
         working-directory: tool/metrics
