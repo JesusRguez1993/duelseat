@@ -44,7 +44,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
           ),
       ];
 
-  /// Un grupo partido por ciudades: la que más sitios tiene, primero.
+  /// Un grupo partido por ciudades, en orden alfabético.
   List<Widget> _byCityTiles(String k, List<Suggestion> list, List<Restaurant> mine) {
     final cities = <String, List<Suggestion>>{};
     for (final s in list) {
@@ -54,8 +54,8 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       ..sort((a, b) {
         if (a == 'Sin ciudad') return 1;
         if (b == 'Sin ciudad') return -1;
-        final c = cities[b]!.length.compareTo(cities[a]!.length);
-        return c != 0 ? c : a.compareTo(b);
+        // Alfabético (sin tildes ni mayúsculas), para que no se muevan al ir revisando.
+        return CatalogService.normalize(a).compareTo(CatalogService.normalize(b));
       });
     return [
       for (final c in names)
