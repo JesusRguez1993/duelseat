@@ -8,6 +8,7 @@ import '../services/places_service.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/terrace_info.dart';
 
 /// Formulario de restaurante con buscador (OpenStreetMap).
 /// Devuelve un [RestaurantDraft] con Navigator.pop.
@@ -350,6 +351,13 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       ),
                     ],
                   ),
+                ),
+                TerraceInfo(
+                  key: ValueKey('$_osmId|${_lat}_$_lng'),
+                  placeId: _osmId,
+                  name: _name.text,
+                  lat: _lat,
+                  lng: _lng,
                 ),
               ],
 

@@ -14,6 +14,7 @@ import '../services/places_service.dart';
 import '../services/sun_service.dart';
 import '../logic/sun.dart';
 import 'terraces_screen.dart';
+import '../widgets/terrace_info.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
@@ -126,6 +127,8 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
                 rec.reason,
               ].join('\n')),
             ),
+            if (terrace == null)
+              TerraceInfo(placeId: p.osmId, name: p.name, lat: p.lat, lng: p.lng),
             if (terrace != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
