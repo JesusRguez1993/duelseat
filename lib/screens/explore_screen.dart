@@ -285,7 +285,7 @@ class _RecoCard extends StatelessWidget {
                     Text(rec.reason,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
                   ],
                 ),
@@ -596,7 +596,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                 ),
                 const SizedBox(height: 8),
                 if (tasteModel.isEmpty)
-                  const Card(
+                  Card(
                     color: AppColors.peachSoft,
                     child: ListTile(
                       leading: Icon(Icons.tips_and_updates_outlined),

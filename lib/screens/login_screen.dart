@@ -125,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         label: const Text('Continuar con Google'),
                       ),
                       const SizedBox(height: 18),
-                      const Row(children: [
+                      Row(children: [
                         Expanded(child: Divider()),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 12),

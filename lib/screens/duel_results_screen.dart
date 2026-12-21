@@ -42,7 +42,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.card_giftcard_rounded, color: AppColors.peachInk),
                 SizedBox(width: 8),

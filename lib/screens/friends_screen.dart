@@ -300,7 +300,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                           : null,
                     ),
                   ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                     child: Text(
                       'Por privacidad, el email tiene que ser exacto. Los emails nunca se muestran.',

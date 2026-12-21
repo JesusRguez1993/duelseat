@@ -461,7 +461,7 @@ class _SummaryCard extends StatelessWidget {
                     Expanded(
                       child: Text.rich(
                         TextSpan(children: [
-                          const TextSpan(
+                          TextSpan(
                               text: 'Último: ', style: TextStyle(color: AppColors.muted)),
                           TextSpan(
                               text: last.name,
@@ -482,7 +482,7 @@ class _SummaryCard extends StatelessWidget {
             ),
           ] else if (restaurants != null) ...[
             const SizedBox(height: 12),
-            const Text('Cuando valores tu primer restaurante, aquí verás tu resumen.',
+            Text('Cuando valores tu primer restaurante, aquí verás tu resumen.',
                 style: TextStyle(color: AppColors.muted)),
           ],
         ],
@@ -554,7 +554,7 @@ class _NearbyTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(fmtDistance(km),
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.mintInk, fontWeight: FontWeight.w700, fontSize: 13)),
         ),
         onTap: onTap,

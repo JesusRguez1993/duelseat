@@ -8,5 +8,8 @@ grep -E '^(ERROR|WARNING)\|' analyze.txt | while IFS='|' read -r sev type code f
   level=$([ "$sev" = "ERROR" ] && echo error || echo warning)
   echo "::${level} file=${file#$root},line=${line},col=${col}::${code}: ${msg}"
 done
+# Resumen de todos los errores en una sola anotación (GitHub solo muestra 10 por paso).
+all=$(grep -E '^ERROR\|' analyze.txt | awk -F'|' -v root="$root" '{f=$4; sub(root,"",f); printf "%s:%s %s; ", f, $5, $3}')
+[ -n "$all" ] && echo "::error::TODOS: ${all:0:6000}"
 cat analyze.txt
 exit $status

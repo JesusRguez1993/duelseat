@@ -343,7 +343,7 @@ class _ActiveDuelCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(time,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.mintInk,
                               fontWeight: FontWeight.w600,
                               fontSize: 13)),
@@ -517,7 +517,7 @@ class _EmptyDuels extends StatelessWidget {
           const Text('Aún no tienes duelos',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Reta a tu pareja o a tus amigos: cada uno propone restaurantes, '
             'todos los puntuáis en secreto y al final se ve quién elige mejor.',
             style: TextStyle(color: AppColors.muted, height: 1.4),
