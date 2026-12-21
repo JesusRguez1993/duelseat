@@ -27,6 +27,11 @@ service cloud.firestore {
       match /private/{docId} {
         allow read, write: if signedIn() && me() == userId;
       }
+
+      // Visitas por confirmar (importadas de reservas o de la cronología): solo su dueño.
+      match /suggestions/{sid} {
+        allow read, write: if signedIn() && me() == userId;
+      }
     }
 
     // ------------------------------------------------------------ Métricas

@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import 'join_flow.dart';
 import 'lists_screen.dart';
 import 'map_screen.dart';
+import 'visit_inbox_screen.dart';
 import 'my_restaurant_actions.dart';
 
 /// Mis sitios: Quiero ir · Visitados · Favoritos · Listas compartidas.
@@ -30,6 +31,14 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
         appBar: AppBar(
           title: const Text('Mis sitios'),
           actions: [
+            IconButton(
+              tooltip: 'Visitas por confirmar',
+              icon: const Icon(Icons.fact_check_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
+              ),
+            ),
             IconButton(
               tooltip: 'Ver en el mapa',
               icon: const Icon(Icons.map_outlined),

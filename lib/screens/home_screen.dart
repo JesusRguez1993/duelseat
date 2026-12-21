@@ -13,6 +13,8 @@ import '../utils/nav.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'explore_screen.dart';
+import 'visit_inbox_screen.dart';
+import '../services/visit_import.dart';
 import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
@@ -34,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<Restaurant>> _mine = Db.myRestaurantsStream();
   late final Stream<List<FoodList>> _lists = Db.myListsStream();
   late final Stream<List<Friendship>> _friends = Db.friendshipsStream();
+  late final Stream<List<Suggestion>> _pending = VisitImport.stream();
 
   LatLng? _here;
   bool _locating = false;
@@ -93,6 +96,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             _SummaryCard(restaurants: snap.data),
                       ),
                       const InvitationsSection(),
+                      StreamBuilder<List<Suggestion>>(
+                        stream: _pending,
+                        builder: (context, snap) {
+                          final n = snap.data?.length ?? 0;
+                          if (n == 0) return const SizedBox.shrink();
+                          return Card(
+                            margin: const EdgeInsets.only(top: 12),
+                            color: AppColors.mintSoft,
+                            child: ListTile(
+                              leading: const Icon(Icons.fact_check_outlined, color: AppColors.mintInk),
+                              title: Text('Tienes $n visita${n == 1 ? '' : 's'} por confirmar',
+                                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                              subtitle: const Text('Sacadas de tus reservas y tu ubicación'),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       SectionTitle(
                         'Cerca de ti',
                         trailing: _here == null
