@@ -34,7 +34,7 @@ import requests
 from lxml import etree
 from pyproj import Transformer
 from shapely import STRtree
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -160,6 +160,8 @@ for r in rows:
         skip["sin coordenadas"] += 1
         continue
     name = (r.get(c_name) or "").strip()
+    if norm(name) in {"rotulo no informado", "s r", "sr", "sin rotulo", "no informado", ""}:
+        name = ""
     tid = (r.get(c_id) or r.get(c_local) or f"{x}_{y}").strip()
     key = (r.get(c_local) or tid).strip()
     if key in terraces:
@@ -292,21 +294,50 @@ AZ = np.radians(np.arange(360))  # azimut verdadero de cada rayo
 moved = Counter()
 
 
-def place_outside(pt: Point):
-    """Si el punto cae dentro de un edificio, lo saca a la acera más cercana."""
-    inside = tree.query(pt, predicate="within")
-    if len(inside) == 0:
-        return pt, "fuera"
-    near = tree.query(pt.buffer(40))
+def _open_distance(q: Point, ux: float, uy: float, block) -> float:
+    """Metros de espacio libre desde la fachada (q) hacia fuera, hasta el siguiente edificio."""
+    ray = LineString([(q.x + ux * 0.3, q.y + uy * 0.3), (q.x + ux * 80, q.y + uy * 80)])
+    idx = tree.query(ray)
+    best = 80.0
+    for i in idx:
+        inter = shapes[i].intersection(ray)
+        if not inter.is_empty:
+            best = min(best, Point(q.x, q.y).distance(inter))
+    return best
+
+
+def offset_for(ubic: str, open_d: float) -> float:
+    """Dónde suele estar la terraza según su tipo de ubicación (metros desde la fachada)."""
+    u = norm(ubic)
+    if "plaza" in u or "bulevar" in u:
+        return max(3.0, min(open_d / 2, 15.0))
+    if "peatonal" in u or "sin salida" in u:
+        return max(2.0, min(open_d / 2, 8.0))
+    return max(1.5, min(3.0, open_d / 2))  # acera, parcela privada, otros
+
+
+def place_terrace(pt: Point, ubic: str):
+    """Sitúa la terraza fuera del edificio, delante de la fachada, según su tipo."""
+    near = tree.query(pt.buffer(60))
+    if len(near) == 0:
+        return pt, "sin edificios cerca"
     block = unary_union([shapes[i] for i in near])
-    for extra in (2.5, 4.0, 6.0):
-        q, _ = nearest_points(block.boundary, pt)
-        dx, dy = q.x - pt.x, q.y - pt.y
-        d = math.hypot(dx, dy) or 1.0
-        cand = Point(q.x + dx / d * extra, q.y + dy / d * extra)
-        if not block.contains(cand):
-            return cand, "movida a la acera"
-    return pt, "dentro (sin acera cerca)"
+    inside = block.contains(pt)
+    q, _ = nearest_points(block.boundary, pt)
+    dx, dy = (q.x - pt.x, q.y - pt.y) if inside else (pt.x - q.x, pt.y - q.y)
+    d = math.hypot(dx, dy)
+    if d < 1e-6:
+        return pt, "sin dirección"
+    ux, uy = dx / d, dy / d
+    open_d = _open_distance(q, ux, uy, block)
+    off = offset_for(ubic, open_d)
+    if not inside and d >= off:
+        return pt, "fuera, se mantiene"
+    cand = Point(q.x + ux * off, q.y + uy * off)
+    if block.contains(cand):
+        return pt, "dentro (sin acera cerca)"
+    kind = "plaza" if "plaza" in norm(ubic) or "bulevar" in norm(ubic) else "acera/calle"
+    return cand, kind
 
 
 def horizon(pt: Point, gamma: float):
@@ -334,7 +365,7 @@ def horizon(pt: Point, gamma: float):
 out_items = []
 gamma_cache = None
 for n, (key, t) in enumerate(terraces.items()):
-    pt, how = place_outside(Point(t["x"], t["y"]))
+    pt, how = place_terrace(Point(t["x"], t["y"]), t["ubic"])
     moved[how] += 1
     lon, lat = to_wgs.transform(pt.x, pt.y)
     if gamma_cache is None:
@@ -396,18 +427,17 @@ def dist_m(lat1, lon1, lat2, lon2):
 
 
 STOP = {"bar", "cafe", "cafeteria", "restaurante", "taberna", "cerveceria", "el", "la", "los",
-        "las", "de", "del", "y", "meson", "s", "l"}
+        "las", "de", "del", "y", "meson", "s", "l", "terraza", "the", "casa"}
 
 
 def similar(a, b):
-    na, nb = norm(a), norm(b)
-    if not na or not nb:
-        return 0.0
-    ta = {w for w in na.split() if w not in STOP}
-    tb = {w for w in nb.split() if w not in STOP}
-    if ta and tb and (ta <= tb or tb <= ta):
-        return 0.95
-    return difflib.SequenceMatcher(None, na.replace(" ", ""), nb.replace(" ", "")).ratio()
+    ta = [w for w in norm(a).split() if w not in STOP]
+    tb = [w for w in norm(b).split() if w not in STOP]
+    if not ta or not tb:
+        return 0.0  # nombres genéricos ("Bar Restaurante"): no se enlazan
+    if set(ta) == set(tb):
+        return 1.0
+    return difflib.SequenceMatcher(None, "".join(ta), "".join(tb)).ratio()
 
 
 matched = 0
@@ -422,7 +452,7 @@ for t in out_items:
         s = similar(t["name"], p[1]) - d / 400
         if s > best_s:
             best, best_s = p, s
-    if best is not None and best_s >= 0.62:
+    if best is not None and best_s >= 0.8:
         t["cat"] = best[0]
         t["cat_name"] = best[1]
         matched += 1
