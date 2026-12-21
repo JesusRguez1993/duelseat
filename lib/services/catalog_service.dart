@@ -17,7 +17,8 @@ import 'places_service.dart';
 class CatalogService {
   CatalogService._();
 
-  static const attribution = 'Overture Maps Foundation';
+  /// Fuentes del catálogo publicado (se actualiza al cargar latest.json).
+  static String attribution = 'Overture Maps Foundation';
 
   static String get _base {
     if (kIsWeb) return Uri.base.origin;
@@ -35,6 +36,8 @@ class CatalogService {
       if (res.statusCode != 200) return null;
       final m = jsonDecode(utf8.decode(res.bodyBytes));
       if (m is! Map || m['release'] == null) return null;
+      final attr = (m['attribution'] ?? '').toString();
+      if (attr.isNotEmpty) attribution = attr.replaceFirst('Datos de lugares: ', '');
       return _Meta(
         release: m['release'].toString(),
         tile: (m['tile'] as num?)?.toDouble() ?? 0.05,

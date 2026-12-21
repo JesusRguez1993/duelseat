@@ -50,6 +50,14 @@ jobs:
           echo "release=$REL" >> "$GITHUB_OUTPUT"
           echo "::notice::Overture $REL"
 
+      - name: Foursquare (solo si hay token)
+        continue-on-error: true
+        env:
+          FSQ_TOKEN: ${{ secrets.FSQ_TOKEN }}
+        run: |
+          python tool/catalog/fsq.py > fsq.log 2>&1 || { echo "::warning::Foursquare falló: $(tail -c 800 fsq.log | tr '\n' ' ')"; rm -f fsq_es.parquet; exit 0; }
+          tail -1 fsq.log | sed 's/^/::notice::/'
+
       - name: Generar catálogo
         env:
           RELEASE: ${{ steps.rel.outputs.release }}

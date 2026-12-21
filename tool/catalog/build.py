@@ -275,6 +275,38 @@ for (pid, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, we
     key = f"{math.floor(lon / TILE)}_{math.floor(lat / TILE)}"
     tiles[key].append(rec)
 
+# Foursquare (opcional): se añaden los que no están ya en Overture.
+fsq_added = 0
+if os.path.exists("fsq_es.parquet"):
+    def fsq_cat(label):
+        # "Dining and Drinking > Restaurant > Spanish Restaurant" -> "spanish_restaurant"
+        last = (label or "").split(">")[-1].strip().lower()
+        return re.sub(r"[^a-z0-9]+", "_", last).strip("_")
+
+    for (pid, name, lat, lon, addr, loc, region, pc, tel, web, lab) in con.execute(
+            "SELECT id, name, CAST(lat AS DOUBLE), CAST(lon AS DOUBLE), address, locality, region, postcode, tel, website, label "
+            "FROM read_parquet('fsq_es.parquet') WHERE name IS NOT NULL AND lat IS NOT NULL").fetchall():
+        cat = fsq_cat(lab)
+        if "bakery" in cat or cat.endswith("_store") or cat.endswith("_shop") and cat not in SHOP_OK:
+            continue
+        key = f"{math.floor(lon / TILE)}_{math.floor(lat / TILE)}"
+        n = norm(name)
+        if any(r["n"] == n and dist_m((r["lat"], r["lon"]), (lat, lon)) < 80 for r in tiles[key]):
+            drop["Foursquare ya en Overture"] += 1
+            continue
+        lab_es = label(cat)
+        if lab_es not in cat_idx:
+            cat_idx[lab_es] = len(cats)
+            cats.append(lab_es)
+        tiles[key].append({
+            "id": f"fsq:{pid}", "name": name.strip(), "lat": round(lat, 5), "lon": round(lon, 5),
+            "c": cat_idx[lab_es], "k": kinds.index(kind(cat, None)),
+            "a": ", ".join(x for x in [addr, pc, loc] if x), "z": loc or region or "",
+            "ph": tel or "", "w": web or "", "conf": 0.7, "n": n,
+        })
+        fsq_added += 1
+    rep(f"\nFoursquare: {fsq_added:,} sitios añadidos")
+
 # Duplicados: mismo nombre normalizado a menos de 60 m dentro de la zona.
 kept = 0
 for key, recs in tiles.items():
@@ -344,7 +376,8 @@ latest = {
     "cats": cats, "kinds": kinds,
     "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website"],
     "built": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S") + "Z",
-    "attribution": "Datos de lugares: Overture Maps Foundation (CDLA Permissive 2.0)",
+    "attribution": "Datos de lugares: Overture Maps Foundation (CDLA Permissive 2.0)"
+                   + (" y Foursquare OS Places (Apache 2.0)" if fsq_added else ""),
 }
 with open(f"{OUT}/catalog/latest.json", "w", encoding="utf-8") as f:
     json.dump(latest, f, ensure_ascii=False, separators=(",", ":"))
