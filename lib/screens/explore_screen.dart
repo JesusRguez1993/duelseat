@@ -606,8 +606,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                     ),
                   ),
                 if (_cuisine == null && !_sunOnly)
-                  for (final (r, km) in wantNear(t.mine, widget.here.lat, widget.here.lng, _maxKm)
-                      .where((e) => _kind == null || true))
+                  for (final (r, km) in wantNear(t.mine, widget.here.lat, widget.here.lng, _maxKm))
                     _WantCard(r, km, terrace: _sunMap[r.osmId]),
                 Text('${list.length} sitios que aún no tienes guardados',
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),
