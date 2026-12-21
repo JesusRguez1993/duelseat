@@ -1,0 +1,100 @@
+"""Paso 2 del sol en terrazas: calcula el horizonte de las terrazas de una provincia.
+
+Uso: python compute.py <provincia>   (lee plan.json; escribe results_<provincia>.jsonl)
+Descarga los edificios del Catastro de cada municipio con terrazas y, para cada terraza,
+la sitúa delante de su fachada y calcula la elevación de los edificios en cada dirección.
+"""
+import base64
+import json
+import multiprocessing as mp
+import os
+import sys
+import time
+import zipfile
+
+import numpy as np
+import requests
+from pyproj import Proj, Transformer
+from shapely.geometry import Point
+
+sys.path.insert(0, os.path.dirname(__file__))
+from sunlib import City, read_buildings  # noqa: E402
+
+UA = {"User-Agent": "DuelsEat/1.0 (github.com/JesusRguez1993/duelseat)"}
+prov = sys.argv[1]
+plan = json.load(open("plan.json", encoding="utf-8"))["plan"].get(prov, [])
+out = open(f"results_{prov}.jsonl", "w", encoding="utf-8")
+
+CITY = None
+FWD = None
+BACK = None
+PROJ = None
+
+
+def work(t):
+    x, y = FWD.transform(t["lon"], t["lat"])
+    pt, how = CITY.place(Point(x, y), t.get("ubic", ""), exact=t.get("exact", False))
+    lon, lat = BACK.transform(pt.x, pt.y)
+    gamma = PROJ.get_factors(lon, lat).meridian_convergence
+    hz = CITY.horizon(pt, gamma)
+    b = np.clip(np.round(hz * 2), 0, 180).astype(np.uint8).tobytes()
+    r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact")}
+    r.update(lat=round(lat, 6), lon=round(lon, 6), hz=base64.b64encode(b).decode(), how=how)
+    return r
+
+
+def download(url, path):
+    if os.path.exists(url):  # pruebas locales
+        import shutil
+        shutil.copy(url, path)
+        return
+    for attempt in range(4):
+        try:
+            with requests.get(url, headers=UA, timeout=900, stream=True) as r:
+                r.raise_for_status()
+                with open(path, "wb") as f:
+                    for chunk in r.iter_content(1 << 22):
+                        f.write(chunk)
+            return
+        except Exception:  # noqa: BLE001
+            if attempt == 3:
+                raise
+            time.sleep(10 * (attempt + 1))
+
+
+t0 = time.time()
+done = 0
+for m in sorted(plan, key=lambda m: -len(m["terraces"])):
+    try:
+        path = f"bu_{m['code']}.zip"
+        download(m["zip"], path)
+        zf = zipfile.ZipFile(path)
+        part = next(n for n in zf.namelist() if "buildingpart" in n.lower() and n.lower().endswith(".gml"))
+        with zf.open(part) as f:
+            polys, heights, epsg = read_buildings(f)
+        if path != m["zip"]:
+            os.remove(path)
+        if not polys:
+            raise RuntimeError("sin edificios con plantas")
+        epsg = epsg or 25830
+        CITY = City(polys, heights)
+        FWD = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
+        BACK = Transformer.from_crs(f"EPSG:{epsg}", "EPSG:4326", always_xy=True)
+        PROJ = Proj(f"EPSG:{epsg}")
+        ts = m["terraces"]
+        if len(ts) > 40:
+            with mp.get_context("fork").Pool(os.cpu_count() or 2) as pool:
+                results = pool.map(work, ts, chunksize=20)
+        else:
+            results = [work(t) for t in ts]
+        for r in results:
+            out.write(json.dumps(r, ensure_ascii=False) + "\n")
+        done += len(results)
+        print(f"{m['name']}: {len(results)} terrazas · {len(polys):,} edificios · "
+              f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
+    except Exception as e:  # noqa: BLE001
+        out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov,
+                              "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
+        print(f"ERROR {m['name']}: {e}", flush=True)
+    out.flush()
+print(f"Provincia {prov}: {done} terrazas en {time.time() - t0:.0f}s")

@@ -1,0 +1,148 @@
+"""Paso 3 del sol en terrazas: une las provincias, enlaza con el catálogo y escribe los ficheros.
+
+Salida: out/sun/latest.json, out/sun/<versión>/t/<x>_<y>.json y out/sun_report.md.
+"""
+import datetime as dt
+import glob
+import json
+import math
+import os
+import sys
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(__file__))
+from solar import sun_position  # noqa: E402
+from sunlib import NO_CATASTRO, PROVINCES, TILE, dist_m, similar  # noqa: E402
+
+VERSION = dt.date.today().strftime("%Y-%m-%d")
+P = json.load(open("plan.json", encoding="utf-8"))
+stats = {k: Counter(v) for k, v in P["stats"].items()}
+
+items, errors = [], []
+for f in sorted(glob.glob("results/**/results_*.jsonl", recursive=True) + glob.glob("results_*.jsonl")):
+    for line in open(f, encoding="utf-8"):
+        r = json.loads(line)
+        if "error" in r:
+            errors.append(r)
+            stats.setdefault(r["prov"], Counter())["error de cálculo"] += r["n"]
+        else:
+            items.append(r)
+seen = set()
+items = [r for r in items if not (r["id"] in seen or seen.add(r["id"]))]
+for r in items:
+    stats.setdefault(r["ine"][:2], Counter())["calculadas"] += 1
+
+# ------------------------------------------------------- Enlace con el catálogo
+cat_dirs = sorted(glob.glob("catalog/*/t"))
+cache = {}
+
+
+def tile_places(k):
+    if k not in cache:
+        x, y = map(int, k.split("_"))
+        ps = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                p = f"{cat_dirs[-1]}/{x + dx}_{y + dy}.json"
+                if os.path.exists(p):
+                    ps.extend(json.load(open(p, encoding="utf-8"))["p"])
+        cache[k] = ps
+    return cache[k]
+
+
+matched = 0
+for r in items:
+    r["cat"] = ""
+    if not cat_dirs or not r["name"]:
+        continue
+    k = f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"
+    best, best_s = None, 0.0
+    for p in tile_places(k):
+        d = dist_m(r["lat"], r["lon"], p[2], p[3])
+        if d > 70:
+            continue
+        s = similar(r["name"], p[1]) - d / 400
+        if s > best_s:
+            best, best_s = p, s
+    if best is not None and best_s >= 0.8:
+        r["cat"], r["cat_name"] = best[0], best[1]
+        matched += 1
+
+# ------------------------------------------------------------------ Ficheros
+base = f"out/sun/{VERSION}/t"
+os.makedirs(base, exist_ok=True)
+tiles = defaultdict(list)
+for r in items:
+    tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
+        r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],
+        r["ubic"], r["close"], r["close_vs"], r["season"],
+    ])
+size = 0
+for k, v in tiles.items():
+    s = json.dumps({"v": 1, "p": v}, ensure_ascii=False, separators=(",", ":"))
+    size += len(s.encode())
+    open(f"{base}/{k}.json", "w", encoding="utf-8").write(s)
+srcs = Counter(r["src"] for r in items)
+attribution = ("Terrazas: Ayuntamiento de Madrid y Ajuntament de Barcelona (CC BY 4.0), "
+               "© colaboradores de OpenStreetMap (ODbL) · Edificios: Dirección General del Catastro")
+json.dump({
+    "v": 1, "version": VERSION, "tile": TILE, "count": len(items), "city": "España",
+    "sources": dict(srcs),
+    "fields": ["id", "name", "lat", "lon", "horizon", "catalogId", "address", "tables",
+               "location", "closeWeek", "closeWeekend", "season"],
+    "attribution": attribution,
+}, open("out/sun/latest.json", "w", encoding="utf-8"), ensure_ascii=False)
+
+# ------------------------------------------------------------------- Informe
+L = []
+L.append(f"# Sol en terrazas · España · {VERSION}\n")
+L += [f"- {l}" for l in P.get("log", [])]
+L.append(f"\n**Terrazas calculadas: {len(items):,}** (Madrid {srcs['madrid']:,}, Barcelona "
+         f"{srcs['barcelona']:,}, OpenStreetMap {srcs['osm']:,}) · enlazadas con el catálogo: {matched:,}")
+L.append(f"Zonas: {len(tiles):,} · {size / 1e6:.1f} MB sin comprimir\n")
+L.append("## Por provincia\n")
+L.append("| Provincia | Terrazas | Calculadas | Sin catastro | Municipio sin enlazar | Error |")
+L.append("|---|---|---|---|---|---|")
+for code in sorted(PROVINCES):
+    s = stats.get(code, Counter())
+    L.append(f"| {PROVINCES[code]} | {s['terrazas']:,} | {s['calculadas']:,} | {s['sin catastro']:,} | "
+             f"{s['municipio sin enlazar']:,} | {s['error de cálculo'] + s['sin índice provincial']:,} |")
+L.append("\n## No calculadas\n")
+L.append("Sin Catastro estatal (catastro foral): " + ", ".join(NO_CATASTRO.values()))
+L.append(f"\nMunicipios sin enlazar con el Catastro ({len(P['unmatched'])}): " + "; ".join(P["unmatched"][:200]))
+L.append(f"\nErrores de cálculo ({len(errors)}): " + "; ".join(f"{e['muni']} ({e['n']}): {e['error']}" for e in errors[:100]))
+hows = Counter(r["how"] for r in items)
+L.append("\nPosición: " + ", ".join(f"{k} {n:,}" for k, n in hows.most_common()))
+
+year = dt.date.today().year
+L.append("\n## Muestra (21 de marzo, hora peninsular)")
+for label, la, lo in [("Madrid · Plaza de Santa Ana", 40.4146, -3.7008),
+                      ("Barcelona · Plaça Reial", 41.3802, 2.1753),
+                      ("Valencia · Plaza de la Virgen", 39.4762, -0.3753),
+                      ("Sevilla · Alameda de Hércules", 37.3998, -5.9946),
+                      ("Málaga · Plaza de la Merced", 36.7230, -4.4174),
+                      ("Zaragoza · Plaza del Pilar", 41.6560, -0.8790)]:
+    near = sorted(items, key=lambda r: dist_m(la, lo, r["lat"], r["lon"]))[:4]
+    L.append(f"\n**{label}**")
+    import base64
+    for r in near:
+        hz = base64.b64decode(r["hz"])
+        sun, start = [], None
+        for m in range(7 * 60, 21 * 60 + 1, 10):
+            off = 1
+            when = dt.datetime(year, 3, 21, m // 60, m % 60) - dt.timedelta(hours=off)
+            if r["lon"] < -13:
+                when += dt.timedelta(hours=1)  # Canarias
+            az, el = sun_position(when, r["lat"], r["lon"])
+            s = el > 0 and el > hz[int(round(az)) % 360] / 2
+            if s and start is None:
+                start = m
+            if not s and start is not None:
+                sun.append(f"{start // 60:02d}:{start % 60:02d}–{m // 60:02d}:{m % 60:02d}")
+                start = None
+        if start is not None:
+            sun.append(f"{start // 60:02d}:{start % 60:02d}–21:00")
+        L.append(f"- {r['name'] or '(sin nombre)'} · {r['src']} · {int(dist_m(la, lo, r['lat'], r['lon']))} m · "
+                 f"sol: {', '.join(sun) or 'sin sol'}")
+open("out/sun_report.md", "w", encoding="utf-8").write("\n".join(L) + "\n")
+print("\n".join(L[:12]))

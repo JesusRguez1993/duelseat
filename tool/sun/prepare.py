@@ -1,0 +1,362 @@
+"""Paso 1 del sol en terrazas para toda España: reúne las terrazas y planifica el cálculo.
+
+Fuentes de terrazas:
+- Madrid: censo de terrazas del Ayuntamiento (CC BY 4.0).
+- Barcelona: autorizaciones de terrazas del Ajuntament (CC BY 4.0).
+- Resto: bares, restaurantes y cafeterías con terraza marcada en OpenStreetMap
+  (outdoor_seating=yes; © colaboradores de OpenStreetMap, ODbL).
+Cada terraza se asigna a su municipio (límites de OpenStreetMap) y este al fichero de
+edificios del Catastro de ese municipio.
+
+Salida: plan.json (por provincia: municipios, zip del Catastro y terrazas) y
+provinces.json (lista para la matriz de GitHub Actions).
+"""
+import csv
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+
+import requests
+from lxml import etree
+from pyproj import Transformer
+from shapely import STRtree
+from shapely.geometry import Point, shape
+
+sys.path.insert(0, os.path.dirname(__file__))
+from sunlib import NO_CATASTRO, PROVINCES, norm  # noqa: E402
+
+UA = {"User-Agent": "DuelsEat/1.0 (github.com/JesusRguez1993/duelseat)"}
+FOOD = {"bar", "pub", "cafe", "restaurant", "biergarten", "fast_food", "ice_cream", "food_court"}
+log = []
+
+
+def rep(s=""):
+    log.append(s)
+    print(s, flush=True)
+
+
+def get(url, **kw):
+    r = requests.get(url, headers=UA, timeout=600, **kw)
+    r.raise_for_status()
+    return r
+
+
+def read_csv(raw):
+    for enc in ("utf-8-sig", "latin-1"):
+        try:
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    first = text.splitlines()[0]
+    delim = max([";", "|", ",", "\t"], key=first.count)
+    return list(csv.DictReader(io.StringIO(text), delimiter=delim))
+
+
+def pick(cols, *cands):
+    low = {c.lower().strip(): c for c in cols}
+    for cand in cands:
+        for k, v in low.items():
+            if k == cand or k.startswith(cand):
+                return v
+    return None
+
+
+def fnum(v):
+    try:
+        return float((v or "").strip().replace(",", "."))
+    except ValueError:
+        return None
+
+
+def inum(v):
+    try:
+        return int(float((v or "0").replace(",", ".")))
+    except ValueError:
+        return 0
+
+
+terraces = []
+census_cities = set()
+
+# ----------------------------------------------------------------- Madrid
+try:
+    rows = read_csv(get("https://datos.madrid.es/dataset/200085-0-censo-locales/resource/"
+                        "200085-6-censo-locales/download/200085-6-censo-locales.csv").content)
+    cols = list(rows[0].keys())
+    c = {k: pick(cols, *v) for k, v in {
+        "id": ["id_terraza"], "local": ["id_local"], "x": ["coordenada_x_local"],
+        "y": ["coordenada_y_local"], "xa": ["coordenada_x_agrupacion"], "ya": ["coordenada_y_agrupacion"],
+        "name": ["rotulo"], "st": ["id_situacion_terraza"], "lst": ["id_situacion_local"],
+        "ubic": ["desc_ubicacion_terraza"], "mesas": ["mesas_es"], "mesas_ra": ["mesas_ra"],
+        "vial": ["desc_nombre", "desc_vial_edificio"], "num": ["nom_num", "num_edificio"],
+        "clase": ["desc_clase", "clase_vial_edificio"], "hfin": ["hora_fin_lj_es"],
+        "hfin_vs": ["hora_fin_vs_es"], "per": ["desc_periodo_terraza"]}.items()}
+    to_wgs = Transformer.from_crs("EPSG:25830", "EPSG:4326", always_xy=True)
+    seen, n0 = set(), len(terraces)
+    for r in rows:
+        if c["st"] and (r.get(c["st"]) or "").strip() not in ("1", ""):
+            continue
+        if c["lst"] and (r.get(c["lst"]) or "").strip() not in ("1", ""):
+            continue
+        x, y = fnum(r.get(c["x"])), fnum(r.get(c["y"]))
+        if not x or x < 1000:
+            x, y = fnum(r.get(c["xa"])), fnum(r.get(c["ya"]))
+        if not x or x < 1000 or not y:
+            continue
+        key = (r.get(c["local"]) or "").strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        name = (r.get(c["name"]) or "").strip()
+        if norm(name) in {"rotulo no informado", "s r", "sr", "sin rotulo", "no informado"}:
+            name = ""
+        lon, lat = to_wgs.transform(x, y)
+        terraces.append({
+            "id": f"M:{(r.get(c['id']) or key).strip()}", "src": "madrid",
+            "name": name.title() if name.isupper() else name, "lat": lat, "lon": lon,
+            "ubic": (r.get(c["ubic"]) or "").strip().capitalize(),
+            "mesas": max(inum(r.get(c["mesas"])), inum(r.get(c["mesas_ra"]))),
+            "addr": " ".join(v for v in [(r.get(c["clase"]) or "").strip().title(),
+                                         (r.get(c["vial"]) or "").strip().title(),
+                                         (r.get(c["num"]) or "").strip().lstrip("0")] if v),
+            "close": (r.get(c["hfin"]) or "")[:5], "close_vs": (r.get(c["hfin_vs"]) or "")[:5],
+            "season": (r.get(c["per"]) or "").strip().capitalize(), "exact": False,
+        })
+    census_cities.add("28079")
+    rep(f"Madrid (censo): {len(terraces) - n0:,} terrazas")
+except Exception as e:  # noqa: BLE001
+    rep(f"Madrid (censo): ERROR {e}")
+
+# -------------------------------------------------------------- Barcelona
+try:
+    pkg = get("https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show"
+              "?id=terrasses-comercos-vigents").json()["result"]
+    res = [r for r in pkg["resources"] if (r.get("format") or "").lower() == "csv"]
+    res.sort(key=lambda r: r.get("name") or r.get("url"))
+    url = res[-1]["url"]
+    rows = read_csv(get(url).content)
+    cols = list(rows[0].keys())
+    rep(f"Barcelona: {url.split('/')[-1]} · columnas: {', '.join(cols)}")
+    c_lat = pick(cols, "latitud", "lat")
+    c_lon = pick(cols, "longitud", "lon")
+    c_x = pick(cols, "x_etrs89", "x_utm_etrs89", "coord_x", "x")
+    c_y = pick(cols, "y_etrs89", "y_utm_etrs89", "coord_y", "y")
+    c_name = pick(cols, "emplacament_nom", "nom_establiment", "nom_comercial", "establiment",
+                  "rao_social", "nom")
+    c_addr = pick(cols, "emplacament_adreca", "adreca", "carrer", "nom_via", "via")
+    c_num = pick(cols, "num_policia", "numero", "num")
+    c_id = pick(cols, "id_terrassa", "codi", "id")
+    c_t = pick(cols, "taules", "num_taules", "taula")
+    c_tipus = pick(cols, "emplacament_tipus", "tipus_emplacament", "tipus_via", "ubicacio")
+    to_wgs31 = Transformer.from_crs("EPSG:25831", "EPSG:4326", always_xy=True)
+    n0, seen = len(terraces), set()
+    for i, r in enumerate(rows):
+        lat = fnum(r.get(c_lat)) if c_lat else None
+        lon = fnum(r.get(c_lon)) if c_lon else None
+        if not (lat and lon and 40 < lat < 43):
+            x, y = (fnum(r.get(c_x)) if c_x else None), (fnum(r.get(c_y)) if c_y else None)
+            if x and y and x > 1000:
+                lon, lat = to_wgs31.transform(x, y)
+            else:
+                continue
+        key = f"{round(lat, 5)},{round(lon, 5)}"
+        if key in seen:
+            continue
+        seen.add(key)
+        name = (r.get(c_name) or "").strip() if c_name else ""
+        terraces.append({
+            "id": f"B:{(r.get(c_id) or i) if c_id else i}", "src": "barcelona",
+            "name": name.title() if name.isupper() else name, "lat": lat, "lon": lon,
+            "ubic": (r.get(c_tipus) or "").strip().capitalize() if c_tipus else "",
+            "mesas": inum(r.get(c_t)) if c_t else 0,
+            "addr": " ".join(v for v in [(r.get(c_addr) or "").strip().title() if c_addr else "",
+                                         (r.get(c_num) or "").strip() if c_num else ""] if v),
+            "close": "", "close_vs": "", "season": "",
+            # Las coordenadas de Barcelona son de la propia terraza.
+            "exact": True,
+        })
+    if len(terraces) - n0 > 0:
+        census_cities.add("08019")
+    rep(f"Barcelona (autorizaciones): {len(terraces) - n0:,} terrazas "
+        f"(lat={c_lat} lon={c_lon} x={c_x} y={c_y} nombre={c_name})")
+except Exception as e:  # noqa: BLE001
+    rep(f"Barcelona: ERROR {e}")
+
+# ---------------------------------------------------------- OpenStreetMap
+PBF = "spain.osm.pbf"
+if not os.path.exists(PBF):
+    with get("https://download.geofabrik.de/europe/spain-latest.osm.pbf", stream=True) as r, \
+            open(PBF, "wb") as f:
+        for chunk in r.iter_content(1 << 22):
+            f.write(chunk)
+rep(f"OpenStreetMap: {os.path.getsize(PBF) / 1e9:.2f} GB")
+
+
+def osmium(*args):
+    subprocess.run(["osmium", *args], check=True)
+
+
+osmium("tags-filter", PBF, "nwr/outdoor_seating=yes", "-o", "os.pbf", "--overwrite")
+osmium("export", "os.pbf", "-f", "geojsonseq", "-o", "os.geojsonseq", "--overwrite",
+       "--geometry-types=point,polygon", "-a", "type,id")
+osm_food = []
+for line in open("os.geojsonseq", encoding="utf-8"):
+    line = line.strip().lstrip("\x1e")
+    if not line:
+        continue
+    f = json.loads(line)
+    p = f.get("properties") or {}
+    if p.get("amenity") not in FOOD:
+        continue
+    try:
+        g = shape(f["geometry"])
+    except Exception:  # noqa: BLE001
+        continue
+    pt = g if g.geom_type == "Point" else g.representative_point()
+    addr = " ".join(v for v in [p.get("addr:street", ""), p.get("addr:housenumber", "")] if v)
+    osm_food.append({
+        "id": f"O:{str(p.get('@type', 'x'))[:1]}{p.get('@id') or len(osm_food)}", "src": "osm",
+        "name": p.get("name", ""), "lat": pt.y, "lon": pt.x, "ubic": "", "mesas": 0,
+        "addr": addr, "close": "", "close_vs": "", "season": "",
+        # Un punto de OSM suele estar en el local; un polígono de terraza sería exacto.
+        "exact": False,
+    })
+rep(f"OpenStreetMap: {len(osm_food):,} bares y restaurantes con terraza marcada")
+
+# ------------------------------------------------------------- Municipios
+osmium("tags-filter", PBF, "r/admin_level=8", "-o", "admin.pbf", "--overwrite")
+osmium("export", "admin.pbf", "-f", "geojsonseq", "-o", "admin.geojsonseq", "--overwrite",
+       "--geometry-types=polygon")
+munis, mgeom = [], []
+for line in open("admin.geojsonseq", encoding="utf-8"):
+    line = line.strip().lstrip("\x1e")
+    if not line:
+        continue
+    f = json.loads(line)
+    p = f.get("properties") or {}
+    ine = (p.get("ine:municipio") or p.get("ref:ine") or "").strip()[:5]
+    if not re.fullmatch(r"\d{5}", ine):
+        continue
+    try:
+        g = shape(f["geometry"])
+    except Exception:  # noqa: BLE001
+        continue
+    munis.append({"ine": ine, "name": p.get("name", ""), "alt": p.get("name:es", "")})
+    mgeom.append(g)
+mtree = STRtree(mgeom)
+rep(f"Municipios con código INE: {len(munis):,}")
+
+all_t = terraces + osm_food
+skip = Counter()
+by_muni = defaultdict(list)
+for t in all_t:
+    hits = mtree.query(Point(t["lon"], t["lat"]), predicate="within")
+    if len(hits) == 0:
+        skip["fuera de España o sin municipio"] += 1
+        continue
+    m = munis[int(hits[0])]
+    if t["src"] == "osm" and m["ine"] in census_cities:
+        skip["OSM en ciudad con censo oficial"] += 1
+        continue
+    t["ine"] = m["ine"]
+    by_muni[m["ine"]].append(t)
+names = {m["ine"]: m for m in munis}
+for k, n in skip.most_common():
+    rep(f"- descartadas: {k}: {n:,}")
+
+# --------------------------------------------------- Catastro por provincia
+ATOMS = ["http://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.xml",
+         "https://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.xml"]
+main = None
+for u in ATOMS:
+    try:
+        main = get(u).content
+        break
+    except Exception as e:  # noqa: BLE001
+        rep(f"Índice del Catastro no responde ({u}): {e}")
+if main is None:
+    sys.exit("Sin índice del Catastro")
+
+
+def links(xml):
+    return [l.get("href") for l in etree.fromstring(xml).iter("{*}link") if l.get("href")]
+
+
+main_links = links(main)
+ARTICLES = {"la", "las", "el", "els", "los", "l", "les", "lo", "o", "os", "a", "as", "sa", "ses",
+            "es", "s", "d", "de", "del", "y", "i"}
+
+
+def name_tokens(s):
+    return {w for w in norm(s).split() if w not in ARTICLES}
+
+
+def name_variants(*ss):
+    out = []
+    for s in ss:
+        for part in re.split(r"[/\-]| - ", s or ""):
+            if part.strip():
+                out.append(name_tokens(part))
+    return [v for v in out if v]
+
+
+def match(muni, entries):
+    import difflib
+    vs = name_variants(muni["name"], muni["alt"])
+    best, best_s = None, 0.0
+    for e in entries:
+        for ev in name_variants(e["name"]):
+            for v in vs:
+                if v == ev:
+                    return e
+                s = difflib.SequenceMatcher(None, " ".join(sorted(v)), " ".join(sorted(ev))).ratio()
+                if s > best_s:
+                    best, best_s = e, s
+    return best if best_s >= 0.88 else None
+
+
+plan = defaultdict(list)
+stats = defaultdict(Counter)
+unmatched = []
+for prov in sorted({ine[:2] for ine in by_muni}):
+    munis_p = [ine for ine in by_muni if ine[:2] == prov]
+    n = sum(len(by_muni[i]) for i in munis_p)
+    stats[prov]["terrazas"] = n
+    if prov in NO_CATASTRO:
+        stats[prov]["sin catastro"] = n
+        continue
+    plinks = [l for l in main_links if re.search(rf"atom_{prov}\.xml$", l)]
+    if not plinks:
+        stats[prov]["sin índice provincial"] = n
+        continue
+    try:
+        entries = []
+        for l in links(get(plinks[0]).content):
+            m = re.search(r"/(\d{5})-([^/]+)/[^/]+\.zip$", l)
+            if m:
+                entries.append({"code": m.group(1), "name": requests.utils.unquote(m.group(2)), "zip": l})
+    except Exception as e:  # noqa: BLE001
+        rep(f"{PROVINCES.get(prov, prov)}: índice provincial con error {e}")
+        stats[prov]["sin índice provincial"] = n
+        continue
+    for ine in munis_p:
+        e = match(names[ine], entries)
+        if e is None:
+            unmatched.append(f"{names[ine]['name']} ({PROVINCES.get(prov, prov)}, {len(by_muni[ine])})")
+            stats[prov]["municipio sin enlazar"] += len(by_muni[ine])
+            continue
+        plan[prov].append({"code": e["code"], "name": e["name"], "zip": e["zip"], "ine": ine,
+                           "terraces": by_muni[ine]})
+        stats[prov]["a calcular"] += len(by_muni[ine])
+
+json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log},
+          open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
+provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
+json.dump(provs, open("provinces.json", "w"))
+rep(f"Provincias a calcular: {len(provs)} · terrazas: {sum(s['a calcular'] for s in stats.values()):,}")
+rep(f"Municipios sin enlazar con el Catastro: {len(unmatched)}")

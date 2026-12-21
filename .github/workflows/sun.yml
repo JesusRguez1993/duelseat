@@ -1,12 +1,12 @@
 name: Sol en terrazas
 
-# Calcula hasta qué hora da el sol en cada terraza de Madrid:
-# censo de terrazas (Ayuntamiento de Madrid) + alturas de edificios (Catastro).
+# Calcula hasta qué hora da el sol en las terrazas de toda España:
+# terrazas (censos de Madrid y Barcelona + OpenStreetMap) y alturas de edificios (Catastro).
 # Deja el resultado en la release "sun"; los despliegues lo publican en /sun/.
-# Gratis: todo corre en GitHub Actions. Día 5 de cada mes o a mano.
+# Gratis: GitHub Actions. Se repite cada 3 meses (los edificios cambian poco) o a mano.
 on:
   schedule:
-    - cron: "41 4 5 * *"
+    - cron: "41 4 5 1,4,7,10 *"
   workflow_dispatch:
 
 permissions:
@@ -18,33 +18,91 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
+    outputs:
+      provinces: ${{ steps.plan.outputs.provinces }}
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Dependencias
-        run: pip install numpy shapely pyproj lxml requests
+        run: |
+          sudo apt-get install -y -qq osmium-tool >/dev/null
+          pip install numpy shapely pyproj lxml requests
+      - name: Reunir terrazas y planificar
+        id: plan
+        run: |
+          python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
+          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
+          echo "provinces=$(cat provinces.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sun-plan
+          path: plan.json
+          retention-days: 2
 
+  compute:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        prov: ${{ fromJSON(needs.prepare.outputs.provinces) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy shapely pyproj lxml requests
+      - uses: actions/download-artifact@v4
+        with:
+          name: sun-plan
+      - name: Calcular provincia ${{ matrix.prov }}
+        run: |
+          python tool/sun/compute.py ${{ matrix.prov }} > compute.log 2>&1 || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
+          tail -1 compute.log | sed 's/^/::notice::/'
+          grep -c ERROR compute.log | sed 's/^/::notice::Municipios con error: /' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sun-${{ matrix.prov }}
+          path: results_${{ matrix.prov }}.jsonl
+          retention-days: 2
+
+  merge:
+    needs: [prepare, compute]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy shapely pyproj lxml requests
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sun-*
+          path: results
+          merge-multiple: true
+      - name: Plan
+        run: mv results/plan.json plan.json
       - name: Catálogo (para enlazar cada terraza con su sitio)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber; then
             tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C .
-            mv catalog/latest.json "$RUNNER_TEMP/catalog-latest.json"
           fi
-
-      - name: Calcular
+      - name: Unir
         run: |
-          python tool/sun/build.py > sun.log 2>&1 || { echo "::error::$(tail -c 1800 sun.log | tr '\n' ' ')"; exit 1; }
-          grep -E "^(Terrazas abiertas|Partes de edificio|Enlazadas|Zonas:|Posición:)" sun.log | sed 's/^/::notice::/'
-
+          python tool/sun/merge.py > merge.log 2>&1 || { echo "::error::$(tail -c 1500 merge.log | tr '\n' ' ')"; exit 1; }
+          grep -E "Terrazas calculadas|Zonas:" out/sun_report.md | sed 's/^/::notice::/' | cut -c1-400
       - name: Guardar informe en la rama sun-report
         run: |
           git config user.name "duelseat-bot"
@@ -56,7 +114,6 @@ jobs:
           git add report.md
           git commit -qm "Informe de sol en terrazas"
           git push -qf origin sun-report
-
       - name: Subir a la release "sun"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +123,6 @@ jobs:
           gh release view sun >/dev/null 2>&1 || gh release create sun --target main \
             --title "Sol en terrazas" --notes "Generado automáticamente por sun.yml. No borrar."
           gh release upload sun "$RUNNER_TEMP/sun-madrid.tar.gz" --clobber
-
       - name: Publicar en DEV
         env:
           GH_TOKEN: ${{ github.token }}
