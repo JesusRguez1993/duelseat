@@ -80,6 +80,29 @@ def inum(v):
         return 0
 
 
+def equipment(r):
+    """Equipamiento declarado en el censo de Madrid: S sombrillas, T toldos, E estufas,
+    N nebulizadores, C cerramiento (construcción ligera)."""
+    def has(*names):
+        for n in names:
+            for k, v in r.items():
+                if k and k.lower().startswith(n) and inum(v) > 0:
+                    return True
+        return False
+    out = ""
+    if has("sombrillas_es", "sombrillas_ra", "sombrillas_pavimento"):
+        out += "S"
+    if has("toldos_pavimento"):
+        out += "T"
+    if has("estufas_gas", "estufas_electricas"):
+        out += "E"
+    if has("nebulizadores"):
+        out += "N"
+    if has("construccion_ligera"):
+        out += "C"
+    return out
+
+
 terraces = []
 census_cities = set()
 
@@ -126,6 +149,7 @@ try:
                                          (r.get(c["num"]) or "").strip().lstrip("0")] if v),
             "close": (r.get(c["hfin"]) or "")[:5], "close_vs": (r.get(c["hfin_vs"]) or "")[:5],
             "season": (r.get(c["per"]) or "").strip().capitalize(), "exact": False,
+            "eq": equipment(r),
         })
     census_cities.add("28079")
     rep(f"Madrid (censo): {len(terraces) - n0:,} terrazas")

@@ -99,6 +99,9 @@ class _TerracesScreenState extends State<TerracesScreen> {
   bool _onlySun = true;
   bool _usedNow = true;
 
+  /// Busco sol (invierno) o sombra (verano). Por defecto según la época del año.
+  bool _shade = DateTime.now().month >= 5 && DateTime.now().month <= 9;
+
   static double _nowMinutes() {
     final n = DateTime.now();
     return ((n.hour * 60 + n.minute) / 15).round() * 15.0;
@@ -148,11 +151,33 @@ class _TerracesScreenState extends State<TerracesScreen> {
             final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
             if (km > 1.5) continue;
             final iv = t.intervals(_day);
-            final (label, sunny) = sunSummary(iv, at);
-            if (_onlySun && !sunny) continue;
+            var (label, sunny) = sunSummary(iv, at);
+            if (_shade) {
+              if (!sunny) {
+                DateTime? next;
+                for (final e in iv) {
+                  if (e.$1.isAfter(at)) {
+                    next = e.$1;
+                    break;
+                  }
+                }
+                label = next == null ? 'Sombra el resto del día' : 'Sombra hasta las ${hhmm(next)}';
+              } else if (t.hasShade) {
+                label = 'Sol, pero con ${t.equipment.contains('T') ? 'toldo' : t.equipment.contains('C') ? 'cerramiento' : 'sombrillas'}';
+              }
+              if (_onlySun && sunny && !t.hasShade) continue;
+            } else if (_onlySun && !sunny) {
+              continue;
+            }
             rows.add(_Row(t, km, iv, label, sunny, sunMinutesLeft(iv, at)));
           }
           rows.sort((a, b) {
+            if (_shade) {
+              final sa = !a.sunny ? 0 : (a.t.hasShade ? 1 : 2);
+              final sb = !b.sunny ? 0 : (b.t.hasShade ? 1 : 2);
+              if (sa != sb) return sa - sb;
+              return a.km.compareTo(b.km);
+            }
             if (a.sunny != b.sunny) return a.sunny ? -1 : 1;
             final byLeft = b.left.compareTo(a.left);
             return byLeft != 0 ? byLeft : a.km.compareTo(b.km);
@@ -219,9 +244,17 @@ class _TerracesScreenState extends State<TerracesScreen> {
                   ),
                 ],
               ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Busco sol'), icon: Text('☀️')),
+                  ButtonSegment(value: true, label: Text('Busco sombra'), icon: Text('🌳')),
+                ],
+                selected: {_shade},
+                onSelectionChanged: (v) => setState(() => _shade = v.first),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Solo las que tienen sol'),
+                title: Text(_shade ? 'Solo con sombra (o sombrillas/toldo)' : 'Solo las que tienen sol'),
                 value: _onlySun,
                 onChanged: (v) => setState(() => _onlySun = v),
               ),
@@ -241,8 +274,8 @@ class _TerracesScreenState extends State<TerracesScreen> {
               for (final r in rows.take(80)) _TerraceCard(r, at),
               const SizedBox(height: 12),
               Text(
-                'Cálculo aproximado con la altura de los edificios. No tiene en cuenta árboles, '
-                'toldos ni sombrillas.\n${SunService.attribution}',
+                'Cálculo aproximado con la altura de los edificios. Las sombrillas, toldos y estufas '
+                'salen del censo de Madrid; no tiene en cuenta árboles.\n${SunService.attribution}',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: outline),
               ),
@@ -283,7 +316,7 @@ class _TerraceCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas'].join(' · '),
+                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels].join(' · '),
                             style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: r.sunny ? const Color(0xFF8A5A00) : null)),
@@ -337,6 +370,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
               runSpacing: 8,
               children: [
                 if (t.tables > 0) Chip(label: Text('${t.tables} mesas')),
+                for (final e in t.equipmentLabels) Chip(label: Text(e)),
                 if (t.season.isNotEmpty) Chip(label: Text(t.season)),
                 if (t.closeWeek.isNotEmpty)
                   Chip(label: Text('Cierra ${t.closeWeek} (fin de semana ${t.closeWeekend})')),

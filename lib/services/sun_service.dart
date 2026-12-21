@@ -21,6 +21,10 @@ class Terrace {
   final String closeWeekend;
   final String season;
 
+  /// Equipamiento (censo de Madrid): S sombrillas, T toldos, E estufas, N nebulizadores,
+  /// C cerramiento.
+  final String equipment;
+
   const Terrace({
     required this.id,
     required this.name,
@@ -34,7 +38,19 @@ class Terrace {
     this.closeWeek = '',
     this.closeWeekend = '',
     this.season = '',
+    this.equipment = '',
   });
+
+  bool get hasShade => equipment.contains('S') || equipment.contains('T') || equipment.contains('C');
+
+  /// Etiquetas legibles del equipamiento.
+  List<String> get equipmentLabels => [
+        if (equipment.contains('S')) '☂️ Sombrillas',
+        if (equipment.contains('T')) '⛱️ Toldo',
+        if (equipment.contains('C')) '🏠 Cerramiento',
+        if (equipment.contains('E')) '🔥 Estufas',
+        if (equipment.contains('N')) '💦 Nebulizadores',
+      ];
 
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
   String get displayName => name.trim().isNotEmpty
@@ -112,6 +128,7 @@ class SunService {
                 closeWeek: r[9].toString(),
                 closeWeekend: r[10].toString(),
                 season: r[11].toString(),
+                equipment: r.length > 12 ? r[12].toString() : '',
               ),
         ];
       } catch (_) {
