@@ -7,6 +7,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/rating_progress.dart';
 import '../widgets/star_rating.dart';
 import 'my_restaurant_actions.dart';
 
@@ -56,6 +57,10 @@ class _StatsScreenState extends State<StatsScreen> {
           final thisMonth = allVisits
               .where((d) => d.year == now.year && d.month == now.month)
               .length;
+          final changed = [
+            for (final r in visited)
+              if (ratingDelta(r) case final d? when d.abs() >= 0.05) (r, d)
+          ]..sort((a, b) => b.$2.abs().compareTo(a.$2.abs()));
           final repeated = [...visited.where((r) => r.visitCount > 1)]
             ..sort((a, b) => b.visitCount.compareTo(a.visitCount));
           final avg = averageOf(visited.map((r) => r.average));
@@ -155,6 +160,31 @@ class _StatsScreenState extends State<StatsScreen> {
                               subtitle: Text('${r.visitCount} visitas'
                                   '${r.lastVisit != null ? ' · última el ${fmtDate(r.lastVisit)}' : ''}'),
                               trailing: ScoreBadge(r.average),
+                              onTap: () => showMyRestaurantSheet(context, r),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (changed.isNotEmpty) ...[
+                    const SectionTitle('Cómo cambian tus notas'),
+                    Card(
+                      child: Column(
+                        children: [
+                          for (final (r, d) in changed.take(5))
+                            ListTile(
+                              title: Text(r.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text(
+                                  '${fmtScore(r.timeline.firstWhere((e) => e.average != null).average)}'
+                                  ' → ${fmtScore(r.average)} en ${r.visitCount} visitas'),
+                              trailing: Text(
+                                '${d >= 0 ? '▲' : '▼'} ${fmtScore(d.abs())}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: d >= 0 ? AppColors.mintInk : const Color(0xFFB3261E),
+                                ),
+                              ),
                               onTap: () => showMyRestaurantSheet(context, r),
                             ),
                         ],

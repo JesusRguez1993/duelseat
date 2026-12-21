@@ -12,6 +12,7 @@ import '../utils/format.dart';
 import '../utils/nav.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import 'explore_screen.dart';
 import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
@@ -106,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         stream: _mineNearby,
                         builder: (context, snap) => _nearby(snap.data),
                       ),
+                      RecommendationsSection(here: _here, onLocate: () => _locate()),
                       SectionTitle(
                         'Duelos pendientes',
                         trailing: TextButton(

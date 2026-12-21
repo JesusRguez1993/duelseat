@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/community_score.dart';
+import '../widgets/rating_progress.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
@@ -53,7 +54,10 @@ Future<void> addMyRestaurant(BuildContext context, {required bool visited}) asyn
   final id = await Db.addMyRestaurant(draft, visited: visited);
   if (visited && context.mounted) {
     final scores = await _rate(context, Restaurant(id: id, name: draft.name));
-    if (scores != null) await Db.updateMyRestaurant(id, {'scores': scores});
+    if (scores != null) {
+      await Db.saveMyRating(Restaurant(id: id, name: draft.name), scores,
+          date: draft.visitedAt ?? DateTime.now());
+    }
   }
 }
 
@@ -75,12 +79,14 @@ Future<void> addRepeatVisit(BuildContext context, Restaurant r) async {
   final again = await confirmDialog(
     context,
     title: 'Visita nº ${r.visitCount + 1} guardada',
-    message: '¿Quieres actualizar tu valoración con esta visita?',
-    confirm: 'Valorar',
+    message: '¿Ha cambiado tu opinión? Si vuelves a valorar, se guarda tu nota de esta '
+        'visita y podrás ver cómo evoluciona el sitio.',
+    confirm: 'Valorar esta visita',
+    cancel: 'Mantener mi nota',
   );
   if (again && context.mounted) {
     final scores = await _rate(context, r);
-    if (scores != null) await Db.updateMyRestaurant(r.id, {'scores': scores});
+    if (scores != null) await Db.saveMyRating(r, scores, date: date);
   }
 }
 
@@ -89,7 +95,7 @@ Future<void> rateMyRestaurant(BuildContext context, Restaurant r) async {
   if (!r.visited) return markVisited(context, r);
   final scores = await _rate(context, r);
   if (scores == null) return;
-  await Db.updateMyRestaurant(r.id, {'scores': scores});
+  await Db.saveMyRating(r, scores, date: r.lastVisit);
 }
 
 Future<void> editMyRestaurant(BuildContext context, Restaurant r) async {
@@ -163,6 +169,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                 ),
               ),
               const SizedBox(height: 4),
+              RatingProgress(r),
               RestaurantContact(r, source: 'mine'),
               CommunityScore(r.osmId),
               const Divider(),

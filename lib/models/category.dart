@@ -29,4 +29,6 @@ const List<RatingCategory> defaultCategories = [
   RatingCategory('recomendaciones', 'Recomendaciones', 'Lo que os recomendaron'),
   RatingCategory('postres', 'Postres'),
   RatingCategory('espera', 'Tiempo de espera', 'Más estrellas = menos espera'),
+  RatingCategory('bano', 'Baño', 'Limpieza y estado del baño'),
+  RatingCategory('reserva', 'Facilidad para reservar'),
 ];

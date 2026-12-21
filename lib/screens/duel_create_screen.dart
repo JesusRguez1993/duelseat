@@ -100,6 +100,16 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
       showSnack(context, 'Elige al menos un apartado para puntuar.');
       return;
     }
+    if (cats.length < 3) {
+      final ok = await confirmDialog(
+        context,
+        title: 'Solo ${cats.length} apartado${cats.length == 1 ? '' : 's'}',
+        message: 'Se puntuará únicamente: ${cats.map((c) => c.name).join(', ')}. '
+            '¿Seguro que no quieres más?',
+        confirm: 'Sí, crear',
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
       final id = await Db.createList(type: 'duel', name: name, extra: {
@@ -212,32 +222,72 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
               ],
 
               const SectionTitle('Apartados a puntuar'),
-              Text('De 0 a 5 estrellas. Siempre se podrá marcar "No aplica".', style: small),
+              Text(
+                  'Toca para marcar o desmarcar. Se puntúan de 0 a 5 estrellas y '
+                  'siempre se podrá poner "No aplica".',
+                  style: small),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  for (final c in defaultCategories)
-                    FilterChip(
-                      label: Text(c.name),
-                      tooltip: c.hint,
-                      selected: _selected.contains(c.id),
-                      onSelected: (s) => setState(() {
-                        if (s) {
-                          _selected.add(c.id);
-                        } else {
-                          _selected.remove(c.id);
-                        }
-                      }),
+                  Expanded(
+                    child: Text(
+                      '${_categories.length} marcados',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                  for (final c in _customCats)
-                    InputChip(
-                      label: Text(c.name),
-                      selected: true,
-                      onDeleted: () => setState(() => _customCats.remove(c)),
-                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(
+                        () => _selected.addAll(defaultCategories.map((c) => c.id))),
+                    child: const Text('Marcar todos'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(_selected.clear),
+                    child: const Text('Quitar todos'),
+                  ),
                 ],
+              ),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final c in defaultCategories)
+                      CheckboxListTile(
+                        dense: true,
+                        value: _selected.contains(c.id),
+                        title: Text(c.name,
+                            style: TextStyle(
+                                fontWeight: _selected.contains(c.id)
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: _selected.contains(c.id)
+                                    ? null
+                                    : Theme.of(context).colorScheme.outline)),
+                        subtitle: c.hint == null ? null : Text(c.hint!),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        onChanged: (v) => setState(() {
+                          if (v == true) {
+                            _selected.add(c.id);
+                          } else {
+                            _selected.remove(c.id);
+                          }
+                        }),
+                      ),
+                    for (final c in _customCats)
+                      CheckboxListTile(
+                        dense: true,
+                        value: true,
+                        title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Apartado propio'),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        secondary: IconButton(
+                          tooltip: 'Quitar',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => setState(() => _customCats.remove(c)),
+                        ),
+                        onChanged: (_) => setState(() => _customCats.remove(c)),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
               Row(

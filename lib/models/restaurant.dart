@@ -43,6 +43,15 @@ class Restaurant {
   final DateTime? visitedAt;
   final DateTime? createdAt;
 
+  /// Personales: historial de valoraciones (una por visita valorada).
+  final List<RatingEntry> history;
+
+  /// Duelos y listas: 'idea' (propuesto), 'booked' (reservado) o 'visited' (ya fuimos).
+  final String plan;
+
+  /// Duelos y listas: fecha de la reserva, si la apuntaron.
+  final DateTime? bookedFor;
+
   /// En listas compartidas y duelos: quién lo añadió / propuso.
   final String? proposedBy;
 
@@ -69,6 +78,9 @@ class Restaurant {
     this.scores = const {},
     this.visitedAt,
     this.createdAt,
+    this.history = const [],
+    this.plan = 'idea',
+    this.bookedFor,
     this.proposedBy,
     this.ratedBy = const [],
   });
@@ -84,6 +96,21 @@ class Restaurant {
     return visitDates.reduce((a, b) => a.isAfter(b) ? a : b);
   }
   bool get hasLocation => lat != null && lng != null;
+
+  /// Valoraciones en el tiempo (la más antigua primero). Si es de antes del
+  /// historial, se toma la nota actual en la última visita.
+  List<RatingEntry> get timeline {
+    if (history.isNotEmpty) {
+      // Una por fecha de visita: la última que se guardó para ese día.
+      final byDay = <String, RatingEntry>{};
+      for (final e in history) {
+        byDay['${e.date.year}-${e.date.month}-${e.date.day}'] = e;
+      }
+      return byDay.values.toList()..sort((a, b) => a.date.compareTo(b.date));
+    }
+    if (scores.isEmpty || lastVisit == null) return const [];
+    return [RatingEntry(date: lastVisit!, scores: scores)];
+  }
 
   double? get average => averageOf(scores.values);
 
@@ -117,10 +144,36 @@ class Restaurant {
       scores: parseScores(m['scores']),
       visitedAt: tsToDate(m['visitedAt']),
       createdAt: tsToDate(m['createdAt']),
+      history: ((m['history'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => RatingEntry.fromMap(Map<String, dynamic>.from(e)))
+          .whereType<RatingEntry>()
+          .toList(),
+      plan: m['plan'] is String
+          ? m['plan'] as String
+          : (status == 'visited' ? 'visited' : 'idea'),
+      bookedFor: tsToDate(m['bookedFor']),
       proposedBy: m['proposedBy'] as String?,
       ratedBy: List<String>.from((m['ratedBy'] as List?) ?? const []),
     );
   }
+}
+
+/// Una valoración guardada en una visita concreta.
+class RatingEntry {
+  final DateTime date;
+  final Map<String, double?> scores;
+  const RatingEntry({required this.date, required this.scores});
+
+  double? get average => averageOf(scores.values);
+
+  static RatingEntry? fromMap(Map<String, dynamic> m) {
+    final d = tsToDate(m['date']);
+    if (d == null) return null;
+    return RatingEntry(date: d, scores: parseScores(m['scores']));
+  }
+
+  Map<String, dynamic> toMap() => {'date': Timestamp.fromDate(date), 'scores': scores};
 }
 
 /// Datos que rellena el formulario de restaurante.
@@ -138,6 +191,12 @@ class RestaurantDraft {
   final String osmId;
   final DateTime? visitedAt;
 
+  /// Solo duelos y listas: 'idea', 'booked' o 'visited' (null = no aplica).
+  final String? plan;
+
+  /// Solo duelos y listas: fecha de la reserva (opcional).
+  final DateTime? bookedFor;
+
   const RestaurantDraft({
     required this.name,
     this.zone = '',
@@ -151,6 +210,8 @@ class RestaurantDraft {
     this.email = '',
     this.osmId = '',
     this.visitedAt,
+    this.plan,
+    this.bookedFor,
   });
 
   Map<String, dynamic> toMap() => {
@@ -166,6 +227,14 @@ class RestaurantDraft {
         'email': email,
         'osmId': osmId,
         if (visitedAt != null) 'visitedAt': Timestamp.fromDate(visitedAt!),
+        if (plan != null) ...{
+          'plan': plan,
+          'status': plan == 'visited' ? 'visited' : 'pending',
+          'bookedFor': plan == 'booked' && bookedFor != null
+              ? Timestamp.fromDate(bookedFor!)
+              : null,
+          if (plan != 'visited') 'visitedAt': null,
+        },
       };
 }
 

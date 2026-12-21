@@ -46,7 +46,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == me()
         && request.resource.data.type in ['booking_click', 'voucher_interest', 'join_code',
-                                          'place_search', 'invite_copy', 'contact_click']
+                                          'place_search', 'invite_copy', 'contact_click',
+                                          'reco_action']
         && request.resource.data.keys().hasOnly(['type', 'uid', 'at', 'platform', 'props'])
         && request.resource.data.props is map
         && request.resource.data.props.size() <= 8;
@@ -238,6 +239,9 @@ service cloud.firestore {
               && request.resource.data.ratedBy.size() == resource.data.ratedBy.size() + 1
               && request.resource.data.ratedBy.hasAll(resource.data.ratedBy)
               && me() in request.resource.data.ratedBy)
+          // Estado de la propuesta (propuesta, reservado, ya fuimos): cualquiera.
+          || (changed().hasOnly(['plan', 'status', 'bookedFor', 'visitedAt'])
+              && request.resource.data.plan in ['idea', 'booked', 'visited'])
           // Editar datos: quien lo propuso (o cualquiera en listas compartidas).
           || (!changed().hasAny(['proposedBy', 'ratedBy'])
               && (resource.data.proposedBy == me() || listData().type == 'shared'))

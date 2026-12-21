@@ -7,6 +7,7 @@ import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
+import '../widgets/category_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
 import 'duel_results_screen.dart';
@@ -76,15 +77,19 @@ class _DuelScreenState extends State<DuelScreen> {
       MaterialPageRoute(
         builder: (_) => const RestaurantFormScreen(
           title: 'Proponer restaurante',
-          askDate: true,
+          askPlan: true,
           submitLabel: 'Proponer',
         ),
       ),
     );
     if (draft == null) return;
     try {
-      final id = await Db.addListRestaurant(l.id, draft, visited: true);
+      final id = await Db.addListRestaurant(l.id, draft, visited: false);
       if (!mounted) return;
+      if (draft.plan != 'visited') {
+        showSnack(context, 'Propuesto 👌 Podréis puntuarlo cuando vayáis.');
+        return;
+      }
       final rateNow = await confirmDialog(
         context,
         title: 'Propuesto 👌',
@@ -120,13 +125,106 @@ class _DuelScreenState extends State<DuelScreen> {
     }
   }
 
+  Future<void> _proposalSheet(FoodList l, Restaurant r, Rating? mine, bool isMine) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              subtitle: r.address.isNotEmpty ? Text(r.address) : null,
+            ),
+            ListTile(
+              leading: const Icon(Icons.star_outline_rounded),
+              title: Text(mine == null ? 'Puntuar' : 'Cambiar mi nota'),
+              onTap: () => Navigator.pop(ctx, 'rate'),
+            ),
+            if (r.plan != 'booked')
+              ListTile(
+                leading: const Icon(Icons.event_available_rounded),
+                title: const Text('Ya está reservado'),
+                subtitle: const Text('Con o sin fecha'),
+                onTap: () => Navigator.pop(ctx, 'booked'),
+              ),
+            if (r.plan != 'visited')
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline_rounded),
+                title: const Text('Ya hemos ido'),
+                onTap: () => Navigator.pop(ctx, 'visited'),
+              ),
+            if (r.plan != 'idea')
+              ListTile(
+                leading: const Icon(Icons.lightbulb_outline_rounded),
+                title: const Text('Volver a "propuesta"'),
+                onTap: () => Navigator.pop(ctx, 'idea'),
+              ),
+            if (isMine) ...[
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Editar propuesta'),
+                onTap: () => Navigator.pop(ctx, 'edit'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Retirar propuesta'),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case 'rate':
+        await _rate(l, r, mine);
+      case 'edit' || 'delete':
+        await _editOrDelete(l, r, action);
+      case 'idea':
+        await Db.setListPlan(l.id, r.id, 'idea');
+      case 'booked' || 'visited':
+        final now = DateTime.now();
+        final booked = action == 'booked';
+        final addDate = await confirmDialog(
+          context,
+          title: booked ? '¿Apuntáis la fecha?' : '¿Apuntáis cuándo fuisteis?',
+          message: 'Es opcional.',
+          confirm: 'Elegir fecha',
+          cancel: 'Sin fecha',
+        );
+        DateTime? date;
+        if (addDate && mounted) {
+          date = await showDatePicker(
+            context: context,
+            initialDate: now,
+            firstDate: DateTime(now.year - 5),
+            lastDate: booked ? DateTime(now.year + 2) : now,
+          );
+        }
+        try {
+          await Db.setListPlan(l.id, r.id, action, date: date);
+        } catch (e) {
+          if (mounted) showSnack(context, 'No se pudo guardar: $e');
+          return;
+        }
+        if (!booked && mine == null && mounted) {
+          final rateNow = await confirmDialog(context,
+              title: '¿Puntuáis ya?', message: 'Tu nota es secreta hasta el final.', confirm: 'Puntuar');
+          if (rateNow && mounted) await _rate(l, r, null);
+        }
+    }
+  }
+
   Future<void> _editOrDelete(FoodList l, Restaurant r, String action) async {
     if (action == 'edit') {
       final draft = await Navigator.push<RestaurantDraft>(
         context,
         MaterialPageRoute(
           builder: (_) => RestaurantFormScreen(
-              title: 'Editar propuesta', initial: r, askDate: true),
+              title: 'Editar propuesta', initial: r, askPlan: true),
         ),
       );
       if (draft != null) await Db.updateListRestaurant(l.id, r.id, draft.toMap());
@@ -371,6 +469,18 @@ class _DuelScreenState extends State<DuelScreen> {
             ),
           ),
       ],
+      const SizedBox(height: 8),
+      if (isOwner)
+        OutlinedButton.icon(
+          onPressed: () async {
+            final cats = await editCategories(context, l.categories);
+            if (cats == null) return;
+            await Db.listRef(l.id)
+                .update({'categories': cats.map((c) => c.toMap()).toList()});
+          },
+          icon: const Icon(Icons.checklist_rounded),
+          label: Text('Cambiar apartados (${l.categories.length})'),
+        ),
       const SizedBox(height: 16),
       if (isOwner)
         FilledButton.icon(
@@ -449,9 +559,13 @@ class _DuelScreenState extends State<DuelScreen> {
   Widget _restaurantTile(FoodList l, Restaurant r, Rating? mine, String me) {
     final scheme = Theme.of(context).colorScheme;
     final isMine = r.proposedBy == me;
+    final plan = switch (r.plan) {
+      'booked' => '📅 Reservado${r.bookedFor != null ? ' para el ${fmtDate(r.bookedFor)}' : ''}',
+      'visited' => '✅ Ya fuisteis${r.visitedAt != null ? ' el ${fmtDate(r.visitedAt)}' : ''}',
+      _ => '💡 Propuesta, sin reservar',
+    };
     final sub = [
       'Propuesto por ${isMine ? 'ti' : l.alias(r.proposedBy ?? '')}',
-      if (r.visitedAt != null) fmtDate(r.visitedAt),
       if (r.subtitle.isNotEmpty) r.subtitle,
     ].join(' · ');
     final status = '${r.ratedBy.length}/${l.memberIds.length} han puntuado';
@@ -479,9 +593,9 @@ class _DuelScreenState extends State<DuelScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('$sub\n$status'),
+        subtitle: Text('$plan\n$sub\n$status'),
         isThreeLine: true,
-        onTap: l.isActive ? () => _rate(l, r, mine) : null,
+        onTap: l.isActive ? () => _proposalSheet(l, r, mine, isMine) : null,
         onLongPress: isMine && l.isActive
             ? () async {
                 final action = await showModalBottomSheet<String>(

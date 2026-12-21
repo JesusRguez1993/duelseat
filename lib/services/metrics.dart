@@ -78,5 +78,6 @@ class Ev {
   static const joinCode = 'join_code';
   static const placeSearch = 'place_search';
   static const inviteCopy = 'invite_copy';
+  static const recoAction = 'reco_action';
   static const contactClick = 'contact_click';
 }

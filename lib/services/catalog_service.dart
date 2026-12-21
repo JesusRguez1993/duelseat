@@ -125,6 +125,20 @@ class CatalogService {
     return 2 * r * math.asin(math.sqrt(a));
   }
 
+  /// Todos los sitios de las zonas alrededor de un punto ([rings] = 1: unos
+  /// 3 km de lado; 2: unos 7 km). null si no hay catálogo.
+  static Future<List<PlaceResult>?> around(double lat, double lng, {int rings = 1}) async {
+    final meta = await _getMeta();
+    if (meta == null) return null;
+    final cx = (lng / meta.tile).floor();
+    final cy = (lat / meta.tile).floor();
+    final lists = await Future.wait([
+      for (var dx = -rings; dx <= rings; dx++)
+        for (var dy = -rings; dy <= rings; dy++) _tile(meta, cx + dx, cy + dy),
+    ]);
+    return [for (final l in lists) ...l];
+  }
+
   /// Busca por nombre alrededor de un punto. Mira primero las zonas vecinas
   /// (unos 15 km) y, si hay pocos resultados, amplía a unos 25 km.
   /// Devuelve null si no hay catálogo publicado.

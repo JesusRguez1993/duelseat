@@ -1,0 +1,491 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../logic/recommend.dart';
+import '../models/profile.dart';
+import '../models/restaurant.dart';
+import '../services/catalog_service.dart';
+import '../services/db.dart';
+import '../services/location_service.dart';
+import '../services/metrics.dart';
+import '../services/places_service.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/restaurant_contact.dart';
+
+/// Datos que necesitan las recomendaciones: tu perfil, tus sitios y los ocultos.
+class _TasteData {
+  final UserProfile? profile;
+  final List<Restaurant> mine;
+  final Set<String> hidden;
+  const _TasteData(this.profile, this.mine, this.hidden);
+}
+
+/// Escucha perfil, sitios guardados y ocultos, y reconstruye al cambiar.
+mixin _TasteListener<T extends StatefulWidget> on State<T> {
+  _TasteData? taste;
+  UserProfile? _profile;
+  List<Restaurant>? _mine;
+  Set<String> _hidden = {};
+  final _subs = <StreamSubscription>[];
+
+  void _emit() {
+    if (!mounted || _mine == null) return;
+    setState(() => taste = _TasteData(_profile, _mine!, _hidden));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _subs
+      ..add(Db.profileStream(Db.uid).listen((p) {
+        _profile = p;
+        _emit();
+      }, onError: (_) {}))
+      ..add(Db.myRestaurantsStream().listen((m) {
+        _mine = m;
+        _emit();
+      }, onError: (_) {}))
+      ..add(Db.hiddenPlacesStream().listen((h) {
+        _hidden = h;
+        _emit();
+      }, onError: (_) {}));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}
+
+Restaurant _asRestaurant(PlaceResult p) => Restaurant(
+      id: '',
+      name: p.name,
+      zone: p.zone,
+      cuisine: p.cuisine,
+      address: p.address,
+      lat: p.lat,
+      lng: p.lng,
+      phone: p.phone,
+      website: p.website,
+      osmId: p.osmId,
+    );
+
+Future<void> _save(BuildContext context, PlaceResult p) async {
+  await Db.addMyRestaurant(
+    RestaurantDraft(
+      name: p.name,
+      zone: p.zone,
+      cuisine: p.cuisine,
+      address: p.address,
+      lat: p.lat,
+      lng: p.lng,
+      phone: p.phone,
+      website: p.website,
+      osmId: p.osmId,
+    ),
+    visited: false,
+  );
+  Metrics.log(Ev.recoAction, {'a': 'save', 'cuisine': p.cuisine});
+  if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
+}
+
+Future<void> _hide(BuildContext context, PlaceResult p) async {
+  await Db.hidePlace(p.osmId);
+  Metrics.log(Ev.recoAction, {'a': 'hide', 'cuisine': p.cuisine});
+  if (context.mounted) showSnack(context, 'No te lo volveremos a recomendar.');
+}
+
+void _openSheet(BuildContext context, Recommendation rec) {
+  final p = rec.place;
+  Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': p.cuisine});
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              title: Text(p.name,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+              subtitle: Text([
+                [if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · '),
+                if (p.address.isNotEmpty) p.address,
+                rec.reason,
+              ].join('\n')),
+            ),
+            RestaurantContact(_asRestaurant(p), source: 'explore'),
+            ListTile(
+              leading: const Icon(Icons.directions_walk_rounded),
+              title: const Text('Cómo llegar'),
+              onTap: () => launchUrl(
+                Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}'),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _hide(context, p);
+                      },
+                      child: const Text('No me interesa'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _save(context, p);
+                      },
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: const Text('Quiero ir'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Datos: ${CatalogService.attribution}',
+                  style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _RecoCard extends StatelessWidget {
+  final Recommendation rec;
+  final bool compact;
+  const _RecoCard(this.rec, {this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = rec.place;
+    final icon = switch (p.kind) {
+      'bar' => Icons.local_bar_rounded,
+      'cafe' => Icons.local_cafe_rounded,
+      _ => Icons.restaurant_rounded,
+    };
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openSheet(context, rec),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.peachSoft,
+                foregroundColor: AppColors.peachInk,
+                child: Icon(icon),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text([if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · ')),
+                    Text(rec.reason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quiero ir',
+                icon: const Icon(Icons.bookmark_add_outlined),
+                onPressed: () => _save(context, p),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sección de Inicio: tres recomendaciones y acceso a Explorar.
+class RecommendationsSection extends StatefulWidget {
+  final LatLng? here;
+  final VoidCallback onLocate;
+  const RecommendationsSection({super.key, required this.here, required this.onLocate});
+
+  @override
+  State<RecommendationsSection> createState() => _RecommendationsSectionState();
+}
+
+class _RecommendationsSectionState extends State<RecommendationsSection>
+    with _TasteListener {
+  Future<List<PlaceResult>?>? _candidates;
+  LatLng? _for;
+
+  void _load() {
+    final h = widget.here;
+    if (h == null || identical(h, _for)) return;
+    _for = h;
+    _candidates = CatalogService.around(h.lat, h.lng);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _load();
+    final here = widget.here;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          'Para ti, cerca',
+          trailing: here == null
+              ? null
+              : TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ExploreScreen(here: here)),
+                  ),
+                  child: const Text('Explorar'),
+                ),
+        ),
+        if (here == null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.explore_outlined),
+              title: const Text('Descubre sitios cerca de ti'),
+              subtitle: const Text('Activa la ubicación y te recomendamos según tus gustos.'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: widget.onLocate,
+            ),
+          )
+        else
+          FutureBuilder<List<PlaceResult>?>(
+            future: _candidates,
+            builder: (context, cand) => Builder(
+              builder: (context) {
+                if (cand.connectionState != ConnectionState.done || taste == null) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final t = taste!;
+                final list = recommend(
+                  candidates: cand.data ?? const [],
+                  lat: here.lat,
+                  lng: here.lng,
+                  taste: buildTaste(t.profile?.cuisines ?? const [], t.mine),
+                  mine: t.mine,
+                  hidden: t.hidden,
+                  maxKm: 1.5,
+                  limit: 3,
+                );
+                if (list.isEmpty) {
+                  return const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.explore_off_outlined),
+                      title: Text('Aún no tenemos recomendaciones por aquí'),
+                    ),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final r in list) _RecoCard(r, compact: true),
+                    if ((t.profile?.cuisines ?? const []).isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Consejo: elige tus cocinas favoritas en tu perfil para afinar.',
+                          style: TextStyle(
+                              fontSize: 13, color: Theme.of(context).colorScheme.outline),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Explorar: recomendaciones con filtros de cocina, tipo y distancia.
+class ExploreScreen extends StatefulWidget {
+  final LatLng here;
+  const ExploreScreen({super.key, required this.here});
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
+  int _rings = 1;
+  late Future<List<PlaceResult>?> _candidates = _loadCandidates();
+  String? _cuisine;
+  String? _kind;
+
+  Future<List<PlaceResult>?> _loadCandidates() =>
+      CatalogService.around(widget.here.lat, widget.here.lng, rings: _rings);
+
+  double get _maxKm => _rings == 1 ? 1.5 : 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Explorar')),
+      body: FutureBuilder<List<PlaceResult>?>(
+        future: _candidates,
+        builder: (context, cand) => Builder(
+          builder: (context) {
+            if (cand.connectionState != ConnectionState.done || taste == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (cand.data == null) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No se pudo cargar el catálogo. Revisa la conexión.'),
+                ),
+              );
+            }
+            final t = taste!;
+            final tasteModel = buildTaste(t.profile?.cuisines ?? const [], t.mine);
+            final base = cand.data!;
+            // Cocinas disponibles aquí, de más a menos sitios.
+            final counts = <String, int>{};
+            for (final p in base) {
+              if (p.cuisine.isNotEmpty) counts[p.cuisine] = (counts[p.cuisine] ?? 0) + 1;
+            }
+            final liked = {for (final c in t.profile?.cuisines ?? const <String>[]) cuisineKey(c)};
+            final cuisines = counts.keys.toList()
+              ..sort((a, b) {
+                final la = liked.contains(cuisineKey(a)) ? 0 : 1;
+                final lb = liked.contains(cuisineKey(b)) ? 0 : 1;
+                return la != lb ? la - lb : counts[b]! - counts[a]!;
+              });
+            final list = recommend(
+              candidates: base,
+              lat: widget.here.lat,
+              lng: widget.here.lng,
+              taste: tasteModel,
+              mine: t.mine,
+              hidden: t.hidden,
+              cuisine: _cuisine,
+              kind: _kind,
+              maxKm: _maxKm,
+              limit: 60,
+            );
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (k, label) in [
+                        (null, 'Todo'),
+                        ('restaurant', 'Restaurantes'),
+                        ('bar', 'Bares'),
+                        ('cafe', 'Cafeterías'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(label),
+                            selected: _kind == k,
+                            onSelected: (_) => setState(() => _kind = k),
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      for (final (r, label) in [(1, 'A 1,5 km'), (2, 'A 3 km')])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(label),
+                            selected: _rings == r,
+                            onSelected: (_) => setState(() {
+                              _rings = r;
+                              _candidates = _loadCandidates();
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          avatar: const Icon(Icons.auto_awesome_rounded, size: 18),
+                          label: const Text('Para ti'),
+                          selected: _cuisine == null,
+                          onSelected: (_) => setState(() => _cuisine = null),
+                        ),
+                      ),
+                      for (final c in cuisines.take(20))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(c),
+                            selected: _cuisine == c,
+                            onSelected: (_) => setState(() => _cuisine = _cuisine == c ? null : c),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (tasteModel.isEmpty)
+                  const Card(
+                    color: AppColors.peachSoft,
+                    child: ListTile(
+                      leading: Icon(Icons.tips_and_updates_outlined),
+                      title: Text('Cuéntanos qué te gusta'),
+                      subtitle: Text(
+                          'Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.'),
+                    ),
+                  ),
+                Text('${list.length} sitios que aún no tienes guardados',
+                    style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                const SizedBox(height: 6),
+                for (final r in list) _RecoCard(r),
+                const SizedBox(height: 12),
+                Text('Datos: ${CatalogService.attribution}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

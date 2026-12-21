@@ -17,6 +17,9 @@ class RestaurantFormScreen extends StatefulWidget {
 
   /// Pide la fecha de la visita (duelos y visitados).
   final bool askDate;
+
+  /// Duelos y listas: estado (propuesta, reservado, ya fuimos) con fecha opcional.
+  final bool askPlan;
   final String submitLabel;
 
   const RestaurantFormScreen({
@@ -24,6 +27,7 @@ class RestaurantFormScreen extends StatefulWidget {
     this.title = 'Nuevo restaurante',
     this.initial,
     this.askDate = false,
+    this.askPlan = false,
     this.submitLabel = 'Guardar',
   });
 
@@ -42,6 +46,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   late final TextEditingController _email;
   late final TextEditingController _notes;
   late DateTime _date;
+  late String _plan;
+  DateTime? _planDate;
   double? _lat;
   double? _lng;
   String _osmId = '';
@@ -66,6 +72,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     _email = TextEditingController(text: r?.email ?? '');
     _notes = TextEditingController(text: r?.notes ?? '');
     _date = r?.visitedAt ?? DateTime.now();
+    _plan = r?.plan ?? 'idea';
+    _planDate = r == null ? null : (r.plan == 'booked' ? r.bookedFor : r.visitedAt);
     _lat = r?.lat;
     _lng = r?.lng;
     _osmId = r?.osmId ?? '';
@@ -159,6 +167,19 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     if (d != null) setState(() => _date = d);
   }
 
+  Future<void> _pickPlanDate() async {
+    final now = DateTime.now();
+    final booked = _plan == 'booked';
+    final d = await showDatePicker(
+      context: context,
+      helpText: booked ? '¿Para cuándo es la reserva?' : '¿Cuándo fuisteis?',
+      initialDate: _planDate ?? now,
+      firstDate: DateTime(now.year - 10),
+      lastDate: booked ? DateTime(now.year + 2) : now,
+    );
+    if (d != null) setState(() => _planDate = d);
+  }
+
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) {
@@ -180,7 +201,11 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         website: _website.text.trim(),
         email: _email.text.trim(),
         osmId: _osmId,
-        visitedAt: widget.askDate ? _date : null,
+        visitedAt: widget.askDate
+            ? _date
+            : (widget.askPlan && _plan == 'visited' ? _planDate : null),
+        plan: widget.askPlan ? _plan : null,
+        bookedFor: widget.askPlan && _plan == 'booked' ? _planDate : null,
       ),
     );
   }
@@ -419,6 +444,43 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                     onTap: _pickDate,
                   ),
                 ),
+              ],
+              if (widget.askPlan) ...[
+                const SizedBox(height: 16),
+                const Text('¿En qué punto está?',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'idea', label: Text('Propuesta'), icon: Icon(Icons.lightbulb_outline_rounded)),
+                    ButtonSegment(value: 'booked', label: Text('Reservado'), icon: Icon(Icons.event_available_rounded)),
+                    ButtonSegment(value: 'visited', label: Text('Ya fuimos'), icon: Icon(Icons.check_circle_outline_rounded)),
+                  ],
+                  selected: {_plan},
+                  onSelectionChanged: (v) => setState(() {
+                    _plan = v.first;
+                    _planDate = null;
+                  }),
+                ),
+                const SizedBox(height: 6),
+                if (_plan == 'idea')
+                  const Text('Sin fecha: ya lo reservaréis o lo marcaréis cuando vayáis.')
+                else
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.event_rounded),
+                      title: Text(_plan == 'booked' ? 'Fecha de la reserva' : 'Fecha de la visita'),
+                      subtitle: Text(_planDate == null ? 'Opcional · sin fecha' : fmtDate(_planDate)),
+                      trailing: _planDate == null
+                          ? const Icon(Icons.edit_calendar_outlined)
+                          : IconButton(
+                              tooltip: 'Quitar fecha',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(() => _planDate = null),
+                            ),
+                      onTap: _pickPlanDate,
+                    ),
+                  ),
               ],
               const SizedBox(height: 24),
               FilledButton(onPressed: _submit, child: Text(widget.submitLabel)),

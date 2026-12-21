@@ -129,13 +129,28 @@ ThemeData buildTheme() {
         borderSide: const BorderSide(color: AppColors.aubergineSoft, width: 2),
       ),
     ),
+    // Marcado = relleno berenjena, texto blanco y ✓. Sin marcar = blanco con borde.
     chipTheme: ChipThemeData(
-      showCheckmark: false,
+      showCheckmark: true,
+      checkmarkColor: Colors.white,
       shape: const StadiumBorder(),
-      side: const BorderSide(color: AppColors.border),
-      backgroundColor: Colors.white,
-      selectedColor: AppColors.lavender,
-      labelStyle: TextStyle(fontFamily: font, color: AppColors.ink),
+      side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
+            color: states.contains(WidgetState.selected)
+                ? AppColors.aubergineSoft
+                : const Color(0xFFD9CCE0),
+            width: 1.2,
+          )),
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return AppColors.lavender;
+        if (states.contains(WidgetState.selected)) return AppColors.aubergineSoft;
+        return Colors.white;
+      }),
+      labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
+            fontFamily: font,
+            color: states.contains(WidgetState.selected) ? Colors.white : AppColors.ink,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          )),
+      iconTheme: const IconThemeData(color: AppColors.aubergineSoft, size: 18),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

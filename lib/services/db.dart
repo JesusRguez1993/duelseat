@@ -128,6 +128,19 @@ class Db {
   static Future<void> setStatsOptOut(bool value) =>
       _settings.set({'statsOptOut': value}, SetOptions(merge: true));
 
+  // ------------------------------------------------------------ Explorar
+
+  static DocumentReference<Map<String, dynamic>> get _explore =>
+      userRef(uid).collection('private').doc('explore');
+
+  /// Sitios del catálogo que no quieres que te recomendemos.
+  static Stream<Set<String>> hiddenPlacesStream() => _explore.snapshots().map(
+      (d) => {for (final v in (d.data()?['hidden'] as List?) ?? const []) v.toString()});
+
+  static Future<void> hidePlace(String placeId) => _explore.set({
+        'hidden': FieldValue.arrayUnion([placeId]),
+      }, SetOptions(merge: true));
+
   static Future<bool> isAdmin() async {
     try {
       final d = await fs.collection('admins').doc(uid).get();
@@ -294,9 +307,28 @@ class Db {
       'visitedAt': Timestamp.fromDate(last),
       'status': 'visited',
       if (!r.visited) 'wantToGo': false,
-      if (scores != null) 'scores': scores,
+      if (scores != null) ..._ratingUpdate(r, scores, date),
     });
   }
+
+  /// Campos para guardar una valoración y apuntarla en el historial.
+  static Map<String, dynamic> _ratingUpdate(
+      Restaurant r, Map<String, double?> scores, DateTime date) {
+    return {
+      'scores': scores,
+      'history': FieldValue.arrayUnion([
+        // La nota de antes del historial, para no perder el punto de partida.
+        if (r.history.isEmpty && r.scores.isNotEmpty && r.lastVisit != null)
+          RatingEntry(date: r.lastVisit!, scores: r.scores).toMap(),
+        RatingEntry(date: date, scores: scores).toMap(),
+      ]),
+    };
+  }
+
+  /// Guarda tu valoración de un sitio personal en la fecha de una visita.
+  static Future<void> saveMyRating(Restaurant r, Map<String, double?> scores,
+          {DateTime? date}) =>
+      _mine.doc(r.id).update(_ratingUpdate(r, scores, date ?? r.lastVisit ?? DateTime.now()));
 
   /// Quita la última visita (por si se sumó sin querer).
   static Future<void> removeLastVisit(Restaurant r) async {
@@ -514,16 +546,26 @@ class Db {
   static Future<String> addListRestaurant(String listId, RestaurantDraft d,
       {required bool visited}) async {
     final ref = await listRestaurants(listId).add({
-      ...d.toMap(),
       'status': visited ? 'visited' : 'pending',
+      ...d.toMap(),
       'proposedBy': uid,
       'ratedBy': <String>[],
       'createdAt': FieldValue.serverTimestamp(),
-      if (visited && d.visitedAt == null)
+      if (d.plan == null && visited && d.visitedAt == null)
         'visitedAt': Timestamp.fromDate(DateTime.now()),
     });
     return ref.id;
   }
+
+  /// Cambia el estado de una propuesta (cualquier participante).
+  static Future<void> setListPlan(String listId, String restaurantId, String plan,
+          {DateTime? date}) =>
+      listRestaurants(listId).doc(restaurantId).update({
+        'plan': plan,
+        'status': plan == 'visited' ? 'visited' : 'pending',
+        'bookedFor': plan == 'booked' && date != null ? Timestamp.fromDate(date) : null,
+        'visitedAt': plan == 'visited' && date != null ? Timestamp.fromDate(date) : null,
+      });
 
   static Future<void> updateListRestaurant(
           String listId, String restaurantId, Map<String, dynamic> data) =>
