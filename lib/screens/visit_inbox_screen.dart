@@ -27,6 +27,52 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
   late final Stream<List<Restaurant>> _mine = Db.myRestaurantsStream();
   String? _busy;
   final Map<String, int> _shown = {};
+  bool _byCity = true;
+
+  static String _city(Suggestion s) {
+    final z = s.zone.trim();
+    return z.isEmpty ? 'Sin ciudad' : z;
+  }
+
+  /// Las tarjetas de un grupo, con "Ver más" si son muchas.
+  List<Widget> _cards(String key, List<Suggestion> list, List<Restaurant> mine) => [
+        for (final s in list.take(_shown[key] ?? 30)) _card(s, mine),
+        if (list.length > (_shown[key] ?? 30))
+          TextButton(
+            onPressed: () => setState(() => _shown[key] = (_shown[key] ?? 30) + 50),
+            child: Text('Ver más (${list.length - (_shown[key] ?? 30)} restantes)'),
+          ),
+      ];
+
+  /// Un grupo partido por ciudades: la que más sitios tiene, primero.
+  List<Widget> _byCityTiles(String k, List<Suggestion> list, List<Restaurant> mine) {
+    final cities = <String, List<Suggestion>>{};
+    for (final s in list) {
+      cities.putIfAbsent(_city(s), () => []).add(s);
+    }
+    final names = cities.keys.toList()
+      ..sort((a, b) {
+        if (a == 'Sin ciudad') return 1;
+        if (b == 'Sin ciudad') return -1;
+        final c = cities[b]!.length.compareTo(cities[a]!.length);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    return [
+      for (final c in names)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: PageStorageKey('city|$k|$c'),
+            leading: const Icon(Icons.location_city_rounded),
+            title: Text(c, style: const TextStyle(fontWeight: FontWeight.w800)),
+            trailing: Text('${cities[c]!.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            children: _cards('$k|$c', cities[c]!, mine),
+          ),
+        ),
+    ];
+  }
 
   /// En la cronología, primero los sitios donde más veces has estado.
   List<Suggestion> _sorted(String kind, List<Suggestion> l) {
@@ -217,7 +263,16 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
   Widget build(BuildContext context) {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
-      appBar: AppBar(title: const Text('Precarga de visitas')),
+      appBar: AppBar(
+        title: const Text('Precarga de visitas'),
+        actions: [
+          IconButton(
+            tooltip: _byCity ? 'Ver en una lista' : 'Agrupar por ciudad',
+            icon: Icon(_byCity ? Icons.view_list_rounded : Icons.location_city_rounded),
+            onPressed: () => setState(() => _byCity = !_byCity),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _busy == null ? _import : null,
         icon: const Icon(Icons.upload_file_rounded),
@@ -265,12 +320,10 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 for (final (k, title) in groups)
                   if (of(k).isNotEmpty) ...[
                     SectionTitle('$title (${of(k).length})'),
-                    for (final s in _sorted(k, of(k)).take(_shown[k] ?? 30)) _card(s, mine),
-                    if (of(k).length > (_shown[k] ?? 30))
-                      TextButton(
-                        onPressed: () => setState(() => _shown[k] = (_shown[k] ?? 30) + 50),
-                        child: Text('Ver más (${of(k).length - (_shown[k] ?? 30)} restantes)'),
-                      ),
+                    if (_byCity && of(k).length > 5)
+                      ..._byCityTiles(k, _sorted(k, of(k)), mine)
+                    else
+                      ..._cards(k, _sorted(k, of(k)), mine),
                   ],
                 if (items.isNotEmpty)
                   Padding(
