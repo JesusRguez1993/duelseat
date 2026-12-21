@@ -38,6 +38,17 @@ jobs:
             echo "::notice::Todavía no hay catálogo: se publica la app sin él"
           fi
 
+      - name: Sol en terrazas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber 2>/dev/null; then
+            tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C build/web
+            echo "::notice::Terrazas: $(jq -r .count build/web/sun/latest.json) en Madrid ($(jq -r .version build/web/sun/latest.json))"
+          else
+            echo "::notice::Todavía no hay datos de terrazas"
+          fi
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
