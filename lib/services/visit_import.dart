@@ -139,19 +139,25 @@ class VisitImport {
       kind = 'reservas';
       for (final it in (data['items'] as List? ?? const [])) {
         if (it is! Map) continue;
-        final date = DateTime.tryParse((it['date'] ?? '').toString());
-        if (date == null) continue;
+        final dates = <DateTime>[
+          for (final d in (it['dates'] as List? ?? [it['date']]))
+            if (DateTime.tryParse('$d') != null) DateTime.parse('$d'),
+        ];
+        if (dates.isEmpty) continue;
         final kind = (it['kind'] ?? 'fui').toString();
-        final id = 'r_${_slug(it['name'].toString())}_${it['date']}_$kind';
+        final pid = (it['placeId'] ?? '').toString();
+        final id = kind == 'ubicacion' && pid.isNotEmpty
+            ? 'u_${pid.replaceAll('/', '_')}'
+            : 'r_${_slug(it['name'].toString())}_${it['date'] ?? ''}_$kind';
         docs[id] = {
           'name': it['name'],
-          'source': 'reserva',
+          'source': kind == 'ubicacion' ? 'ubicacion' : 'reserva',
           'kind': kind,
-          'dates': [Timestamp.fromDate(date)],
+          'dates': [for (final d in dates) Timestamp.fromDate(d)],
           'time': it['time'] ?? '',
           'people': it['people'] ?? 0,
           'note': it['note'] ?? '',
-          'placeId': it['placeId'] ?? '',
+          'placeId': pid,
           'address': it['address'] ?? '',
           'cuisine': it['cuisine'] ?? '',
           'zone': it['zone'] ?? '',
@@ -159,6 +165,10 @@ class VisitImport {
           'website': it['website'] ?? '',
           if (it['lat'] != null) 'lat': it['lat'],
           if (it['lng'] != null) 'lng': it['lng'],
+          'alternatives': [
+            for (final a in (it['alternatives'] as List? ?? const []))
+              if (a is Map) Map<String, dynamic>.from(a),
+          ],
         };
       }
     } else {

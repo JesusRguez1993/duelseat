@@ -25,6 +25,13 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
   late final Stream<List<Suggestion>> _items = VisitImport.stream();
   late final Stream<List<Restaurant>> _mine = Db.myRestaurantsStream();
   String? _busy;
+  final Map<String, int> _shown = {};
+
+  /// En la cronología, primero los sitios donde más veces has estado.
+  List<Suggestion> _sorted(String kind, List<Suggestion> l) {
+    if (kind != 'ubicacion') return l;
+    return [...l]..sort((a, b) => b.dates.length.compareTo(a.dates.length));
+  }
 
   Future<void> _import() async {
     final res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
@@ -184,7 +191,12 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 for (final (k, title) in groups)
                   if (of(k).isNotEmpty) ...[
                     SectionTitle('$title (${of(k).length})'),
-                    for (final s in of(k)) _card(s, mine),
+                    for (final s in _sorted(k, of(k)).take(_shown[k] ?? 30)) _card(s, mine),
+                    if (of(k).length > (_shown[k] ?? 30))
+                      TextButton(
+                        onPressed: () => setState(() => _shown[k] = (_shown[k] ?? 30) + 50),
+                        child: Text('Ver más (${of(k).length - (_shown[k] ?? 30)} restantes)'),
+                      ),
                   ],
                 if (items.isNotEmpty)
                   Padding(
