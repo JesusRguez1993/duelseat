@@ -160,10 +160,28 @@ class PlacesService {
         params['lon'] = '${here.lng}';
       }
     }
+    // Toda España: primero nuestro índice de nombres; Photon solo de respaldo.
+    List<PlaceResult>? own;
+    if (area == SearchArea.spain && onlyFood) {
+      try {
+        own = await CatalogService.searchSpain(q, lat: here?.lat, lng: here?.lng);
+      } catch (_) {}
+      if (own != null && own.isNotEmpty) return own;
+    }
     final uri = Uri.https('photon.komoot.io', '/api/', params);
-    final res = await http.get(uri).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) {
-      throw Exception('El buscador no responde (${res.statusCode}).');
+    http.Response? res;
+    for (var attempt = 0; attempt < 2 && res?.statusCode != 200; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(const Duration(milliseconds: 1200));
+      try {
+        res = await http.get(uri).timeout(const Duration(seconds: 10));
+      } catch (_) {
+        res = null;
+      }
+    }
+    if (res == null || res.statusCode != 200) {
+      // Si nuestro catálogo respondió (aunque sin resultados), no es un error.
+      if (own != null) return own;
+      throw Exception('El buscador no responde (${res?.statusCode ?? 'sin conexión'}).');
     }
     final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final out = <PlaceResult>[];

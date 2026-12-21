@@ -44,6 +44,7 @@ class CatalogService {
         cats: [for (final c in (m['cats'] as List? ?? const [])) c.toString()],
         kinds: [for (final c in (m['kinds'] as List? ?? const [])) c.toString()],
         count: (m['count'] as num?)?.toInt() ?? 0,
+        names: (m['names'] as num?)?.toInt() ?? 0,
       );
     } catch (_) {
       return null;
@@ -83,6 +84,67 @@ class CatalogService {
         return const [];
       }
     });
+  }
+
+  static final Map<String, Future<List<PlaceResult>>> _nameFiles = {};
+
+  static const _stop = {
+    'bar', 'bares', 'restaurante', 'restaurant', 'rest', 'cafe', 'cafeteria', 'the', 'los', 'las',
+    'del', 'con', 'and', 'por', 'san', 'santa', 'casa',
+  };
+
+  static Future<List<PlaceResult>> _nameFile(_Meta meta, String key) {
+    final k = '${meta.release}/n/$key';
+    return _nameFiles.putIfAbsent(k, () async {
+      try {
+        final res = await http
+            .get(Uri.parse('$_base/catalog/${meta.release}/n/$key.json'))
+            .timeout(const Duration(seconds: 12));
+        if (res.statusCode != 200) return const [];
+        final body = utf8.decode(res.bodyBytes);
+        if (!body.startsWith('{')) return const [];
+        final m = jsonDecode(body) as Map;
+        return [
+          for (final r in (m['p'] as List? ?? const []))
+            if (r is List && r.length >= 10) _place(meta, r),
+        ];
+      } catch (_) {
+        _nameFiles.remove(k);
+        rethrow;
+      }
+    });
+  }
+
+  /// Búsqueda en toda España con el índice de nombres del catálogo propio
+  /// (sin servicios externos). La ciudad puede ir en la búsqueda: "amor huelva".
+  /// null = no se puede usar (catálogo antiguo o búsqueda sin palabras útiles).
+  static Future<List<PlaceResult>?> searchSpain(String query,
+      {double? lat, double? lng, int limit = 15}) async {
+    final meta = await _getMeta();
+    if (meta == null || meta.names <= 0) return null;
+    final tokens = normalize(query).split(' ').where((t) => t.isNotEmpty).toList();
+    final keys = tokens.where((t) => t.length >= meta.names && !_stop.contains(t)).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (keys.isEmpty) return null;
+    final files = await Future.wait(
+        {for (final t in keys.take(3)) t.substring(0, meta.names)}.map((k) => _nameFile(meta, k)));
+    final seen = <String>{};
+    final hits = <(PlaceResult, double)>[];
+    for (final list in files) {
+      for (final p in list) {
+        if (!seen.add(p.osmId)) continue;
+        final n = ' ${normalize(p.name)} ';
+        final all = ' ${normalize('${p.name} ${p.zone} ${p.address}')} ';
+        if (!tokens.every((t) => all.contains(' $t'))) continue;
+        // Primero los que tienen más palabras de la búsqueda en el nombre; luego, los cercanos.
+        final inName = tokens.where((t) => n.contains(' $t')).length;
+        var score = (tokens.length - inName) * 1000.0;
+        score += (lat != null && lng != null) ? _km(lat, lng, p.lat, p.lng) : p.name.length.toDouble();
+        hits.add((p, score));
+      }
+    }
+    hits.sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final h in hits.take(limit)) h.$1];
   }
 
   static const _generic = {'Restaurante', 'Bar', 'Cafetería'};
@@ -187,11 +249,13 @@ class _Meta {
   final List<String> cats;
   final List<String> kinds;
   final int count;
+  final int names; // letras del índice de nombres (0 = no hay)
   const _Meta({
     required this.release,
     required this.tile,
     required this.cats,
     required this.kinds,
     required this.count,
+    this.names = 0,
   });
 }

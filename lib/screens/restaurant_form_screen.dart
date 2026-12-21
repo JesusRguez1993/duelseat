@@ -115,7 +115,11 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       }
       var res = await PlacesService.search(q, area: _area);
       // Si no hay bares ni restaurantes, busca cualquier lugar con ese nombre.
-      if (res.isEmpty) res = await PlacesService.search(q, area: _area, onlyFood: false);
+      if (res.isEmpty) {
+        try {
+          res = await PlacesService.search(q, area: _area, onlyFood: false);
+        } catch (_) {}
+      }
       Metrics.log(Ev.placeSearch, {'results': res.length});
       if (!mounted) return;
       setState(() => _results = res);

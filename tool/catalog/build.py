@@ -371,8 +371,39 @@ for key, recs in tiles.items():
     with open(f"{REL_DIR}/t/{key}.json", "w", encoding="utf-8") as f:
         f.write(s)
 
+# Índice de nombres para buscar en toda España sin depender de servicios externos:
+# n/<3 primeras letras de cada palabra del nombre>.json con las mismas filas que las zonas.
+STOP = {"bar", "bares", "restaurante", "restaurant", "rest", "cafe", "cafeteria", "the", "los", "las",
+        "del", "con", "and", "por", "san", "santa", "casa"}
+
+
+def words(s):
+    s = unicodedata.normalize("NFKD", (s or "").lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return [w for w in re.split(r"[^a-z0-9]+", s) if len(w) >= 3]
+
+
+names = {}
+for recs in tiles.values():
+    for r in recs:
+        row = [r["id"], r["name"], r["lat"], r["lon"], r["c"], r["k"], r["a"], r["z"], r["ph"], r["w"]]
+        ws = words(r["name"])
+        keys = {w[:3] for w in ws if w not in STOP} or {w[:3] for w in ws}
+        for k in keys:
+            names.setdefault(k, []).append(row)
+os.makedirs(f"{REL_DIR}/n", exist_ok=True)
+name_bytes = 0
+for k, rows in names.items():
+    s = json.dumps({"v": 1, "p": rows}, ensure_ascii=False, separators=(",", ":"))
+    name_bytes += len(s.encode())
+    with open(f"{REL_DIR}/n/{k}.json", "w", encoding="utf-8") as f:
+        f.write(s)
+big = sorted(names.items(), key=lambda kv: -len(kv[1]))[:5]
+rep(f"\nÍndice de nombres: {len(names)} archivos, {name_bytes/1e6:.1f} MB; los más grandes: "
+    + ", ".join(f"{k} ({len(v)})" for k, v in big))
+
 latest = {
-    "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles),
+    "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles), "names": 3,
     "cats": cats, "kinds": kinds,
     "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website"],
     "built": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S") + "Z",
