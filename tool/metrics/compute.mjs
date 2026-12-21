@@ -353,6 +353,47 @@ if (ADMIN_EMAILS.length) {
   console.log('ADMIN_EMAILS vacío: no se cambian los administradores.');
 }
 
+// Avisos de "Ha cerrado". Reglas:
+// - Cuenta un aviso por persona y sitio, de los últimos 180 días.
+// - 2 personas distintas: "puede que haya cerrado" (se avisa, no se oculta).
+// - 3 o más: "cerrado según la comunidad" (se oculta de recomendaciones y búsquedas cercanas).
+// - Si alguien registra una visita al sitio después del último aviso, se anula.
+{
+  const reports = await all(db.collection('closureReports'));
+  const byPlace = new Map();
+  for (const r of reports) {
+    const d = r.data();
+    const at = toDate(d.at);
+    if (!d.placeId || !d.uid || !at || at < daysAgo(180)) continue;
+    const e = byPlace.get(d.placeId) || { uids: new Set(), last: at };
+    e.uids.add(d.uid);
+    if (at > e.last) e.last = at;
+    byPlace.set(d.placeId, e);
+  }
+  const lastVisit = new Map();
+  for (const r of restaurants) {
+    const d = r.data();
+    if (!d.osmId) continue;
+    const vs = [...(d.visits || []).map(toDate), toDate(d.visitedAt)].filter(Boolean);
+    for (const v of vs) {
+      if (!lastVisit.has(d.osmId) || v > lastVisit.get(d.osmId)) lastVisit.set(d.osmId, v);
+    }
+  }
+  const status = new Map();
+  for (const [pid, e] of byPlace) {
+    const lv = lastVisit.get(pid);
+    if (lv && lv > e.last) continue;
+    const n = e.uids.size;
+    if (n >= 2) status.set(pid.replaceAll('/', '_'), { placeId: pid, status: n >= 3 ? 'closed' : 'maybe', reports: n });
+  }
+  const current = await all(db.collection('placeStatus'));
+  await batchWrites([
+    ...[...status].map(([k, v]) => (b) => b.set(db.collection('placeStatus').doc(k), { ...v, updated: FieldValue.serverTimestamp() })),
+    ...current.filter((d) => !status.has(d.id)).map((d) => (b) => b.delete(d.ref)),
+  ]);
+  console.log(`Sitios con avisos de cierre: ${status.size}`);
+}
+
 // Precarga de visitas (reservas y cronología): solo para quien esté autorizado.
 // Emails de PRELOAD_EMAILS (variable de GitHub) y los administradores.
 {

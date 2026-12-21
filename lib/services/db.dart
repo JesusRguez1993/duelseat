@@ -147,6 +147,50 @@ class Db {
         'hidden': FieldValue.arrayUnion([placeId]),
       }, SetOptions(merge: true));
 
+  // ------------------------------------------------------------ Ha cerrado
+
+  static String placeKey(String placeId) => placeId.replaceAll('/', '_');
+
+  /// Avisa de que un sitio ha cerrado (un aviso por persona y sitio).
+  static Future<void> reportClosed(String placeId, String name) =>
+      fs.collection('closureReports').doc('${placeKey(placeId)}__$uid').set({
+        'placeId': placeId,
+        'uid': uid,
+        'name': name,
+        'at': FieldValue.serverTimestamp(),
+      });
+
+  static Future<void> undoReportClosed(String placeId) =>
+      fs.collection('closureReports').doc('${placeKey(placeId)}__$uid').delete();
+
+  static Future<bool> hasReportedClosed(String placeId) async {
+    try {
+      return (await fs.collection('closureReports').doc('${placeKey(placeId)}__$uid').get()).exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Estado según la comunidad: null, 'maybe' (2 avisos) o 'closed' (3 o más).
+  static Future<String?> placeStatus(String placeId) async {
+    try {
+      final d = await fs.collection('placeStatus').doc(placeKey(placeId)).get();
+      return d.data()?['status'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Set<String>>? _closed;
+
+  /// Sitios cerrados según la comunidad (para no recomendarlos).
+  static Future<Set<String>> closedPlaces() => _closed ??= fs
+      .collection('placeStatus')
+      .where('status', isEqualTo: 'closed')
+      .get()
+      .then((q) => {for (final d in q.docs) (d.data()['placeId'] ?? '').toString()})
+      .catchError((_) => <String>{});
+
   /// ¿Puede usar la precarga de visitas? (lo concede el proceso diario de métricas).
   static Stream<bool> canPreloadStream() => fs
       .collection('features')

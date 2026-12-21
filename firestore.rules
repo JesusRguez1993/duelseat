@@ -67,6 +67,21 @@ service cloud.firestore {
       allow get: if signedIn() && adminUid == me();
     }
 
+    // Avisos de "Ha cerrado": uno por persona y sitio (id = <sitio>__<uid>).
+    match /closureReports/{rid} {
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && request.resource.data.keys().hasOnly(['placeId', 'uid', 'at', 'name'])
+        && request.resource.data.placeId is string
+        && rid == request.resource.data.placeId.replace('/', '_') + '__' + me();
+      allow get, delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // Estado de cierre calculado cada día a partir de los avisos.
+    match /placeStatus/{pid} {
+      allow read: if signedIn();
+    }
+
     // Funciones restringidas (p. ej. precarga de visitas). Solo las escribe el proceso diario.
     match /features/{fUid} {
       allow get: if signedIn() && fUid == me();

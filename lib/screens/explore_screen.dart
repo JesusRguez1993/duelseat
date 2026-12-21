@@ -14,7 +14,9 @@ import '../services/places_service.dart';
 import '../services/sun_service.dart';
 import '../logic/sun.dart';
 import 'terraces_screen.dart';
+import 'my_restaurant_actions.dart';
 import '../widgets/terrace_info.dart';
+import '../widgets/closure_info.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
@@ -33,16 +35,21 @@ mixin _TasteListener<T extends StatefulWidget> on State<T> {
   UserProfile? _profile;
   List<Restaurant>? _mine;
   Set<String> _hidden = {};
+  Set<String> _closed = {};
   final _subs = <StreamSubscription>[];
 
   void _emit() {
     if (!mounted || _mine == null) return;
-    setState(() => taste = _TasteData(_profile, _mine!, _hidden));
+    setState(() => taste = _TasteData(_profile, _mine!, {..._hidden, ..._closed}));
   }
 
   @override
   void initState() {
     super.initState();
+    Db.closedPlaces().then((c) {
+      _closed = c;
+      _emit();
+    });
     _subs
       ..add(Db.profileStream(Db.uid).listen((p) {
         _profile = p;
@@ -143,6 +150,7 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
                 ),
               ),
             RestaurantContact(_asRestaurant(p), source: 'explore'),
+            ClosureInfo(placeId: p.osmId, name: p.name),
             ListTile(
               leading: const Icon(Icons.directions_walk_rounded),
               title: const Text('Cómo llegar'),
@@ -189,6 +197,45 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
       ),
     ),
   );
+}
+
+/// Tus "Quiero ir" con ubicación a menos de [maxKm], del más cercano al más lejano.
+List<(Restaurant, double)> wantNear(List<Restaurant> mine, double lat, double lng, double maxKm) {
+  final out = <(Restaurant, double)>[];
+  for (final r in mine) {
+    if (!r.wantToGo || !r.hasLocation) continue;
+    final km = distanceKm(lat, lng, r.lat!, r.lng!);
+    if (km <= maxKm) out.add((r, km));
+  }
+  out.sort((a, b) => a.$2.compareTo(b.$2));
+  return out;
+}
+
+class _WantCard extends StatelessWidget {
+  final Restaurant r;
+  final double km;
+  final Terrace? terrace;
+  const _WantCard(this.r, this.km, {this.terrace});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Card(
+      color: AppColors.mintSoft,
+      child: ListTile(
+        leading: Icon(Icons.bookmark_rounded, color: AppColors.mintInk),
+        title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text([
+          [if (r.cuisine.isNotEmpty) r.cuisine, fmtKm(km)].join(' · '),
+          if (terrace != null) '☀️ Terraza · ${sunSummary(terrace!.intervals(now), now).$1}',
+          'En tu lista Quiero ir',
+        ].join('\n')),
+        isThreeLine: terrace != null,
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => showMyRestaurantSheet(context, r),
+      ),
+    );
+  }
 }
 
 class _RecoCard extends StatelessWidget {
@@ -346,7 +393,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   maxKm: 1.5,
                   limit: 3,
                 );
-                if (list.isEmpty) {
+                if (list.isEmpty && wantNear(t.mine, here.lat, here.lng, 1.5).isEmpty) {
                   return const Card(
                     child: ListTile(
                       leading: Icon(Icons.explore_off_outlined),
@@ -354,9 +401,11 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                     ),
                   );
                 }
+                final wants = wantNear(t.mine, here.lat, here.lng, 1.5).take(2);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    for (final (r, km) in wants) _WantCard(r, km, terrace: _sunMap[r.osmId]),
                     for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
                     if ((t.profile?.cuisines ?? const []).isEmpty)
                       Padding(
@@ -556,6 +605,10 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                           'Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.'),
                     ),
                   ),
+                if (_cuisine == null && !_sunOnly)
+                  for (final (r, km) in wantNear(t.mine, widget.here.lat, widget.here.lng, _maxKm)
+                      .where((e) => _kind == null || true))
+                    _WantCard(r, km, terrace: _sunMap[r.osmId]),
                 Text('${list.length} sitios que aún no tienes guardados',
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 const SizedBox(height: 6),

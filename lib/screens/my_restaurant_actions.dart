@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/community_score.dart';
 import '../widgets/rating_progress.dart';
 import '../widgets/terrace_info.dart';
+import '../widgets/closure_info.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
@@ -171,6 +172,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               ),
               const SizedBox(height: 4),
               TerraceInfo(placeId: r.osmId, name: r.name, lat: r.lat, lng: r.lng),
+              ClosureInfo(placeId: r.osmId, name: r.name),
               RatingProgress(r),
               RestaurantContact(r, source: 'mine'),
               CommunityScore(r.osmId),
