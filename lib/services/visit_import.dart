@@ -118,6 +118,16 @@ class VisitImport {
           return db.compareTo(da);
         }));
 
+  /// Cuántos quedan por revisar (una consulta de recuento, sin descargar los sitios).
+  static Future<int> pendingCount() async {
+    try {
+      final r = await _col.where('status', isEqualTo: 'pending').count().get();
+      return r.count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Corrige el tipo de cocina antes de pasarlo a la app.
   static Future<void> setCuisine(String id, String cuisine) =>
       _col.doc(id).update({'cuisine': cuisine});

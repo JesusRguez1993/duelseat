@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,11 +8,22 @@ import 'firebase_options.dart';
 import 'screens/auth_gate.dart';
 import 'theme.dart';
 import 'utils/nav.dart';
+import 'utils/local_store.dart';
 import 'utils/reload.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (kIsWeb) {
+    // Guarda en el navegador lo ya descargado: al abrir se ve al instante y luego se actualiza.
+    try {
+      FirebaseFirestore.instance.settings =
+          const Settings(persistenceEnabled: true, cacheSizeBytes: 100 * 1024 * 1024);
+    } catch (_) {}
+  }
+  // El tema elegido se recuerda en el dispositivo para no repintar toda la app al cargarlo.
+  themeSetting.value = localGet('theme') ?? 'system';
+  themeSetting.addListener(() => localSet('theme', themeSetting.value));
   runApp(const DuelsEatApp());
 }
 

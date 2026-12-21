@@ -316,15 +316,14 @@ class Db {
         .collection('lists')
         .where('memberIds', arrayContains: uid)
         .get();
-    for (final l in lists.docs) {
-      final list = FoodList.fromDoc(l);
-      if (list.isDuel) continue;
-      final rs = await listRestaurants(list.id)
-          .where('status', isEqualTo: 'pending')
-          .get();
-      for (final d in rs.docs) {
+    // Todas las listas a la vez, no una detrás de otra.
+    final all = [for (final l in lists.docs) FoodList.fromDoc(l)].where((l) => !l.isDuel).toList();
+    final results = await Future.wait(
+        all.map((l) => listRestaurants(l.id).where('status', isEqualTo: 'pending').get()));
+    for (var i = 0; i < all.length; i++) {
+      for (final d in results[i].docs) {
         final r = Restaurant.fromDoc(d);
-        if (r.hasLocation) out.add(PendingPlace(r, list));
+        if (r.hasLocation) out.add(PendingPlace(r, all[i]));
       }
     }
     return out;

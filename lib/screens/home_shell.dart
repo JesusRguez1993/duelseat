@@ -42,7 +42,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _NavItem(Icons.insights_outlined, Icons.insights_rounded, 'Mis stats'),
   ];
 
-  void _onTab() => setState(() {});
+  // Cada pestaña se construye la primera vez que la abres (no todas al arrancar).
+  final Set<int> _built = {Tabs.home};
+
+  void _onTab() => setState(() => _built.add(_index));
 
   @override
   void initState() {
@@ -68,7 +71,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            _built.contains(i) || i == _index ? _pages[i] : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         child: Center(

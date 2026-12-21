@@ -19,6 +19,9 @@ import 'visit_inbox_screen.dart';
 import 'reservations_screen.dart';
 import '../services/reservations.dart';
 import '../services/visit_import.dart';
+import '../services/metrics.dart';
+import '../utils/local_store.dart';
+import '../firebase_options.dart';
 import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
@@ -35,12 +38,14 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+bool _startupLogged = false;
+
 class _HomeScreenState extends State<HomeScreen> {
   late final Stream<UserProfile?> _profile = Db.profileStream(Db.uid);
   late final Stream<List<Restaurant>> _mine = Db.myRestaurantsStream();
   late final Stream<List<FoodList>> _lists = Db.myListsStream();
   late final Stream<List<Friendship>> _friends = Db.friendshipsStream();
-  late final Stream<List<Suggestion>> _pending = VisitImport.stream();
+  Future<int> _pending = VisitImport.pendingCount();
   late final Stream<List<Reservation>> _reservations = Reservations.stream();
 
   LatLng? _here;
@@ -53,6 +58,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _shared = Db.sharedPendingWithLocation();
+    // Cuánto tarda en verse Inicio con tus sitios (para medir la velocidad de la app).
+    if (!_startupLogged) {
+      _startupLogged = true;
+      final cached = pageMillis();
+      Db.myRestaurantsStream().first.then((list) {
+        Metrics.log('startup', {
+          'ms': pageMillis().round(),
+          'shellMs': cached.round(),
+          'n': list.length,
+          'build': kBuild,
+        });
+      }).catchError((_) {});
+    }
     LocationService.hasPermission().then((ok) {
       if (ok) _locate(ask: false);
     });
@@ -68,7 +86,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _here = p;
       _locating = false;
-      _shared = Db.sharedPendingWithLocation();
     });
   }
 
@@ -102,10 +119,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const InvitationsSection(),
                       ReservationsHomeCard(stream: _reservations),
-                      StreamBuilder<List<Suggestion>>(
-                        stream: _pending,
+                      FutureBuilder<int>(
+                        future: _pending,
                         builder: (context, snap) {
-                          final n = snap.data?.length ?? 0;
+                          final n = snap.data ?? 0;
                           if (n == 0) return const SizedBox.shrink();
                           return Card(
                             margin: const EdgeInsets.only(top: 12),
@@ -116,10 +133,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
                               subtitle: const Text('Precarga: tus reservas y tu cronología'),
                               trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
-                              ),
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const VisitInboxScreen()),
+                                );
+                                if (mounted) setState(() => _pending = VisitImport.pendingCount());
+                              },
                             ),
                           );
                         },

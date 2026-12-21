@@ -80,7 +80,7 @@ service cloud.firestore {
         && request.resource.data.uid == me()
         && request.resource.data.type in ['booking_click', 'voucher_interest', 'join_code',
                                           'place_search', 'invite_copy', 'contact_click',
-                                          'reco_action']
+                                          'reco_action', 'startup']
         && request.resource.data.keys().hasOnly(['type', 'uid', 'at', 'platform', 'props'])
         && request.resource.data.props is map
         && request.resource.data.props.size() <= 8;
