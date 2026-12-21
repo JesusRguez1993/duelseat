@@ -88,7 +88,7 @@ class _InvitationsSectionState extends State<InvitationsSection> {
                                   ),
                                   if (l.memberIds.length > 1)
                                     Text('Ya están: ${l.members.values.join(', ')}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             color: AppColors.muted, fontSize: 13)),
                                 ],
                               ),

@@ -273,7 +273,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
                 ],
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text(
                     'Datos: catálogo DuelsEat (Overture Maps Foundation) y OpenStreetMap. '
