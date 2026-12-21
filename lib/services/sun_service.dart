@@ -1,0 +1,136 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../firebase_options.dart';
+import '../logic/sun.dart' as sun;
+
+/// Terraza del censo con su horizonte (alturas de los edificios de alrededor).
+class Terrace {
+  final String id;
+  final String name;
+  final double lat;
+  final double lng;
+  final List<int> horizon;
+  final String catalogId;
+  final String address;
+  final int tables;
+  final String location;
+  final String closeWeek;
+  final String closeWeekend;
+  final String season;
+
+  const Terrace({
+    required this.id,
+    required this.name,
+    required this.lat,
+    required this.lng,
+    required this.horizon,
+    this.catalogId = '',
+    this.address = '',
+    this.tables = 0,
+    this.location = '',
+    this.closeWeek = '',
+    this.closeWeekend = '',
+    this.season = '',
+  });
+
+  /// Id del sitio del catálogo con el formato de la app ('ov/…'), o ''.
+  String get placeId => catalogId.isEmpty ? '' : 'ov/$catalogId';
+
+  bool sunnyAt(DateTime t) => sun.sunnyAt(horizon, lat, lng, t);
+
+  List<(DateTime, DateTime)> intervals(DateTime day) => sun.sunIntervals(horizon, lat, lng, day);
+}
+
+/// Datos de sol en terrazas (Madrid), publicados como ficheros en Hosting por
+/// `.github/workflows/sun.yml`. No usa Firestore.
+class SunService {
+  SunService._();
+
+  static String attribution =
+      'Terrazas: Ayuntamiento de Madrid (CC BY 4.0) · Edificios: Dirección General del Catastro';
+
+  static String get _base {
+    if (kIsWeb) return Uri.base.origin;
+    return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
+  }
+
+  static Future<(String, double)?>? _meta;
+  static final _tiles = <String, Future<List<Terrace>>>{};
+
+  static Future<(String, double)?> _loadMeta() async {
+    try {
+      final res = await http.get(Uri.parse('$_base/sun/latest.json')).timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200 || !res.body.trimLeft().startsWith('{')) return null;
+      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      final a = (m['attribution'] ?? '').toString();
+      if (a.isNotEmpty) attribution = a;
+      return (m['version'].toString(), (m['tile'] as num?)?.toDouble() ?? 0.02);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<(String, double)?> _getMeta() {
+    final f = _meta ??= _loadMeta();
+    f.then((m) {
+      if (m == null) _meta = null;
+    });
+    return f;
+  }
+
+  static Future<List<Terrace>> _tile(String version, int x, int y) {
+    final key = '$version/${x}_$y';
+    return _tiles.putIfAbsent(key, () async {
+      try {
+        final res = await http
+            .get(Uri.parse('$_base/sun/$version/t/${x}_$y.json'))
+            .timeout(const Duration(seconds: 12));
+        final body = utf8.decode(res.bodyBytes);
+        if (res.statusCode != 200 || !body.startsWith('{')) return const [];
+        final m = jsonDecode(body) as Map;
+        return [
+          for (final r in (m['p'] as List? ?? const []))
+            if (r is List && r.length >= 12)
+              Terrace(
+                id: r[0].toString(),
+                name: r[1].toString(),
+                lat: (r[2] as num).toDouble(),
+                lng: (r[3] as num).toDouble(),
+                horizon: base64Decode(r[4].toString()),
+                catalogId: r[5].toString(),
+                address: r[6].toString(),
+                tables: (r[7] as num?)?.toInt() ?? 0,
+                location: r[8].toString(),
+                closeWeek: r[9].toString(),
+                closeWeekend: r[10].toString(),
+                season: r[11].toString(),
+              ),
+        ];
+      } catch (_) {
+        _tiles.remove(key);
+        return const [];
+      }
+    });
+  }
+
+  /// Terrazas de las zonas alrededor de un punto (null si no hay datos publicados).
+  static Future<List<Terrace>?> around(double lat, double lng, {int rings = 1}) async {
+    final meta = await _getMeta();
+    if (meta == null) return null;
+    final (version, tile) = meta;
+    final cx = (lng / tile).floor();
+    final cy = (lat / tile).floor();
+    final lists = await Future.wait([
+      for (var dx = -rings; dx <= rings; dx++)
+        for (var dy = -rings; dy <= rings; dy++) _tile(version, cx + dx, cy + dy),
+    ]);
+    return [for (final l in lists) ...l];
+  }
+
+  /// Terrazas indexadas por el id del sitio del catálogo ('ov/…').
+  static Map<String, Terrace> byPlace(List<Terrace> list) =>
+      {for (final t in list) if (t.placeId.isNotEmpty) t.placeId: t};
+}

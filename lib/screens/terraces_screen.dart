@@ -1,0 +1,394 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../logic/recommend.dart' show distanceKm, fmtKm;
+import '../logic/sun.dart';
+import '../models/restaurant.dart';
+import '../services/db.dart';
+import '../services/location_service.dart';
+import '../services/metrics.dart';
+import '../services/sun_service.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+const _madridCentro = LatLng(40.4168, -3.7038);
+const _sunColor = Color(0xFFFFC34D);
+
+/// Barra del día (de 7 a 22 h) con los tramos de sol y una marca en la hora elegida.
+class SunBar extends StatelessWidget {
+  final List<(DateTime, DateTime)> intervals;
+  final DateTime at;
+  final bool showHours;
+  const SunBar(this.intervals, this.at, {super.key, this.showHours = false});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: showHours ? 34 : 10,
+        width: double.infinity,
+        child: CustomPaint(painter: _SunBarPainter(intervals, at, showHours)),
+      );
+}
+
+class _SunBarPainter extends CustomPainter {
+  final List<(DateTime, DateTime)> intervals;
+  final DateTime at;
+  final bool showHours;
+  _SunBarPainter(this.intervals, this.at, this.showHours);
+
+  static const _from = 7.0, _to = 22.0;
+
+  double _x(DateTime t, double w) {
+    final h = t.hour + t.minute / 60;
+    return ((h - _from) / (_to - _from)).clamp(0.0, 1.0) * w;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const barH = 10.0;
+    final r = RRect.fromLTRBR(0, 0, size.width, barH, const Radius.circular(5));
+    canvas.drawRRect(r, Paint()..color = AppColors.lavender);
+    canvas.save();
+    canvas.clipRRect(r);
+    for (final (a, b) in intervals) {
+      canvas.drawRect(Rect.fromLTRB(_x(a, size.width), 0, _x(b, size.width), barH),
+          Paint()..color = _sunColor);
+    }
+    canvas.restore();
+    final x = _x(at, size.width);
+    canvas.drawRect(Rect.fromLTWH(x - 1.5, -2, 3, barH + 4), Paint()..color = AppColors.aubergine);
+    if (showHours) {
+      final tp = TextPainter(textDirection: TextDirection.ltr);
+      for (final h in [8, 11, 14, 17, 20]) {
+        final hx = (h - _from) / (_to - _from) * size.width;
+        tp.text = TextSpan(text: '$h h', style: const TextStyle(fontSize: 10, color: AppColors.muted));
+        tp.layout();
+        tp.paint(canvas, Offset((hx - tp.width / 2).clamp(0, size.width - tp.width), barH + 6));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SunBarPainter old) => old.at != at || old.intervals != intervals;
+}
+
+class _Row {
+  final Terrace t;
+  final double km;
+  final List<(DateTime, DateTime)> intervals;
+  final String label;
+  final bool sunny;
+  final int left;
+  _Row(this.t, this.km, this.intervals, this.label, this.sunny, this.left);
+}
+
+/// Terrazas al sol: cuáles tienen sol a la hora que elijas y hasta cuándo.
+class TerracesScreen extends StatefulWidget {
+  final LatLng? here;
+  const TerracesScreen({super.key, this.here});
+
+  @override
+  State<TerracesScreen> createState() => _TerracesScreenState();
+}
+
+class _TerracesScreenState extends State<TerracesScreen> {
+  late LatLng _center = widget.here ?? _madridCentro;
+  late bool _usingCentre = widget.here == null;
+  late Future<List<Terrace>?> _data = SunService.around(_center.lat, _center.lng);
+  int _dayOffset = 0;
+  late double _minutes = _nowMinutes();
+  bool _onlySun = true;
+  bool _usedNow = true;
+
+  static double _nowMinutes() {
+    final n = DateTime.now();
+    return ((n.hour * 60 + n.minute) / 15).round() * 15.0;
+  }
+
+  DateTime get _day {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day + _dayOffset);
+  }
+
+  DateTime get _at => DateTime(_day.year, _day.month, _day.day, _minutes ~/ 60, (_minutes % 60).toInt());
+
+  void _useCentre() => setState(() {
+        _center = _madridCentro;
+        _usingCentre = true;
+        _data = SunService.around(_center.lat, _center.lng);
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    Metrics.log(Ev.recoAction, {'a': 'terraces'});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = Theme.of(context).colorScheme.outline;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Terrazas al sol')),
+      body: FutureBuilder<List<Terrace>?>(
+        future: _data,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.data == null) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No se pudieron cargar las terrazas. Revisa la conexión.'),
+              ),
+            );
+          }
+          final at = _at;
+          final rows = <_Row>[];
+          for (final t in snap.data!) {
+            final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
+            if (km > 1.5) continue;
+            final iv = t.intervals(_day);
+            final (label, sunny) = sunSummary(iv, at);
+            if (_onlySun && !sunny) continue;
+            rows.add(_Row(t, km, iv, label, sunny, sunMinutesLeft(iv, at)));
+          }
+          rows.sort((a, b) {
+            if (a.sunny != b.sunny) return a.sunny ? -1 : 1;
+            final byLeft = b.left.compareTo(a.left);
+            return byLeft != 0 ? byLeft : a.km.compareTo(b.km);
+          });
+          final (_, sunEl) = sunPosition(at, _center.lat, _center.lng);
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              if (snap.data!.isEmpty || _usingCentre)
+                Card(
+                  color: AppColors.peachSoft,
+                  child: ListTile(
+                    leading: const Icon(Icons.location_city_rounded),
+                    title: Text(_usingCentre
+                        ? 'Mostrando el centro de Madrid'
+                        : 'Por ahora solo tenemos terrazas de Madrid'),
+                    subtitle: Text(_usingCentre
+                        ? 'Activa la ubicación desde Inicio para ver las tuyas.'
+                        : 'Pulsa para ver el centro de Madrid.'),
+                    onTap: _usingCentre ? null : _useCentre,
+                  ),
+                ),
+              Row(
+                children: [
+                  for (final (d, label) in [(0, 'Hoy'), (1, 'Mañana'), (2, 'Pasado')])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: _dayOffset == d,
+                        onSelected: (_) => setState(() => _dayOffset = d),
+                      ),
+                    ),
+                  const Spacer(),
+                  if (!_usedNow || _dayOffset != 0)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _dayOffset = 0;
+                        _minutes = _nowMinutes();
+                        _usedNow = true;
+                      }),
+                      child: const Text('Ahora'),
+                    ),
+                ],
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.schedule_rounded, size: 20),
+                  const SizedBox(width: 6),
+                  Text(hhmm(at), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                  Expanded(
+                    child: Slider(
+                      min: 7 * 60,
+                      max: 22 * 60,
+                      divisions: 60,
+                      value: _minutes.clamp(7 * 60, 22 * 60).toDouble(),
+                      onChanged: (v) => setState(() {
+                        _minutes = v;
+                        _usedNow = false;
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Solo las que tienen sol'),
+                value: _onlySun,
+                onChanged: (v) => setState(() => _onlySun = v),
+              ),
+              if (sunEl <= 0)
+                const Card(
+                  child: ListTile(
+                    leading: Icon(Icons.nightlight_round),
+                    title: Text('A esa hora ya no hay sol'),
+                    subtitle: Text('Mueve la hora o mira mañana.'),
+                  ),
+                ),
+              Text(
+                '${rows.length} terraza${rows.length == 1 ? '' : 's'} a menos de 1,5 km',
+                style: TextStyle(color: outline),
+              ),
+              const SizedBox(height: 6),
+              for (final r in rows.take(80)) _TerraceCard(r, at),
+              const SizedBox(height: 12),
+              Text(
+                'Cálculo aproximado con la altura de los edificios. No tiene en cuenta árboles, '
+                'toldos ni sombrillas.\n${SunService.attribution}',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, color: outline),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TerraceCard extends StatelessWidget {
+  final _Row r;
+  final DateTime at;
+  const _TerraceCard(this.r, this.at);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = r.t;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => showTerraceSheet(context, t, at),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(r.sunny ? '☀️' : '⛅', style: const TextStyle(fontSize: 22)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t.name.isEmpty ? 'Terraza' : t.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas'].join(' · '),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: r.sunny ? const Color(0xFF8A5A00) : null)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SunBar(r.intervals, at),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ficha de una terraza: tramos de sol del día, datos y acciones.
+void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
+  final day = DateTime(at.year, at.month, at.day);
+  final iv = t.intervals(day);
+  final (label, _) = sunSummary(iv, at);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(t.name.isEmpty ? 'Terraza' : t.name,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+            Text([t.address, if (t.location.isNotEmpty) t.location].join(' · ')),
+            const SizedBox(height: 12),
+            Text('$label (${hhmm(at)})', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            SunBar(iv, at, showHours: true),
+            const SizedBox(height: 4),
+            Text(
+              iv.isEmpty
+                  ? 'Ese día no le da el sol directo.'
+                  : 'Sol: ${iv.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ')}',
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (t.tables > 0) Chip(label: Text('${t.tables} mesas')),
+                if (t.season.isNotEmpty) Chip(label: Text(t.season)),
+                if (t.closeWeek.isNotEmpty)
+                  Chip(label: Text('Cierra ${t.closeWeek} (fin de semana ${t.closeWeekend})')),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.directions_walk_rounded),
+                    label: const Text('Cómo llegar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await Db.addMyRestaurant(
+                        RestaurantDraft(
+                          name: t.name.isEmpty ? 'Terraza' : t.name,
+                          address: t.address,
+                          zone: 'Madrid',
+                          lat: t.lat,
+                          lng: t.lng,
+                          osmId: t.placeId,
+                          notes: 'Terraza',
+                        ),
+                        visited: false,
+                      );
+                      Metrics.log(Ev.recoAction, {'a': 'terrace_save'});
+                      if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
+                    },
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: const Text('Quiero ir'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Aproximado: usa la altura de los edificios del Catastro y la posición del sol. '
+              'No tiene en cuenta árboles ni toldos.',
+              style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

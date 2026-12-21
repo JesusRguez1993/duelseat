@@ -11,6 +11,9 @@ import '../services/db.dart';
 import '../services/location_service.dart';
 import '../services/metrics.dart';
 import '../services/places_service.dart';
+import '../services/sun_service.dart';
+import '../logic/sun.dart';
+import 'terraces_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
@@ -101,7 +104,7 @@ Future<void> _hide(BuildContext context, PlaceResult p) async {
   if (context.mounted) showSnack(context, 'No te lo volveremos a recomendar.');
 }
 
-void _openSheet(BuildContext context, Recommendation rec) {
+void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
   final p = rec.place;
   Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': p.cuisine});
   showModalBottomSheet<void>(
@@ -123,6 +126,19 @@ void _openSheet(BuildContext context, Recommendation rec) {
                 rec.reason,
               ].join('\n')),
             ),
+            if (terrace != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('☀️ Terraza · ${sunSummary(terrace.intervals(DateTime.now()), DateTime.now()).$1}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    SunBar(terrace.intervals(DateTime.now()), DateTime.now(), showHours: true),
+                  ],
+                ),
+              ),
             RestaurantContact(_asRestaurant(p), source: 'explore'),
             ListTile(
               leading: const Icon(Icons.directions_walk_rounded),
@@ -174,8 +190,8 @@ void _openSheet(BuildContext context, Recommendation rec) {
 
 class _RecoCard extends StatelessWidget {
   final Recommendation rec;
-  final bool compact;
-  const _RecoCard(this.rec, {this.compact = false});
+  final Terrace? terrace;
+  const _RecoCard(this.rec, {this.terrace});
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +204,7 @@ class _RecoCard extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _openSheet(context, rec),
+        onTap: () => _openSheet(context, rec, terrace),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
           child: Row(
@@ -208,6 +224,14 @@ class _RecoCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     Text([if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · ')),
+                    if (terrace != null)
+                      Text(
+                        '☀️ Terraza · ${sunSummary(terrace!.intervals(DateTime.now()), DateTime.now()).$1}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Color(0xFF8A5A00), fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
                     Text(rec.reason,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -243,12 +267,16 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
     with _TasteListener {
   Future<List<PlaceResult>?>? _candidates;
   LatLng? _for;
+  Map<String, Terrace> _sunMap = const {};
 
   void _load() {
     final h = widget.here;
     if (h == null || identical(h, _for)) return;
     _for = h;
     _candidates = CatalogService.around(h.lat, h.lng);
+    SunService.around(h.lat, h.lng).then((l) {
+      if (mounted && l != null) setState(() => _sunMap = SunService.byPlace(l));
+    });
   }
 
   @override
@@ -269,6 +297,19 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   ),
                   child: const Text('Explorar'),
                 ),
+        ),
+        Card(
+          color: const Color(0xFFFFF6DC),
+          child: ListTile(
+            leading: const Text('☀️', style: TextStyle(fontSize: 26)),
+            title: const Text('Terrazas al sol', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Hasta qué hora da el sol en cada terraza (Madrid)'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => TerracesScreen(here: here)),
+            ),
+          ),
         ),
         if (here == null)
           Card(
@@ -313,7 +354,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final r in list) _RecoCard(r, compact: true),
+                    for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
                     if ((t.profile?.cuisines ?? const []).isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -347,6 +388,20 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   late Future<List<PlaceResult>?> _candidates = _loadCandidates();
   String? _cuisine;
   String? _kind;
+  bool _sunOnly = false;
+  Map<String, Terrace> _sunMap = const {};
+
+  void _loadSun() {
+    SunService.around(widget.here.lat, widget.here.lng, rings: _rings).then((l) {
+      if (mounted && l != null) setState(() => _sunMap = SunService.byPlace(l));
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSun();
+  }
 
   Future<List<PlaceResult>?> _loadCandidates() =>
       CatalogService.around(widget.here.lat, widget.here.lng, rings: _rings);
@@ -356,7 +411,19 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Explorar')),
+      appBar: AppBar(
+        title: const Text('Explorar'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => TerracesScreen(here: widget.here)),
+            ),
+            icon: const Text('☀️'),
+            label: const Text('Terrazas'),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<PlaceResult>?>(
         future: _candidates,
         builder: (context, cand) => Builder(
@@ -387,8 +454,11 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                 final lb = liked.contains(cuisineKey(b)) ? 0 : 1;
                 return la != lb ? la - lb : counts[b]! - counts[a]!;
               });
+            final now = DateTime.now();
             final list = recommend(
-              candidates: base,
+              candidates: _sunOnly
+                  ? [for (final p in base) if (_sunMap[p.osmId]?.sunnyAt(now) ?? false) p]
+                  : base,
               lat: widget.here.lat,
               lng: widget.here.lng,
               taste: tasteModel,
@@ -430,6 +500,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                             onSelected: (_) => setState(() {
                               _rings = r;
                               _candidates = _loadCandidates();
+                              _loadSun();
                             }),
                           ),
                         ),
@@ -441,6 +512,15 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      if (_sunMap.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: const Text('☀️ Con sol ahora'),
+                            selected: _sunOnly,
+                            onSelected: (v) => setState(() => _sunOnly = v),
+                          ),
+                        ),
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
@@ -476,7 +556,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                 Text('${list.length} sitios que aún no tienes guardados',
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 const SizedBox(height: 6),
-                for (final r in list) _RecoCard(r),
+                for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
                 const SizedBox(height: 12),
                 Text('Datos: ${CatalogService.attribution}',
                     textAlign: TextAlign.center,
