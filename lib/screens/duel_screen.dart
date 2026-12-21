@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../logic/duel_scoring.dart';
 import '../models/food_list.dart';
 import '../models/profile.dart';
 import '../models/restaurant.dart';
+import '../services/catalog_service.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
@@ -27,6 +30,36 @@ class _DuelScreenState extends State<DuelScreen> {
   late final Stream<List<Restaurant>> _restaurants =
       Db.listRestaurantsStream(widget.listId);
   late final Stream<List<Rating>> _myRatings = Db.myListRatingsStream(widget.listId);
+  List<Restaurant> _myPlaces = const [];
+  StreamSubscription<List<Restaurant>>? _mySub;
+
+  @override
+  void initState() {
+    super.initState();
+    _mySub = Db.myRestaurantsStream().listen((v) {
+      if (mounted) setState(() => _myPlaces = v);
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _mySub?.cancel();
+    super.dispose();
+  }
+
+  /// Si ya has estado en ese sitio (en Mis sitios), "Ya has ido · tu nota 4,2".
+  String? _alreadyBeen(Restaurant r) {
+    final n = CatalogService.normalize(r.name);
+    for (final m in _myPlaces) {
+      final same = (r.osmId.isNotEmpty && m.osmId == r.osmId) || CatalogService.normalize(m.name) == n;
+      if (same && m.visited) {
+        final avg = m.average;
+        return '👀 Ya has ido${m.visitCount > 1 ? ' ${m.visitCount} veces' : ''}'
+            '${avg != null ? ' · tu nota ${fmtScore(avg)}' : ''}';
+      }
+    }
+    return null;
+  }
   bool _finishing = false;
 
   // ------------------------------------------------------------- Acciones
@@ -564,10 +597,11 @@ class _DuelScreenState extends State<DuelScreen> {
       'visited' => '✅ Ya fuisteis${r.visitedAt != null ? ' el ${fmtDate(r.visitedAt)}' : ''}',
       _ => '💡 Propuesta, sin reservar',
     };
+    final been = _alreadyBeen(r);
     final sub = [
       'Propuesto por ${isMine ? 'ti' : l.alias(r.proposedBy ?? '')}',
       if (r.subtitle.isNotEmpty) r.subtitle,
-    ].join(' · ');
+    ].join(' · ') + (been != null ? '\n$been' : '');
     final status = '${r.ratedBy.length}/${l.memberIds.length} han puntuado';
 
     Widget trailing;
