@@ -16,6 +16,8 @@ import 'explore_screen.dart';
 import 'notifications_screen.dart';
 import '../services/notify.dart';
 import 'visit_inbox_screen.dart';
+import 'reservations_screen.dart';
+import '../services/reservations.dart';
 import '../services/visit_import.dart';
 import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
@@ -39,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<FoodList>> _lists = Db.myListsStream();
   late final Stream<List<Friendship>> _friends = Db.friendshipsStream();
   late final Stream<List<Suggestion>> _pending = VisitImport.stream();
+  late final Stream<List<Reservation>> _reservations = Reservations.stream();
 
   LatLng? _here;
   bool _locating = false;
@@ -98,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _SummaryCard(restaurants: snap.data),
                       ),
                       const InvitationsSection(),
+                      ReservationsHomeCard(stream: _reservations),
                       StreamBuilder<List<Suggestion>>(
                         stream: _pending,
                         builder: (context, snap) {

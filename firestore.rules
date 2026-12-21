@@ -23,6 +23,17 @@ service cloud.firestore {
         allow read, write: if signedIn() && me() == userId;
       }
 
+      // Reservas: solo su dueño. El proceso programado avisa antes y pregunta después.
+      match /reservations/{rid} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if signedIn() && me() == userId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+          && request.resource.data.at is timestamp
+          && request.resource.data.status in ['upcoming', 'went', 'noshow', 'cancelled']
+          && (!('notes' in request.resource.data) || request.resource.data.notes.size() <= 300);
+      }
+
       // Ajustes privados (p. ej. no participar en estadísticas): solo su dueño.
       match /private/{docId} {
         allow read, write: if signedIn() && me() == userId;

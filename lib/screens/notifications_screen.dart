@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'reservations_screen.dart';
+
 import '../services/notify.dart';
 import '../utils/format.dart';
 import '../utils/nav.dart';
@@ -24,6 +26,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'duel_finished' => Icons.emoji_events_outlined,
         'duel_reminder' => Icons.alarm_rounded,
         'list_added' => Icons.playlist_add_rounded,
+        'reservation_reminder' => Icons.event_available_rounded,
+        'reservation_check' => Icons.rate_review_outlined,
         _ => Icons.restaurant_menu_rounded,
       };
 
@@ -38,6 +42,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } else if (l.startsWith('list:')) {
       Navigator.pop(context);
       homeTab.value = Tabs.sites;
+    } else if (l.startsWith('reservation:')) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const ReservationsScreen()));
     } else if (l == 'preload') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const VisitInboxScreen()));
     }

@@ -35,6 +35,7 @@ class Notify {
   static const types = {
     'friend_request', 'friend_accepted', 'duel_invite', 'duel_joined', 'duel_started',
     'duel_proposal', 'duel_finished', 'duel_reminder', 'list_added',
+    'reservation_reminder', 'reservation_check',
   };
 
   static CollectionReference<Map<String, dynamic>> _col(String uid) =>

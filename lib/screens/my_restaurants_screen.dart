@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'reservations_screen.dart';
+
 import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../theme.dart';
@@ -32,6 +34,12 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
         appBar: AppBar(
           title: const Text('Mis sitios'),
           actions: [
+            IconButton(
+              tooltip: 'Reservas',
+              icon: const Icon(Icons.event_available_rounded),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const ReservationsScreen())),
+            ),
             StreamBuilder<bool>(
               stream: _canPreload,
               builder: (context, snap) => snap.data == true

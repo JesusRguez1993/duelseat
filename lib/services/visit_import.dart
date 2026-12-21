@@ -118,6 +118,10 @@ class VisitImport {
           return db.compareTo(da);
         }));
 
+  /// Corrige el tipo de cocina antes de pasarlo a la app.
+  static Future<void> setCuisine(String id, String cuisine) =>
+      _col.doc(id).update({'cuisine': cuisine});
+
   static Future<void> setStatus(String id, String status) =>
       _col.doc(id).update({'status': status, 'decidedAt': FieldValue.serverTimestamp()});
 

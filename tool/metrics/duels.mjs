@@ -3,6 +3,7 @@
 // - Duelos por número: se cierran cuando todos han propuesto y puntuado todo.
 // - Recordatorio un día antes del fin a quien le falte puntuar algo.
 // - Recordatorio semanal en duelos por número a quien le falte proponer o puntuar.
+// - Reservas: aviso el día antes y pregunta "¿fuiste?" 2 horas después.
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 
@@ -89,9 +90,37 @@ for (const doc of duels.docs) {
   }
 }
 
+// Reservas: aviso el día antes y, pasada la hora, "¿Qué tal? ¿Fuiste?".
+const fmt = (d) => d.toLocaleString('es-ES', {
+  timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+const sameDay = (a, b) => a.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' }) ===
+  b.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
+let resReminded = 0;
+let resAsked = 0;
+const reservations = await db.collectionGroup('reservations').get();
+for (const doc of reservations.docs) {
+  const r = doc.data();
+  const uid = doc.ref.parent.parent?.id;
+  const at = toDate(r.at);
+  if (!uid || !at || r.status !== 'upcoming') continue;
+  const people = r.people ? ` · ${r.people} personas` : '';
+  if (at > now && at - now <= 26 * H && !r.remindedAt) {
+    notify([uid], 'reservation_reminder', sameDay(at, now) ? '📅 Hoy tienes reserva' : '📅 Mañana tienes reserva',
+      `${r.name}: ${fmt(at)}${people}.`, `reservation:${doc.id}`);
+    await doc.ref.update({ remindedAt: FieldValue.serverTimestamp() });
+    resReminded++;
+  } else if (now - at >= 2 * H && !r.askedAt) {
+    notify([uid], 'reservation_check', `🍽️ ¿Qué tal en ${r.name}?`.slice(0, 80),
+      `Tenías reserva el ${fmt(at)}. ¿Fuiste? Valóralo o márcalo como "no fui".`, `reservation:${doc.id}`);
+    await doc.ref.update({ askedAt: FieldValue.serverTimestamp() });
+    resAsked++;
+  }
+}
+
 for (let i = 0; i < notices.length; i += 400) {
   const b = db.batch();
   for (const ref of notices.slice(i, i + 400)) b.set(ref, ref._payload);
   await b.commit();
 }
-console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · recordatorios: ${reminded} · avisos: ${notices.length}`);
+console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · recordatorios: ${reminded} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);

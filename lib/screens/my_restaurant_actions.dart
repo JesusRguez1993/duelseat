@@ -13,6 +13,7 @@ import '../widgets/closure_info.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
+import 'reservations_screen.dart';
 
 /// Acciones sobre los restaurantes personales: quiero ir, visitas, favoritos.
 
@@ -177,6 +178,19 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               RestaurantContact(r, source: 'mine'),
               CommunityScore(r.osmId),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.event_available_rounded),
+                title: const Text('Tengo reserva'),
+                subtitle: const Text('Te preguntaremos después si fuiste'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  addReservation(context,
+                      place: RestaurantDraft(
+                        name: r.name, zone: r.zone, cuisine: r.cuisine, address: r.address,
+                        lat: r.lat, lng: r.lng, phone: r.phone, website: r.website, osmId: r.osmId,
+                      ));
+                },
+              ),
               if (!r.visited)
                 ListTile(
                   leading: const Icon(Icons.check_circle_outline_rounded),

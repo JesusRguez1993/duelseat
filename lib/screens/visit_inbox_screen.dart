@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'rate_screen.dart';
+import '../services/reservations.dart';
 
 /// Precarga de visitas (solo usuarios autorizados): sitios sacados de tus reservas y de tu
 /// cronología de Google Maps. Nada pasa a tu app hasta que lo revisas: si fuiste, lo valoras;
@@ -95,6 +96,9 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       Restaurant r;
       if (existing != null) {
         r = existing;
+        if (s.cuisine.isNotEmpty && s.cuisine != existing.cuisine) {
+          await Db.updateMyRestaurant(existing.id, {'cuisine': s.cuisine});
+        }
         for (final d in dates) {
           if (r.visitDates.any((v) => v.year == d.year && v.month == d.month && v.day == d.day)) continue;
           await Db.addVisit(r, d);
@@ -119,6 +123,76 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       await Db.saveMyRating(r, scores, date: dates.last);
       await VisitImport.setStatus(s.id, 'accepted');
       if (mounted) showSnack(context, '"${s.name}" guardado en Visitados ✅');
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+    }
+  }
+
+  static const _cuisineIdeas = [
+    'Española', 'Tapas', 'Mediterránea', 'Italiana', 'Japonesa', 'Asiática', 'China', 'Mexicana',
+    'Peruana', 'India', 'Americana', 'Hamburguesas', 'Asador', 'Marisquería', 'Vegetariana', 'Fusión',
+  ];
+
+  /// Cambiar el tipo de cocina antes de valorarlo (se guarda con el sitio).
+  Future<void> _editCuisine(Suggestion s) async {
+    final c = TextEditingController(text: s.cuisine);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Tipo de cocina · ${s.name}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: c,
+                autofocus: true,
+                maxLength: 40,
+                decoration: const InputDecoration(labelText: 'Cocina'),
+                onSubmitted: (t) => Navigator.pop(ctx, t.trim()),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final o in _cuisineIdeas)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(o, style: const TextStyle(fontSize: 12)),
+                      onPressed: () => Navigator.pop(ctx, o),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (v == null || v == s.cuisine) return;
+    try {
+      await VisitImport.setCuisine(s.id, v);
+    } catch (e) {
+      if (mounted) showSnack(context, 'No se pudo cambiar: $e');
+    }
+  }
+
+  /// Próxima reserva: pasa a "Reservas" y, cuando llegue el día, te preguntamos si fuiste.
+  Future<void> _reserve(Suggestion s) async {
+    try {
+      final d = s.dates.isEmpty ? DateTime.now() : s.dates.first;
+      final t = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(s.time);
+      await Reservations.save(Reservation(
+        name: s.name,
+        at: DateTime(d.year, d.month, d.day, t == null ? 21 : int.parse(t[1]!), t == null ? 0 : int.parse(t[2]!)),
+        people: s.people, notes: s.note, address: s.address, zone: s.zone, cuisine: s.cuisine,
+        phone: s.phone, website: s.website, placeId: s.placeId, lat: s.lat, lng: s.lng, source: 'preload',
+      ));
+      await VisitImport.setStatus(s.id, 'accepted');
+      if (mounted) showSnack(context, '"${s.name}" guardado en Reservas 📅');
     } catch (e) {
       if (mounted) showSnack(context, 'No se pudo guardar: $e');
     }
@@ -224,7 +298,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     final hint = switch (s.kind) {
       'fui' => 'Has ido: la reserva estaba confirmada. Valóralo.',
       'cancelada' => 'Cancelaste la reserva. ¿Lo quieres visitar?',
-      'proxima' => 'Tienes reserva. ¿Lo guardo en Quiero ir?',
+      'proxima' => 'Tienes reserva. Guárdala y te preguntaremos después si fuiste.',
       _ => 'Aparece en tu cronología. Revísalo.',
     };
     final already = _existing(s, mine) != null;
@@ -236,9 +310,17 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
           children: [
             Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             if (when.isNotEmpty) Text(when, style: const TextStyle(fontWeight: FontWeight.w600)),
-            if (s.cuisine.isNotEmpty || s.address.isNotEmpty)
-              Text([s.cuisine, s.address].where((v) => v.isNotEmpty).join(' · '),
-                  style: TextStyle(color: outline, fontSize: 13)),
+            if (s.address.isNotEmpty) Text(s.address, style: TextStyle(color: outline, fontSize: 13)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(s.cuisine.isEmpty ? 'Añadir tipo de cocina' : 'Cocina: ${s.cuisine}',
+                    style: const TextStyle(fontSize: 12)),
+                onPressed: () => _editCuisine(s),
+              ),
+            ),
             Text(hint,
                 style: TextStyle(color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
             if (s.note.isNotEmpty) Text(s.note, style: TextStyle(color: outline, fontSize: 13)),
@@ -272,6 +354,12 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                   icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                   label: const Text('Quiero ir'),
                 ),
+                if (s.kind == 'proxima')
+                  FilledButton.icon(
+                    onPressed: () => _reserve(s),
+                    icon: const Icon(Icons.event_available_rounded, size: 18),
+                    label: const Text('Guardar reserva'),
+                  ),
                 if (s.kind != 'proxima')
                   FilledButton.icon(
                     onPressed: () => _went(s, mine),
