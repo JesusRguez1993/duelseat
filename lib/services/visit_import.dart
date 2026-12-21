@@ -135,10 +135,26 @@ class VisitImport {
   static Future<void> setStatus(String id, String status) =>
       _col.doc(id).update({'status': status, 'decidedAt': FieldValue.serverTimestamp()});
 
-  static Future<void> choose(Suggestion s, Map<String, dynamic> alt) => _col.doc(s.id).update({
-        for (final k in ['name', 'placeId', 'address', 'cuisine', 'zone', 'phone', 'website', 'lat', 'lng'])
-          if (alt.containsKey(k)) k: alt[k],
-      });
+  static const _placeKeys = ['name', 'placeId', 'address', 'cuisine', 'zone', 'phone', 'website', 'lat', 'lng'];
+
+  /// Cambia al sitio de al lado. El que había queda entre las opciones para poder volver.
+  static Future<void> choose(Suggestion s, Map<String, dynamic> alt) {
+    final current = <String, dynamic>{
+      'name': s.name, 'placeId': s.placeId, 'address': s.address, 'cuisine': s.cuisine,
+      'zone': s.zone, 'phone': s.phone, 'website': s.website,
+      if (s.lat != null) 'lat': s.lat,
+      if (s.lng != null) 'lng': s.lng,
+    };
+    return _col.doc(s.id).update({
+      for (final k in _placeKeys)
+        if (alt.containsKey(k)) k: alt[k],
+      'alternatives': [
+        current,
+        for (final a in s.alternatives)
+          if (a['placeId'] != alt['placeId']) a,
+      ],
+    });
+  }
 
   /// Lee un archivo (reservas de DuelsEat o cronología de Google Maps) y guarda las sugerencias.
   static Future<ImportResult> importBytes(List<int> bytes,
@@ -146,7 +162,7 @@ class VisitImport {
     final text = utf8.decode(bytes, allowMalformed: true);
     final data = jsonDecode(text);
     final existing = await _col.get();
-    final known = {for (final d in existing.docs) d.id};
+    final known = {for (final d in existing.docs) d.id: d.data()};
     final docs = <String, Map<String, dynamic>>{};
     String kind;
     if (data is Map && data['type'] == 'duelseat-visits') {
@@ -221,8 +237,26 @@ class VisitImport {
     for (var s = 0; s < entries.length; s += 400) {
       final batch = Db.fs.batch();
       for (final e in entries.skip(s).take(400)) {
-        if (known.contains(e.key)) {
+        final old = known[e.key];
+        if (old != null) {
+          // Ya estaba: no se duplica ni se toca lo que contestaste. Si sigue pendiente y
+          // cambiaste a un sitio de al lado, el original vuelve a salir entre las opciones.
           skipped++;
+          if (old['status'] == 'pending' && old['placeId'] != e.value['placeId']) {
+            final options = <Map<String, dynamic>>[
+              {for (final k in _placeKeys) if (e.value[k] != null) k: e.value[k]},
+              ...(e.value['alternatives'] as List).cast<Map<String, dynamic>>(),
+              for (final a in (old['alternatives'] as List? ?? const []))
+                if (a is Map) Map<String, dynamic>.from(a),
+            ];
+            final seen = <String>{old['placeId']?.toString() ?? ''};
+            batch.update(_col.doc(e.key), {
+              'alternatives': [
+                for (final a in options)
+                  if (seen.add(a['placeId']?.toString() ?? '')) a,
+              ].take(5).toList(),
+            });
+          }
           continue;
         }
         batch.set(_col.doc(e.key), {
