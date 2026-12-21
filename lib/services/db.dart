@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/food_list.dart';
+import 'notify.dart';
 import '../models/profile.dart';
 import '../models/restaurant.dart';
 
@@ -285,13 +286,21 @@ class Db {
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
     });
+    final a = await Notify.myAlias();
+    Notify.send([other], 'friend_request', 'Solicitud de amistad',
+        '$a quiere ser tu amigo en DuelsEat.', link: 'friends');
   }
 
-  static Future<void> acceptFriend(String id) =>
-      fs.collection('friendships').doc(id).update({
-        'status': 'accepted',
-        'acceptedAt': FieldValue.serverTimestamp(),
-      });
+  static Future<void> acceptFriend(String id) async {
+    await fs.collection('friendships').doc(id).update({
+      'status': 'accepted',
+      'acceptedAt': FieldValue.serverTimestamp(),
+    });
+    final other = id.split('_').firstWhere((u) => u != uid, orElse: () => '');
+    final a = await Notify.myAlias();
+    Notify.send([other], 'friend_accepted', '¡Ya sois amigos!', '$a ha aceptado tu solicitud.',
+        link: 'friends');
+  }
 
   /// Rechazar, cancelar o eliminar amistad.
   static Future<void> removeFriendship(String id) =>
@@ -550,14 +559,20 @@ class Db {
       'members.$me': profile?.alias ?? 'Alguien',
       'invitedIds': FieldValue.arrayRemove([me]),
     });
+    Notify.send([l.ownerId], 'duel_joined', 'Han aceptado tu reto',
+        '${profile?.alias ?? 'Alguien'} se ha unido a "${l.name}".', link: 'duel:${l.id}');
   }
 
   static Future<void> declineInvite(FoodList l) =>
       listRef(l.id).update({'invitedIds': FieldValue.arrayRemove([uid])});
 
   /// El creador invita a más amigos mientras el duelo está en la sala de espera.
-  static Future<void> inviteToDuel(FoodList l, List<String> uids) =>
-      listRef(l.id).update({'invitedIds': FieldValue.arrayUnion(uids)});
+  static Future<void> inviteToDuel(FoodList l, List<String> uids) async {
+    await listRef(l.id).update({'invitedIds': FieldValue.arrayUnion(uids)});
+    final a = await Notify.myAlias();
+    Notify.send(uids, 'duel_invite', '¡Te han retado!', '$a te reta en "${l.name}".',
+        link: 'duel:${l.id}');
+  }
 
   /// Amigos aceptados (uids).
   static Future<List<String>> friendUids() async {
@@ -569,19 +584,29 @@ class Db {
         .toList();
   }
 
-  static Future<void> startDuel(FoodList l) => listRef(l.id).update({
-        'invitedIds': <String>[],
-        'status': 'active',
-        'startedAt': FieldValue.serverTimestamp(),
-        if (l.endMode == 'date')
-          'endsAt': Timestamp.fromDate(
-              DateTime.now().add(Duration(days: l.durationDays))),
-      });
+  static Future<void> startDuel(FoodList l) async {
+    await listRef(l.id).update({
+      'invitedIds': <String>[],
+      'status': 'active',
+      'startedAt': FieldValue.serverTimestamp(),
+      if (l.endMode == 'date')
+        'endsAt': Timestamp.fromDate(DateTime.now().add(Duration(days: l.durationDays))),
+    });
+    Notify.send(l.memberIds, 'duel_started', '¡Empieza el duelo!',
+        '"${l.name}" ya está en marcha. Propón tus sitios.', link: 'duel:${l.id}');
+  }
 
-  static Future<void> finishDuel(String listId) => listRef(listId).update({
-        'status': 'finished',
-        'finishedAt': FieldValue.serverTimestamp(),
-      });
+  static Future<void> finishDuel(String listId) async {
+    await listRef(listId).update({
+      'status': 'finished',
+      'finishedAt': FieldValue.serverTimestamp(),
+    });
+    try {
+      final l = FoodList.fromDoc(await listRef(listId).get());
+      Notify.send(l.memberIds, 'duel_finished', 'Duelo terminado',
+          'Ya están los resultados de "${l.name}".', link: 'duel:$listId');
+    } catch (_) {}
+  }
 
   // ------------------------------------ Restaurantes y notas de una lista
 
@@ -612,6 +637,17 @@ class Db {
       if (d.plan == null && visited && d.visitedAt == null)
         'visitedAt': Timestamp.fromDate(DateTime.now()),
     });
+    try {
+      final l = FoodList.fromDoc(await listRef(listId).get());
+      final a = await Notify.myAlias();
+      Notify.send(
+        l.memberIds,
+        l.isDuel ? 'duel_proposal' : 'list_added',
+        l.isDuel ? 'Nueva propuesta' : 'Nuevo sitio en la lista',
+        '$a ha añadido ${d.name} a "${l.name}".',
+        link: l.isDuel ? 'duel:$listId' : 'list:$listId',
+      );
+    } catch (_) {}
     return ref.id;
   }
 

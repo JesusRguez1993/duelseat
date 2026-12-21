@@ -13,6 +13,8 @@ import '../utils/nav.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'explore_screen.dart';
+import 'notifications_screen.dart';
+import '../services/notify.dart';
 import 'visit_inbox_screen.dart';
 import '../services/visit_import.dart';
 import '../widgets/invitations.dart';
@@ -374,6 +376,8 @@ class _Header extends StatelessWidget {
                           );
                         },
                       ),
+                      const SizedBox(width: 8),
+                      const _Bell(),
                       const Spacer(),
                       Image.asset('assets/brand/logo.png', width: 40, height: 40),
                     ],
@@ -593,5 +597,47 @@ class _InfoCard extends StatelessWidget {
             ],
           ),
         ),
+      );
+}
+
+
+/// Campana de avisos con el número sin leer.
+class _Bell extends StatefulWidget {
+  const _Bell();
+
+  @override
+  State<_Bell> createState() => _BellState();
+}
+
+class _BellState extends State<_Bell> {
+  late final Stream<int> _unread = Notify.unread();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<int>(
+        stream: _unread,
+        builder: (context, snap) {
+          final n = snap.data ?? 0;
+          return Badge(
+            isLabelVisible: n > 0,
+            label: Text('$n'),
+            backgroundColor: AppColors.peach,
+            textColor: AppColors.aubergine,
+            child: IconButton(
+              tooltip: 'Avisos',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.14),
+                foregroundColor: Colors.white,
+                fixedSize: const Size(46, 46),
+              ),
+              icon: Icon(
+                  n > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                  size: 22),
+            ),
+          );
+        },
       );
 }

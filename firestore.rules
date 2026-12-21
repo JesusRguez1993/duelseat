@@ -28,6 +28,22 @@ service cloud.firestore {
         allow read, write: if signedIn() && me() == userId;
       }
 
+      // Avisos: cualquiera con sesión puede dejarte uno (de tipos conocidos, firmado con su uid);
+      // solo tú los lees, los marcas como leídos o los borras.
+      match /notifications/{nid} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow update: if signedIn() && me() == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow create: if signedIn() && me() != userId
+          && request.resource.data.from == me()
+          && request.resource.data.read == false
+          && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'link', 'from', 'read', 'at'])
+          && request.resource.data.type in ['friend_request', 'friend_accepted', 'duel_invite',
+               'duel_joined', 'duel_started', 'duel_proposal', 'duel_finished', 'list_added']
+          && request.resource.data.title is string && request.resource.data.title.size() <= 80
+          && request.resource.data.body is string && request.resource.data.body.size() <= 300;
+      }
+
       // Visitas por confirmar (reservas y cronología): solo su dueño y solo si está autorizado.
       match /suggestions/{sid} {
         allow read, write: if signedIn() && me() == userId

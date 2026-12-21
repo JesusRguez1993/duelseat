@@ -1,0 +1,47 @@
+name: Duelos (cierre y recordatorios)
+
+# Cierra los duelos vencidos y manda avisos. Cada 2 horas (gratis con GitHub Actions).
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duels
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - env: dev
+            project: duelseat-dev
+            secret: FIREBASE_SA_DEV
+          - env: prod
+            project: duelseat-prod
+            secret: FIREBASE_SA_PROD
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cerrar duelos y avisar (${{ matrix.env }})
+        env:
+          SA: ${{ secrets[matrix.secret] }}
+          PROJECT_ID: ${{ matrix.project }}
+        working-directory: tool/metrics
+        run: |
+          [ -z "$SA" ] && { echo "::notice::Sin ${{ matrix.secret }}"; exit 0; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm install --no-audit --no-fund --silent
+          node duels.mjs > run.txt 2>&1 || { tail -c 1500 run.txt | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::$(tail -1 run.txt)"

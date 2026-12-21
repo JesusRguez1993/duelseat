@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+
+import '../services/notify.dart';
+import '../utils/format.dart';
+import '../utils/nav.dart';
+import '../widgets/common.dart';
+import 'duel_screen.dart';
+import 'visit_inbox_screen.dart';
+
+/// Campana de avisos.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  late final Stream<List<AppNotice>> _items = Notify.stream();
+
+  static IconData _icon(String type) => switch (type) {
+        'friend_request' || 'friend_accepted' => Icons.people_alt_outlined,
+        'duel_invite' => Icons.sports_kabaddi_rounded,
+        'duel_finished' => Icons.emoji_events_outlined,
+        'duel_reminder' => Icons.alarm_rounded,
+        'list_added' => Icons.playlist_add_rounded,
+        _ => Icons.restaurant_menu_rounded,
+      };
+
+  void _open(AppNotice n) {
+    Notify.markRead(n.id).catchError((_) {});
+    final l = n.link;
+    if (l.startsWith('duel:')) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => DuelScreen(listId: l.substring(5))));
+    } else if (l == 'friends') {
+      Navigator.pop(context);
+      homeTab.value = Tabs.friends;
+    } else if (l.startsWith('list:')) {
+      Navigator.pop(context);
+      homeTab.value = Tabs.sites;
+    } else if (l == 'preload') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const VisitInboxScreen()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Avisos'),
+        actions: [
+          TextButton(
+            onPressed: () => Notify.markAllRead().catchError((_) {}),
+            child: const Text('Marcar leídos', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+      body: StreamBuilder<List<AppNotice>>(
+        stream: _items,
+        builder: (context, snap) {
+          final items = snap.data ?? const <AppNotice>[];
+          if (snap.hasData && items.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No tienes avisos. Aquí verás retos, propuestas, resultados y amigos.',
+                    textAlign: TextAlign.center),
+              ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              for (final n in items)
+                Dismissible(
+                  key: ValueKey(n.id),
+                  onDismissed: (_) => Notify.clear(n.id).catchError((_) {}),
+                  child: Card(
+                    color: n.read ? null : Theme.of(context).colorScheme.primaryContainer,
+                    child: ListTile(
+                      leading: Icon(_icon(n.type)),
+                      title: Text(n.title,
+                          style: TextStyle(fontWeight: n.read ? FontWeight.w500 : FontWeight.w800)),
+                      subtitle: Text([n.body, if (n.at != null) fmtDate(n.at)].join('\n')),
+                      isThreeLine: true,
+                      onTap: () => _open(n),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const SectionTitle('Desliza un aviso para borrarlo'),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
