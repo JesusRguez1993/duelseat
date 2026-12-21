@@ -55,7 +55,7 @@ class CommunityScore extends StatelessWidget {
                   '$people personas',
                   if (group != null) 'grupos de ${fmtScore(group)} de media',
                 ].join(' · '),
-                style: const TextStyle(color: AppColors.lavenderInk, fontSize: 13),
+                style: TextStyle(color: AppColors.lavenderInk, fontSize: 13),
               ),
               const SizedBox(height: 8),
               for (final e in cats.entries)

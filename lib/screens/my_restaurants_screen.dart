@@ -236,7 +236,7 @@ class _PlaceTile extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: r.favorite ? const Color(0xFFFFE3EC) : AppColors.peachSoft,
+            color: r.favorite ? Color(0xFFFFE3EC) : AppColors.peachSoft,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(

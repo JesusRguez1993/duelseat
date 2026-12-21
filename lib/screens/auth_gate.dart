@@ -82,6 +82,7 @@ class _ProfileGateState extends State<_ProfileGate> {
         if (!_synced) {
           _synced = true;
           Db.ensureSearchFields(profile).catchError((_) {});
+          Db.themeStream().first.then((v) => themeSetting.value = v).catchError((_) {});
         }
         return const HomeShell();
       },

@@ -61,7 +61,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                   : 'Estamos pensando en que el perdedor pueda comprar "${d.prize}" '
                       'como bono de un restaurante y regalárselo al ganador aquí mismo. '
                       '¿Lo usarías?',
-              style: const TextStyle(color: AppColors.peachInk),
+              style: TextStyle(color: AppColors.peachInk),
             ),
             if (!answered) ...[
               const SizedBox(height: 12),

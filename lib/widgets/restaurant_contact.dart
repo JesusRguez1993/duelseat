@@ -110,7 +110,7 @@ class RestaurantContact extends StatelessWidget {
         title: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: onTap == null
             ? null
-            : const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
+            : Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
         onTap: onTap,
       );
 }

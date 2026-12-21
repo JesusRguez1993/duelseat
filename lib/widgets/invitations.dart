@@ -84,7 +84,7 @@ class _InvitationsSectionState extends State<InvitationsSection> {
                                           : '${l.perPerson} sitios por persona',
                                       if (l.prize.isNotEmpty) 'premio: ${l.prize}',
                                     ].join(' · '),
-                                    style: const TextStyle(color: AppColors.peachInk),
+                                    style: TextStyle(color: AppColors.peachInk),
                                   ),
                                   if (l.memberIds.length > 1)
                                     Text('Ya están: ${l.members.values.join(', ')}',

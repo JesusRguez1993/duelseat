@@ -240,7 +240,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
               Text([s.cuisine, s.address].where((v) => v.isNotEmpty).join(' · '),
                   style: TextStyle(color: outline, fontSize: 13)),
             Text(hint,
-                style: const TextStyle(color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
             if (s.note.isNotEmpty) Text(s.note, style: TextStyle(color: outline, fontSize: 13)),
             if (already)
               Text('Ya lo tienes en tus sitios: se sumará la visita.',

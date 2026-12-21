@@ -122,6 +122,12 @@ class Db {
       userRef(uid).collection('private').doc('settings');
 
   /// true = el usuario NO quiere que sus valoraciones cuenten en las medias anónimas.
+  /// Apariencia guardada en la cuenta ('system', 'light' o 'dark').
+  static Stream<String> themeStream() =>
+      _settings.snapshots().map((d) => (d.data()?['theme'] ?? 'system').toString());
+
+  static Future<void> setTheme(String v) => _settings.set({'theme': v}, SetOptions(merge: true));
+
   static Stream<bool> statsOptOutStream() =>
       _settings.snapshots().map((d) => d.data()?['statsOptOut'] == true);
 

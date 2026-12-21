@@ -97,7 +97,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       _StatTile('Sitios visitados', '${visited.length}', AppColors.lavender, AppColors.lavenderInk),
                       _StatTile('Nota media', fmtScore(avg), AppColors.peachSoft, AppColors.peachInk),
                       _StatTile('Visitas este mes', '$thisMonth', AppColors.mintSoft, AppColors.mintInk),
-                      _StatTile('Visitas en total', '${allVisits.length}', Colors.white, AppColors.muted),
+                      _StatTile('Visitas en total', '${allVisits.length}', AppColors.surface, AppColors.muted),
                     ],
                   ),
                   if (top.isNotEmpty) ...[
@@ -182,7 +182,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 '${d >= 0 ? '▲' : '▼'} ${fmtScore(d.abs())}',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: d >= 0 ? AppColors.mintInk : const Color(0xFFB3261E),
+                                  color: d >= 0 ? AppColors.mintInk : Color(0xFFB3261E),
                                 ),
                               ),
                               onTap: () => showMyRestaurantSheet(context, r),
@@ -227,7 +227,7 @@ class _StatTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(20),
-          border: background == Colors.white ? Border.all(color: AppColors.border) : null,
+          border: background == AppColors.surface ? Border.all(color: AppColors.border) : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

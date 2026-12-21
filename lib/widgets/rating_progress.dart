@@ -98,7 +98,7 @@ class _LinePainter extends CustomPainter {
       final y = top + h - h * v / 5;
       canvas.drawLine(Offset(left, y), Offset(size.width - right, y), grid);
       tp.text = TextSpan(
-          text: '$v', style: const TextStyle(fontSize: 10, color: AppColors.muted));
+          text: '$v', style: TextStyle(fontSize: 10, color: AppColors.muted));
       tp.layout();
       tp.paint(canvas, Offset(4, y - tp.height / 2));
     }
@@ -131,7 +131,7 @@ class _LinePainter extends CustomPainter {
     for (final e in [points.first, points.last]) {
       tp.text = TextSpan(
           text: '${e.date.month}/${e.date.year % 100}',
-          style: const TextStyle(fontSize: 10, color: AppColors.muted));
+          style: TextStyle(fontSize: 10, color: AppColors.muted));
       tp.layout();
       final x = (at(e).dx - tp.width / 2).clamp(0.0, size.width - tp.width);
       tp.paint(canvas, Offset(x, size.height - tp.height));

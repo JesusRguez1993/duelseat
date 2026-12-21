@@ -159,7 +159,7 @@ void showFriendSheet(BuildContext context, Friendship f) {
                 const SizedBox(height: 10),
                 Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 if ((p?.city ?? '').isNotEmpty)
-                  Text(p!.city, style: const TextStyle(color: AppColors.muted)),
+                  Text(p!.city, style: TextStyle(color: AppColors.muted)),
                 if ((p?.bio ?? '').isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(p!.bio, textAlign: TextAlign.center),
@@ -355,7 +355,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
       );
     }
     if (f.isAccepted) {
-      return const Text('Amigos ✓', style: TextStyle(color: AppColors.mintInk, fontWeight: FontWeight.w600));
+      return Text('Amigos ✓', style: TextStyle(color: AppColors.mintInk, fontWeight: FontWeight.w600));
     }
     if (f.incoming) {
       return FilledButton(
@@ -364,6 +364,6 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         child: const Text('Aceptar'),
       );
     }
-    return const Text('Enviada', style: TextStyle(color: AppColors.muted));
+    return Text('Enviada', style: TextStyle(color: AppColors.muted));
   }
 }

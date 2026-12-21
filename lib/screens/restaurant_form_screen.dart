@@ -314,7 +314,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       trailing: here == null
                           ? null
                           : Text(fmtDistance(distanceKm(here.lat, here.lng, p.lat, p.lng)),
-                              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                              style: TextStyle(color: AppColors.muted, fontSize: 12)),
                       onTap: () => _pick(p),
                     ),
                   ),
@@ -331,14 +331,14 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.place_rounded, color: AppColors.mintInk),
+                      Icon(Icons.place_rounded, color: AppColors.mintInk),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _fetchingDetails
                               ? 'Buscando teléfono y web…'
                               : (_address.text.isEmpty ? 'Ubicación guardada' : _address.text),
-                          style: const TextStyle(color: AppColors.mintInk),
+                          style: TextStyle(color: AppColors.mintInk),
                         ),
                       ),
                       TextButton(

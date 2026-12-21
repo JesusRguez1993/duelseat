@@ -70,7 +70,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                 children: [
                   Text(
                     'Actualizado: ${gen == null ? '—' : '${fmtDate(gen)} ${gen.hour.toString().padLeft(2, '0')}:${gen.minute.toString().padLeft(2, '0')}'}',
-                    style: const TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: AppColors.muted),
                   ),
                   const SectionTitle('Usuarios'),
                   _grid([
@@ -182,14 +182,14 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
               width: w,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   const SizedBox(height: 2),
                   Text(value,
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),

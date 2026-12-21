@@ -97,7 +97,7 @@ class _DuelsScreenState extends State<DuelsScreen> {
                                   'lobby' => 'Ningún duelo esperando rivales.',
                                   _ => 'Aún no has terminado ningún duelo.',
                                 },
-                                style: const TextStyle(color: AppColors.muted),
+                                style: TextStyle(color: AppColors.muted),
                               ),
                             )
                           else
@@ -270,7 +270,7 @@ class _WhiteBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(28),
           boxShadow: const [
             BoxShadow(color: Color(0x292A1533), blurRadius: 40, offset: Offset(0, 16)),
@@ -295,7 +295,7 @@ class _ActiveDuelCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
         elevation: 0,
         shadowColor: Colors.transparent,
@@ -308,7 +308,7 @@ class _ActiveDuelCard extends StatelessWidget {
               boxShadow: const [
                 BoxShadow(color: Color(0x292A1533), blurRadius: 40, offset: Offset(0, 16)),
               ],
-              color: Colors.white,
+              color: AppColors.surface,
             ),
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -356,7 +356,7 @@ class _ActiveDuelCard extends StatelessWidget {
                         fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 4),
                 Text(d.members.values.join(' vs '),
-                    style: const TextStyle(color: AppColors.muted)),
+                    style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -437,7 +437,7 @@ class _CompactDuelTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(22),
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
@@ -462,7 +462,7 @@ class _CompactDuelTile extends StatelessWidget {
                   ),
                   child: Icon(
                     lobby ? Icons.schedule_rounded : Icons.emoji_events_outlined,
-                    color: lobby ? AppColors.aubergineSoft : const Color(0xFFB4532A),
+                    color: lobby ? AppColors.aubergineSoft : Color(0xFFB4532A),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -476,12 +476,12 @@ class _CompactDuelTile extends StatelessWidget {
                         lobby
                             ? 'Esperando · ${d.memberIds.length} de 10 · ${d.inviteCode}'
                             : 'Terminado · ver resultados',
-                        style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                        style: TextStyle(fontSize: 13, color: AppColors.muted),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               ],
             ),
           ),

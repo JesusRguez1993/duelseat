@@ -60,7 +60,7 @@ class _SunBarPainter extends CustomPainter {
       final tp = TextPainter(textDirection: TextDirection.ltr);
       for (final h in [8, 11, 14, 17, 20]) {
         final hx = (h - _from) / (_to - _from) * size.width;
-        tp.text = TextSpan(text: '$h h', style: const TextStyle(fontSize: 10, color: AppColors.muted));
+        tp.text = TextSpan(text: '$h h', style: TextStyle(fontSize: 10, color: AppColors.muted));
         tp.layout();
         tp.paint(canvas, Offset((hx - tp.width / 2).clamp(0, size.width - tp.width), barH + 6));
       }

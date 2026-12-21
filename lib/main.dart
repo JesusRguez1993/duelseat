@@ -15,16 +15,45 @@ Future<void> main() async {
   runApp(const DuelsEatApp());
 }
 
-class DuelsEatApp extends StatelessWidget {
+class DuelsEatApp extends StatefulWidget {
   const DuelsEatApp({super.key});
 
   @override
+  State<DuelsEatApp> createState() => _DuelsEatAppState();
+}
+
+class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    themeSetting.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    themeSetting.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  void didChangePlatformBrightness() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
+    final platformDark =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    final dark = themeSetting.value == 'dark' || (themeSetting.value == 'system' && platformDark);
     return MaterialApp(
+      // Al cambiar de tema se reconstruye toda la app con los colores nuevos.
+      key: ValueKey(dark),
       title: 'DuelsEat',
       navigatorKey: appNavigator,
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
+      theme: buildTheme(dark: dark),
       themeMode: ThemeMode.light,
       locale: const Locale('es', 'ES'),
       supportedLocales: const [Locale('es', 'ES')],
@@ -40,7 +69,7 @@ class DuelsEatApp extends StatelessWidget {
           // Deslizar hacia abajo desde arriba recarga la web (trae la última versión).
           app = RefreshIndicator(
             color: AppColors.aubergine,
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             notificationPredicate: (n) =>
                 n.metrics.axis == Axis.vertical && n.metrics.extentBefore == 0,
             onRefresh: () async {

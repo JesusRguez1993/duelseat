@@ -78,7 +78,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: const [
                   BoxShadow(

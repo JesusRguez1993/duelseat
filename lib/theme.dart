@@ -5,31 +5,37 @@ import 'package:google_fonts/google_fonts.dart';
 class AppColors {
   AppColors._();
 
+  /// Modo oscuro activo (lo fija la app al construir el tema).
+  static bool dark = false;
+
   static const aubergine = Color(0xFF2A1533);
-  static const aubergineSoft = Color(0xFF5B2A6E);
   static const peach = Color(0xFFFFB08A);
-  static const peachSoft = Color(0xFFFFF1EA);
-  static const peachInk = Color(0xFF7A4A33);
   static const mint = Color(0xFF6FD6B8);
-  static const mintSoft = Color(0xFFE4F8F1);
-  static const mintInk = Color(0xFF146150);
-  static const lavender = Color(0xFFF1ECF5);
-  static const lavenderInk = Color(0xFF5B4766);
-  static const background = Color(0xFFFBF8FC);
-  static const border = Color(0xFFEEE6F2);
-  static const ink = Color(0xFF24152B);
-  static const muted = Color(0xFF6E5E77);
+
+  static Color get aubergineSoft => dark ? const Color(0xFFCDA8DE) : const Color(0xFF5B2A6E);
+  static Color get peachSoft => dark ? const Color(0xFF3A2621) : const Color(0xFFFFF1EA);
+  static Color get peachInk => dark ? const Color(0xFFFFC9AE) : const Color(0xFF7A4A33);
+  static Color get mintSoft => dark ? const Color(0xFF15302A) : const Color(0xFFE4F8F1);
+  static Color get mintInk => dark ? const Color(0xFF8EE6CC) : const Color(0xFF146150);
+  static Color get lavender => dark ? const Color(0xFF2D1E36) : const Color(0xFFF1ECF5);
+  static Color get lavenderInk => dark ? const Color(0xFFDCCBE6) : const Color(0xFF5B4766);
+  static Color get background => dark ? const Color(0xFF130A17) : const Color(0xFFFBF8FC);
+  static Color get surface => dark ? const Color(0xFF211528) : Colors.white;
+  static Color get border => dark ? const Color(0xFF3B2B44) : const Color(0xFFEEE6F2);
+  static Color get ink => dark ? const Color(0xFFF4ECF7) : const Color(0xFF24152B);
+  static Color get muted => dark ? const Color(0xFFB9A9C2) : const Color(0xFF6E5E77);
 }
 
-ThemeData buildTheme() {
+ThemeData buildTheme({bool dark = false}) {
+  AppColors.dark = dark;
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.aubergine,
-    brightness: Brightness.light,
+    brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
-    primary: AppColors.aubergine,
-    onPrimary: Colors.white,
+    primary: dark ? const Color(0xFFCDA8DE) : AppColors.aubergine,
+    onPrimary: dark ? AppColors.aubergine : Colors.white,
     primaryContainer: AppColors.lavender,
-    onPrimaryContainer: AppColors.aubergine,
+    onPrimaryContainer: dark ? AppColors.ink : AppColors.aubergine,
     secondary: AppColors.peach,
     onSecondary: AppColors.aubergine,
     secondaryContainer: AppColors.peachSoft,
@@ -39,9 +45,13 @@ ThemeData buildTheme() {
     tertiaryContainer: AppColors.mintSoft,
     onTertiaryContainer: AppColors.mintInk,
     surface: AppColors.background,
+    surfaceContainerLow: AppColors.surface,
+    surfaceContainer: AppColors.surface,
+    surfaceContainerHigh: AppColors.surface,
     onSurface: AppColors.ink,
     onSurfaceVariant: AppColors.muted,
     outlineVariant: AppColors.border,
+    outline: AppColors.muted,
   );
 
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
@@ -83,11 +93,11 @@ ThemeData buildTheme() {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surface,
       margin: const EdgeInsets.symmetric(vertical: 6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -101,8 +111,8 @@ ThemeData buildTheme() {
       style: OutlinedButton.styleFrom(
         shape: r18,
         minimumSize: const Size(48, 50),
-        foregroundColor: AppColors.aubergine,
-        side: const BorderSide(color: AppColors.border, width: 1.5),
+        foregroundColor: dark ? AppColors.ink : AppColors.aubergine,
+        side: BorderSide(color: AppColors.border, width: 1.5),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -115,18 +125,18 @@ ThemeData buildTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.surface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide: BorderSide(color: AppColors.border, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.aubergineSoft, width: 2),
+        borderSide: BorderSide(color: AppColors.aubergineSoft, width: 2),
       ),
     ),
     // Marcado = relleno berenjena, texto blanco y ✓. Sin marcar = blanco con borde.
@@ -137,36 +147,36 @@ ThemeData buildTheme() {
       side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
             color: states.contains(WidgetState.selected)
                 ? AppColors.aubergineSoft
-                : const Color(0xFFD9CCE0),
+                : (dark ? const Color(0xFF4A3854) : const Color(0xFFD9CCE0)),
             width: 1.2,
           )),
       color: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return AppColors.lavender;
         if (states.contains(WidgetState.selected)) return AppColors.aubergineSoft;
-        return Colors.white;
+        return AppColors.surface;
       }),
       labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
             fontFamily: font,
             color: states.contains(WidgetState.selected) ? Colors.white : AppColors.ink,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           )),
-      iconTheme: const IconThemeData(color: AppColors.aubergineSoft, size: 18),
+      iconTheme: IconThemeData(color: AppColors.aubergineSoft, size: 18),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(r18),
-        side: const WidgetStatePropertyAll(BorderSide(color: AppColors.border, width: 1.5)),
+        side: WidgetStatePropertyAll(BorderSide(color: AppColors.border, width: 1.5)),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.white,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -175,6 +185,6 @@ ThemeData buildTheme() {
       contentTextStyle: TextStyle(fontFamily: font, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
-    dividerTheme: const DividerThemeData(color: AppColors.border),
+    dividerTheme: DividerThemeData(color: AppColors.border),
   );
 }

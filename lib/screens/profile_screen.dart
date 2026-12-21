@@ -4,6 +4,7 @@ import '../firebase_options.dart';
 import '../models/profile.dart';
 import '../services/auth_service.dart';
 import '../services/db.dart';
+import '../utils/nav.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../theme.dart';
@@ -138,6 +139,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onTap: _deleteAccount,
                         ),
                       ],
+                    ),
+                  ),
+                  const SectionTitle('Apariencia'),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: themeSetting,
+                        builder: (context, v, _) => SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(value: 'light', label: Text('Claro'), icon: Icon(Icons.light_mode_outlined)),
+                            ButtonSegment(value: 'dark', label: Text('Oscuro'), icon: Icon(Icons.dark_mode_outlined)),
+                            ButtonSegment(value: 'system', label: Text('Auto'), icon: Icon(Icons.brightness_auto_outlined)),
+                          ],
+                          selected: {v},
+                          onSelectionChanged: (s) {
+                            themeSetting.value = s.first;
+                            Db.setTheme(s.first).catchError((_) {});
+                          },
+                        ),
+                      ),
                     ),
                   ),
                   const SectionTitle('Privacidad'),

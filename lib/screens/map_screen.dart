@@ -185,7 +185,7 @@ class _MapScreenState extends State<MapScreen> {
                             child: Text(
                               '$withoutLocation ${withoutLocation == 1 ? 'sitio no tiene' : 'sitios no tienen'} '
                               'ubicación: edítalos y búscalos para verlos aquí.',
-                              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                              style: TextStyle(fontSize: 12, color: AppColors.muted),
                             ),
                           ),
                       ],

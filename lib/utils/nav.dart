@@ -16,3 +16,6 @@ final ValueNotifier<int> homeTab = ValueNotifier<int>(Tabs.home);
 
 /// Navegador de la app, para volver al inicio al cerrar sesión.
 final GlobalKey<NavigatorState> appNavigator = GlobalKey<NavigatorState>();
+
+/// Apariencia elegida: 'system', 'light' o 'dark'.
+final ValueNotifier<String> themeSetting = ValueNotifier<String>('system');

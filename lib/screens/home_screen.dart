@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             margin: const EdgeInsets.only(top: 12),
                             color: AppColors.mintSoft,
                             child: ListTile(
-                              leading: const Icon(Icons.fact_check_outlined, color: AppColors.mintInk),
+                              leading: Icon(Icons.fact_check_outlined, color: AppColors.mintInk),
                               title: Text('Tienes $n sitio${n == 1 ? '' : 's'} por revisar',
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
                               subtitle: const Text('Precarga: tus reservas y tu cronología'),
@@ -416,7 +416,7 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
         boxShadow: const [
           BoxShadow(color: Color(0x292A1533), blurRadius: 40, offset: Offset(0, 16)),
@@ -456,7 +456,7 @@ class _SummaryCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.history_rounded, size: 20, color: AppColors.muted),
+                    Icon(Icons.history_rounded, size: 20, color: AppColors.muted),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text.rich(
@@ -469,7 +469,7 @@ class _SummaryCard extends StatelessWidget {
                           if (last.lastVisit != null)
                             TextSpan(
                                 text: ' · ${fmtDate(last.lastVisit)}',
-                                style: const TextStyle(color: AppColors.muted)),
+                                style: TextStyle(color: AppColors.muted)),
                         ]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -588,7 +588,7 @@ class _InfoCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(text, style: const TextStyle(color: AppColors.muted)),
+              Text(text, style: TextStyle(color: AppColors.muted)),
               if (action != null) ...[const SizedBox(height: 14), action!],
             ],
           ),
