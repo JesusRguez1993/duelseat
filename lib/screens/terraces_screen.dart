@@ -111,7 +111,6 @@ class _TerracesScreenState extends State<TerracesScreen> {
   int _dayOffset = 0;
   late double _minutes = _nowMinutes();
   bool _onlySun = true;
-  bool _onlyConfirmed = false;
   bool _usedNow = true;
 
   /// Busco sol (invierno) o sombra (verano). Por defecto según la época del año.
@@ -163,9 +162,8 @@ class _TerracesScreenState extends State<TerracesScreen> {
           }
           final at = _at;
           final rows = <_Row>[];
-          final anyUnconfirmed = snap.data!.any((t) => t.unconfirmed);
           for (final t in snap.data!) {
-            if (_onlyConfirmed && t.unconfirmed) continue;
+            if (t.unconfirmed) continue; // solo sitios con terraza
             final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
             if (km > 1.5) continue;
             // Buscando sombra, cuentan también los árboles (en verano tienen hojas).
@@ -285,14 +283,6 @@ class _TerracesScreenState extends State<TerracesScreen> {
                 value: _onlySun,
                 onChanged: (v) => setState(() => _onlySun = v),
               ),
-              if (anyUnconfirmed)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Solo terrazas confirmadas'),
-                  subtitle: const Text('Si no, salen también bares y restaurantes con el sol que da en su puerta'),
-                  value: _onlyConfirmed,
-                  onChanged: (v) => setState(() => _onlyConfirmed = v),
-                ),
               if (sunEl <= 0)
                 const Card(
                   child: ListTile(
@@ -352,8 +342,7 @@ class _TerraceCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels,
-                              if (t.unconfirmed) 'terraza sin confirmar'].join(' · '),
+                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels].join(' · '),
                             style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: r.sunny ? const Color(0xFF8A5A00) : null)),
@@ -401,6 +390,18 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                   ? 'Ese día no le da el sol directo.'
                   : 'Sol: ${iv.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ')}',
             ),
+            if (t.isCorner)
+              for (final s in [0, 1])
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Fachada ${s + 1}: ${() {
+                      final si = t.sideIntervals(s, day);
+                      return si.isEmpty ? 'sin sol' : si.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ');
+                    }()}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -455,7 +456,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
             Text(
               'Aproximado: usa la altura de los edificios del Catastro y la posición del sol. '
               '${t.hasTrees ? 'Hay árboles cerca: en verano pueden dar más sombra de la que se ve aquí. ' : ''}'
-              '${t.unconfirmed ? 'No sabemos si tiene terraza: es el sol que da en su puerta.' : ''}',
+              '${t.isCorner ? 'Hace esquina: calculamos las dos fachadas porque no sabemos en cuál está la terraza.' : ''}',
               style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline),
             ),
           ],

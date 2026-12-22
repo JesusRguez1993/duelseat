@@ -44,8 +44,19 @@ def work(t):
         th = tree_horizon(pt, gamma, t["_tp"])
         if th.max() > 0:
             tz = base64.b64encode(np.clip(np.round(th * 2), 0, 180).astype(np.uint8).tobytes()).decode()
+    # Local en esquina: la terraza puede estar en cualquiera de las dos fachadas.
+    hz2 = tz2 = ""
+    if not t.get("exact") and how in ("acera/calle", "fuera, se mantiene", "plaza"):
+        p2 = CITY.corner(Point(t["_x"], t["_y"]), pt, t.get("ubic", ""))
+        if p2 is not None:
+            h2 = CITY.horizon(p2, gamma)
+            hz2 = base64.b64encode(np.clip(np.round(h2 * 2), 0, 180).astype(np.uint8).tobytes()).decode()
+            if t.get("_tp"):
+                th2 = tree_horizon(p2, gamma, t["_tp"])
+                if th2.max() > 0:
+                    tz2 = base64.b64encode(np.clip(np.round(th2 * 2), 0, 180).astype(np.uint8).tobytes()).decode()
     r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact", "trees", "_x", "_y", "_g", "_tp")}
-    r.update(_px=pt.x, _py=pt.y, hz=base64.b64encode(b).decode(), how=how, tz=tz)
+    r.update(_px=pt.x, _py=pt.y, hz=base64.b64encode(b).decode(), how=how, tz=tz, hz2=hz2, tz2=tz2)
     return r
 
 

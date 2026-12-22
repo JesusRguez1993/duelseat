@@ -47,15 +47,32 @@ class Terrace {
     this.equipment = '',
     this.unconfirmed = false,
     this.treeHorizon = const [],
+    this.horizon2 = const [],
+    this.treeHorizon2 = const [],
   });
 
-  bool get hasTrees => treeHorizon.isNotEmpty;
+  /// Local en esquina: horizonte de la otra fachada (vacío si no hace esquina).
+  final List<int> horizon2;
+  final List<int> treeHorizon2;
 
-  /// Edificios + árboles (para buscar sombra en verano, cuando los árboles tienen hojas).
-  List<int> get _withTrees {
-    if (treeHorizon.length != horizon.length) return horizon;
-    return [for (var i = 0; i < horizon.length; i++) horizon[i] > treeHorizon[i] ? horizon[i] : treeHorizon[i]];
+  bool get hasTrees => treeHorizon.isNotEmpty || treeHorizon2.isNotEmpty;
+  bool get isCorner => horizon2.length == horizon.length && horizon2.isNotEmpty;
+
+  static List<int> _max(List<int> a, List<int> b) =>
+      b.length != a.length ? a : [for (var i = 0; i < a.length; i++) a[i] > b[i] ? a[i] : b[i]];
+  static List<int> _min(List<int> a, List<int> b) =>
+      b.length != a.length ? a : [for (var i = 0; i < a.length; i++) a[i] < b[i] ? a[i] : b[i]];
+
+  /// Horizonte de un lado (0 o 1), con o sin árboles.
+  List<int> side(int s, {bool trees = false}) {
+    final h = s == 0 ? horizon : horizon2;
+    final t = s == 0 ? treeHorizon : treeHorizon2;
+    return trees ? _max(h, t) : h;
   }
+
+  /// En esquina hay sol si da en cualquiera de las dos fachadas.
+  List<int> _effective({bool trees = false}) =>
+      isCorner ? _min(side(0, trees: trees), side(1, trees: trees)) : side(0, trees: trees);
 
   bool get hasShade => equipment.contains('S') || equipment.contains('T') || equipment.contains('C');
 
@@ -67,6 +84,7 @@ class Terrace {
         if (equipment.contains('E')) '🔥 Estufas',
         if (equipment.contains('N')) '💦 Nebulizadores',
         if (hasTrees) '🌳 Árboles cerca',
+        if (isCorner) '↱ Esquina',
       ];
 
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
@@ -77,10 +95,14 @@ class Terrace {
   /// Id del sitio del catálogo con el formato de la app ('ov/…'), o ''.
   String get placeId => catalogId.isEmpty ? '' : 'ov/$catalogId';
 
-  bool sunnyAt(DateTime t) => sun.sunnyAt(horizon, lat, lng, t);
+  bool sunnyAt(DateTime t) => sun.sunnyAt(_effective(), lat, lng, t);
 
   List<(DateTime, DateTime)> intervals(DateTime day, {bool trees = false}) =>
-      sun.sunIntervals(trees && hasTrees ? _withTrees : horizon, lat, lng, day);
+      sun.sunIntervals(_effective(trees: trees), lat, lng, day);
+
+  /// Tramos de sol de un lado concreto de la esquina.
+  List<(DateTime, DateTime)> sideIntervals(int s, DateTime day, {bool trees = false}) =>
+      sun.sunIntervals(side(s, trees: trees), lat, lng, day);
 }
 
 /// Datos de sol en terrazas (España), publicados como ficheros en Hosting por
@@ -150,6 +172,12 @@ class SunService {
                 unconfirmed: r.length > 13 && r[13] == 1,
                 treeHorizon: r.length > 14 && r[14].toString().isNotEmpty
                     ? base64Decode(r[14].toString())
+                    : const [],
+                horizon2: r.length > 15 && r[15].toString().isNotEmpty
+                    ? base64Decode(r[15].toString())
+                    : const [],
+                treeHorizon2: r.length > 16 && r[16].toString().isNotEmpty
+                    ? base64Decode(r[16].toString())
                     : const [],
               ),
         ];

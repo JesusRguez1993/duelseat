@@ -43,7 +43,8 @@ if os.environ.get("ONLY_PROVINCES", "").strip():
                 "id": row[0], "name": row[1], "lat": row[2], "lon": row[3], "hz": row[4], "cat": row[5],
                 "addr": row[6], "mesas": row[7], "ubic": row[8], "close": row[9], "close_vs": row[10],
                 "season": row[11], "eq": row[12] if len(row) > 12 else "", "u": row[13] if len(row) > 13 else 0,
-                "tz": row[14] if len(row) > 14 else "", "src": SRC.get(str(row[0])[:1], "osm"),
+                "tz": row[14] if len(row) > 14 else "", "hz2": row[15] if len(row) > 15 else "",
+                "tz2": row[16] if len(row) > 16 else "", "src": SRC.get(str(row[0])[:1], "osm"),
                 "ine": "", "how": "anterior", "_prev": True,
             })
             kept_previous += 1
@@ -98,7 +99,7 @@ tiles = defaultdict(list)
 for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
         r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],
-        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0), r.get("tz", ""),
+        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0), r.get("tz", ""), r.get("hz2", ""), r.get("tz2", ""),
     ])
 size = 0
 for k, v in tiles.items():
@@ -113,7 +114,7 @@ json.dump({
     "v": 1, "version": VERSION, "tile": TILE, "count": len(items), "city": "España",
     "sources": dict(srcs),
     "fields": ["id", "name", "lat", "lon", "horizon", "catalogId", "address", "tables",
-               "location", "closeWeek", "closeWeekend", "season", "equipment", "unconfirmed", "treeHorizon"],
+               "location", "closeWeek", "closeWeekend", "season", "equipment", "unconfirmed", "treeHorizon", "horizon2", "treeHorizon2"],
     "attribution": attribution,
 }, open("out/sun/latest.json", "w", encoding="utf-8"), ensure_ascii=False)
 
@@ -137,6 +138,7 @@ L.append("Catastro foral (País Vasco y Navarra): " + ", ".join(NO_CATASTRO.valu
 L.append(f"\nMunicipios sin enlazar con el Catastro ({len(P['unmatched'])}): " + "; ".join(P["unmatched"][:200]))
 L.append(f"\nErrores de cálculo ({len(errors)}): " + "; ".join(f"{e['muni']} ({e['n']}): {e['error']}" for e in errors[:100]))
 hows = Counter(r["how"] for r in items)
+L.append(f"\nEn esquina (se calculan las dos fachadas): {sum(1 for r in items if r.get('hz2')):,}")
 L.append("\nPosición: " + ", ".join(f"{k} {n:,}" for k, n in hows.most_common()))
 
 year = dt.date.today().year

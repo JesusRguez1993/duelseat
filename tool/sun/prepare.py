@@ -301,35 +301,7 @@ for line in open("admin.geojsonseq", encoding="utf-8"):
 mtree = STRtree(mgeom)
 rep(f"Municipios con código INE: {len(munis):,}")
 
-# Fase 2 (ALL_PLACES=1): además, todos los bares, cafeterías y restaurantes del catálogo
-# ("terraza sin confirmar": el sol que da en su puerta).
-cat_places = []
-if os.environ.get("ALL_PLACES") == "1":
-    import glob
-    import math
-    from sunlib import TILE, dist_m, similar
-    known = defaultdict(list)
-    for t in terraces + osm_food:
-        known[(math.floor(t["lon"] / TILE), math.floor(t["lat"] / TILE))].append(t)
-    dirs = sorted(glob.glob("catalog/*/t"))
-    dup = 0
-    for fpath in glob.glob(f"{dirs[-1]}/*.json") if dirs else []:
-        for r in json.load(open(fpath, encoding="utf-8"))["p"]:
-            cid, name, lat, lon = r[0], r[1], r[2], r[3]
-            kx, ky = math.floor(lon / TILE), math.floor(lat / TILE)
-            near = [t for dx in (-1, 0, 1) for dy in (-1, 0, 1) for t in known.get((kx + dx, ky + dy), [])]
-            if any(dist_m(lat, lon, t["lat"], t["lon"]) < 8 or
-                   (dist_m(lat, lon, t["lat"], t["lon"]) < 40 and similar(name, t["name"]) >= 0.75)
-                   for t in near):
-                dup += 1
-                continue
-            cat_places.append({
-                "id": f"C:{cid}", "src": "catalogo", "name": name, "lat": lat, "lon": lon, "ubic": "",
-                "mesas": 0, "addr": r[6] if len(r) > 6 else "", "close": "", "close_vs": "", "season": "",
-                "exact": False, "cat": cid, "u": 1,
-            })
-    rep(f"Catálogo: {len(cat_places):,} sitios más sin terraza confirmada ({dup:,} ya estaban como terraza)")
-
+cat_places = []  # solo sitios con terraza conocida (censos y OpenStreetMap)
 all_t = terraces + osm_food + cat_places
 # ---------------------------------------------------------------- Árboles
 # Árboles de OpenStreetMap (natural=tree) a menos de ~35 m de cada sitio: dan sombra en

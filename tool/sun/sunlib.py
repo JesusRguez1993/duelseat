@@ -198,6 +198,45 @@ class City:
         u = norm(ubic)
         return cand, ("plaza" if ("plaza" in u or "bulevar" in u or "placa" in u) else "acera/calle")
 
+    def corner(self, pt, first, ubic=""):
+        """Si el local hace esquina (otra fachada a la calle, girada 60° o más y a pocos metros),
+        devuelve un segundo punto de terraza en esa otra fachada; si no, None."""
+        near = self.tree.query(pt.buffer(40))
+        if len(near) == 0:
+            return None
+        block = unary_union([self.shapes[i] for i in near])
+        own = min(near, key=lambda i: self.shapes[i].distance(pt))
+        if self.shapes[own].distance(pt) > 12:
+            return None
+        ring = list(self.shapes[own].exterior.coords) if self.shapes[own].geom_type == "Polygon" else []
+        faces = []
+        for (ax, ay), (bx, by) in zip(ring[:-1], ring[1:]):
+            L = math.hypot(bx - ax, by - ay)
+            if L < 2.0:
+                continue
+            nx, ny = (by - ay) / L, -(bx - ax) / L
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            if self.shapes[own].contains(Point(mx + nx * 0.5, my + ny * 0.5)):
+                nx, ny = -nx, -ny
+            if block.contains(Point(mx + nx * 2.5, my + ny * 2.5)):
+                continue  # fachada pegada a otro edificio: no da a la calle
+            seg = LineString([(ax, ay), (bx, by)])
+            faces.append((seg.distance(pt), seg, nx, ny))
+        if len(faces) < 2:
+            return None
+        # La primera fachada es la que ya se usó; la otra, a pocos metros más del local.
+        faces.sort(key=lambda f: f[1].distance(first))
+        d1, s1, n1x, n1y = faces[0]
+        for d2, s2, n2x, n2y in sorted(faces[1:], key=lambda f: f[0]):
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, n1x * n2x + n1y * n2y))))
+            if ang >= 60 and d2 <= min(d1 + 6, 10):
+                q, _ = nearest_points(s2, pt)
+                off = self.offset_for(ubic, self._open_distance(q, n2x, n2y))
+                cand = Point(q.x + n2x * off, q.y + n2y * off)
+                if not block.contains(cand) and cand.distance(first) > 3:
+                    return cand
+        return None
+
     # --------------------------------------------------------- horizonte
     def horizon(self, pt, gamma):
         """Elevación (grados) de los edificios en cada grado de azimut verdadero."""
