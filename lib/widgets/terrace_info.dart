@@ -82,7 +82,7 @@ class _TerraceInfoState extends State<TerraceInfo> {
               children: [
                 Text(
                   [
-                    '${sunny ? '☀️' : '⛅'} Terraza',
+                    '${sunny ? '☀️' : '⛅'} ${t.unconfirmed ? 'Sol en la puerta' : 'Terraza'}',
                     if (t.tables > 0) '${t.tables} mesas',
                     label,
                   ].join(' · '),
@@ -96,6 +96,9 @@ class _TerraceInfoState extends State<TerraceInfo> {
                       : 'Sol hoy: ${iv.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ')}',
                   style: TextStyle(color: outline, fontSize: 13),
                 ),
+                if (t.unconfirmed)
+                  Text('No sabemos si tiene terraza: es el sol que da delante de su puerta.',
+                      style: TextStyle(color: outline, fontSize: 12)),
               ],
             ),
           ),

@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "41 4 5 1,4,7,10 *"
   workflow_dispatch:
+    inputs:
+      all_places:
+        description: "Calcular también todos los sitios del catálogo (sin terraza confirmada). Unos 1.000 minutos."
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -32,11 +37,19 @@ jobs:
         run: |
           sudo apt-get install -y -qq osmium-tool >/dev/null
           pip install numpy shapely pyproj lxml requests
+      - name: Catálogo (fase 2, todos los sitios)
+        if: github.event_name == 'schedule' || inputs.all_places
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber
+          tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C .
+          echo "ALL_PLACES=1" >> "$GITHUB_ENV"
       - name: Reunir terrazas y planificar
         id: plan
         run: |
           python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
-          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
+          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
           echo "provinces=$(cat provinces.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:

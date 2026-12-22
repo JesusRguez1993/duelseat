@@ -111,6 +111,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
   int _dayOffset = 0;
   late double _minutes = _nowMinutes();
   bool _onlySun = true;
+  bool _onlyConfirmed = false;
   bool _usedNow = true;
 
   /// Busco sol (invierno) o sombra (verano). Por defecto según la época del año.
@@ -162,7 +163,9 @@ class _TerracesScreenState extends State<TerracesScreen> {
           }
           final at = _at;
           final rows = <_Row>[];
+          final anyUnconfirmed = snap.data!.any((t) => t.unconfirmed);
           for (final t in snap.data!) {
+            if (_onlyConfirmed && t.unconfirmed) continue;
             final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
             if (km > 1.5) continue;
             final iv = t.intervals(_day);
@@ -281,6 +284,14 @@ class _TerracesScreenState extends State<TerracesScreen> {
                 value: _onlySun,
                 onChanged: (v) => setState(() => _onlySun = v),
               ),
+              if (anyUnconfirmed)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Solo terrazas confirmadas'),
+                  subtitle: const Text('Si no, salen también bares y restaurantes con el sol que da en su puerta'),
+                  value: _onlyConfirmed,
+                  onChanged: (v) => setState(() => _onlyConfirmed = v),
+                ),
               if (sunEl <= 0)
                 const Card(
                   child: ListTile(
@@ -339,7 +350,8 @@ class _TerraceCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels].join(' · '),
+                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels,
+                              if (t.unconfirmed) 'terraza sin confirmar'].join(' · '),
                             style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: r.sunny ? const Color(0xFF8A5A00) : null)),
@@ -421,7 +433,6 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                         RestaurantDraft(
                           name: t.displayName,
                           address: t.address,
-                          zone: 'Madrid',
                           lat: t.lat,
                           lng: t.lng,
                           osmId: t.placeId,

@@ -212,22 +212,39 @@ except Exception as e:  # noqa: BLE001
     rep(f"Barcelona: ERROR {e}")
 
 # ---------------------------------------------------------- OpenStreetMap
-PBF = "spain.osm.pbf"
-if not os.path.exists(PBF):
-    with get("https://download.geofabrik.de/europe/spain-latest.osm.pbf", stream=True) as r, \
-            open(PBF, "wb") as f:
-        for chunk in r.iter_content(1 << 22):
-            f.write(chunk)
-rep(f"OpenStreetMap: {os.path.getsize(PBF) / 1e9:.2f} GB")
+# España peninsular y Baleares (Geofabrik "spain") + Canarias (Geofabrik la pone en África).
+PBFS = []
+for fname, url in [("spain.osm.pbf", "https://download.geofabrik.de/europe/spain-latest.osm.pbf"),
+                   ("canarias.osm.pbf", "https://download.geofabrik.de/africa/canary-islands-latest.osm.pbf")]:
+    try:
+        if not os.path.exists(fname):
+            with get(url, stream=True) as r, open(fname, "wb") as f:
+                for chunk in r.iter_content(1 << 22):
+                    f.write(chunk)
+        PBFS.append(fname)
+        rep(f"OpenStreetMap {fname}: {os.path.getsize(fname) / 1e9:.2f} GB")
+    except Exception as e:  # noqa: BLE001
+        rep(f"OpenStreetMap {fname}: ERROR {e}")
 
 
 def osmium(*args):
     subprocess.run(["osmium", *args], check=True)
 
 
-osmium("tags-filter", PBF, "nwr/outdoor_seating=yes", "-o", "os.pbf", "--overwrite")
-osmium("export", "os.pbf", "-f", "geojsonseq", "-o", "os.geojsonseq", "--overwrite",
-       "--geometry-types=point,polygon", "-a", "type,id")
+def osm_extract(filt, out, geoms, attrs=True):
+    """Filtra todos los PBF y junta el resultado en un geojsonseq."""
+    with open(out, "w", encoding="utf-8") as dst:
+        for i, pbf in enumerate(PBFS):
+            osmium("tags-filter", pbf, filt, "-o", f"f{i}.pbf", "--overwrite")
+            args = ["export", f"f{i}.pbf", "-f", "geojsonseq", "-o", f"f{i}.geojsonseq", "--overwrite",
+                    f"--geometry-types={geoms}"]
+            if attrs:
+                args += ["-a", "type,id"]
+            osmium(*args)
+            dst.write(open(f"f{i}.geojsonseq", encoding="utf-8").read())
+
+
+osm_extract("nwr/outdoor_seating=yes", "os.geojsonseq", "point,polygon")
 osm_food = []
 for line in open("os.geojsonseq", encoding="utf-8"):
     line = line.strip().lstrip("\x1e")
@@ -253,10 +270,9 @@ for line in open("os.geojsonseq", encoding="utf-8"):
 rep(f"OpenStreetMap: {len(osm_food):,} bares y restaurantes con terraza marcada")
 
 # ------------------------------------------------------------- Municipios
-osmium("tags-filter", PBF, "r/admin_level=8", "-o", "admin.pbf", "--overwrite")
-osmium("export", "admin.pbf", "-f", "geojsonseq", "-o", "admin.geojsonseq", "--overwrite",
-       "--geometry-types=polygon")
+osm_extract("r/admin_level=8", "admin.geojsonseq", "polygon", attrs=False)
 munis, mgeom = [], []
+allnames = defaultdict(set)  # todos los nombres vistos para cada código INE
 for line in open("admin.geojsonseq", encoding="utf-8"):
     line = line.strip().lstrip("\x1e")
     if not line:
@@ -272,10 +288,42 @@ for line in open("admin.geojsonseq", encoding="utf-8"):
         continue
     munis.append({"ine": ine, "name": p.get("name", ""), "alt": p.get("name:es", "")})
     mgeom.append(g)
+    for k in ("name", "name:es", "name:ca", "name:gl", "name:eu", "official_name", "alt_name"):
+        if p.get(k):
+            allnames[ine].add(p[k])
 mtree = STRtree(mgeom)
 rep(f"Municipios con código INE: {len(munis):,}")
 
-all_t = terraces + osm_food
+# Fase 2 (ALL_PLACES=1): además, todos los bares, cafeterías y restaurantes del catálogo
+# ("terraza sin confirmar": el sol que da en su puerta).
+cat_places = []
+if os.environ.get("ALL_PLACES") == "1":
+    import glob
+    import math
+    from sunlib import TILE, dist_m, similar
+    known = defaultdict(list)
+    for t in terraces + osm_food:
+        known[(math.floor(t["lon"] / TILE), math.floor(t["lat"] / TILE))].append(t)
+    dirs = sorted(glob.glob("catalog/*/t"))
+    dup = 0
+    for fpath in glob.glob(f"{dirs[-1]}/*.json") if dirs else []:
+        for r in json.load(open(fpath, encoding="utf-8"))["p"]:
+            cid, name, lat, lon = r[0], r[1], r[2], r[3]
+            kx, ky = math.floor(lon / TILE), math.floor(lat / TILE)
+            near = [t for dx in (-1, 0, 1) for dy in (-1, 0, 1) for t in known.get((kx + dx, ky + dy), [])]
+            if any(dist_m(lat, lon, t["lat"], t["lon"]) < 8 or
+                   (dist_m(lat, lon, t["lat"], t["lon"]) < 40 and similar(name, t["name"]) >= 0.75)
+                   for t in near):
+                dup += 1
+                continue
+            cat_places.append({
+                "id": f"C:{cid}", "src": "catalogo", "name": name, "lat": lat, "lon": lon, "ubic": "",
+                "mesas": 0, "addr": r[6] if len(r) > 6 else "", "close": "", "close_vs": "", "season": "",
+                "exact": False, "cat": cid, "u": 1,
+            })
+    rep(f"Catálogo: {len(cat_places):,} sitios más sin terraza confirmada ({dup:,} ya estaban como terraza)")
+
+all_t = terraces + osm_food + cat_places
 skip = Counter()
 by_muni = defaultdict(list)
 for t in all_t:
@@ -329,19 +377,46 @@ def name_variants(*ss):
     return [v for v in out if v]
 
 
-def match(muni, entries):
+def match(ine, entries):
+    """Municipio de OSM → fichero del Catastro.
+    1) mismo código (el del Catastro coincide con el INE salvo en las capitales, que son PP900);
+    2) nombre: igual, contenido ("ALICANTE ALACANT" ⊇ "Alicante") o muy parecido sin espacios
+       (el Catastro cambia la ç por un espacio: "POLLEN A")."""
     import difflib
-    vs = name_variants(muni["name"], muni["alt"])
+    for e in entries:
+        if e["code"] == ine:
+            return e
+    vs = name_variants(*allnames.get(ine, ()), names[ine]["name"], names[ine]["alt"])
     best, best_s = None, 0.0
     for e in entries:
-        for ev in name_variants(e["name"]):
+        evs = name_variants(e["name"]) + [name_tokens(e["name"])]
+        for ev in evs:
             for v in vs:
-                if v == ev:
+                if v == ev or (v and v <= ev and max(len(w) for w in v) >= 4):
                     return e
-                s = difflib.SequenceMatcher(None, " ".join(sorted(v)), " ".join(sorted(ev))).ratio()
+                a, b = "".join(sorted(v)), "".join(sorted(ev))
+                s = difflib.SequenceMatcher(None, a, b).ratio()
                 if s > best_s:
                     best, best_s = e, s
-    return best if best_s >= 0.88 else None
+    return best if best_s >= 0.86 else None
+
+
+def guess(prov, ine):
+    """Municipios que no salen en el índice: probamos la dirección directamente."""
+    for n in sorted(allnames.get(ine, ()) | {names[ine]["name"], names[ine]["alt"]} - {""}, key=len):
+        for part in re.split(r"[/\-]| - ", n):
+            up = norm(part).upper().strip()
+            if not up:
+                continue
+            url = (f"https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/{prov}/{ine}-"
+                   f"{requests.utils.quote(up)}/A.ES.SDGC.BU.{ine}.zip")
+            try:
+                r = requests.head(url, headers=UA, timeout=30, allow_redirects=True)
+                if r.status_code == 200:
+                    return {"code": ine, "name": up, "zip": url}
+            except Exception:  # noqa: BLE001
+                pass
+    return None
 
 
 plan = defaultdict(list)
@@ -351,6 +426,7 @@ for prov in sorted({ine[:2] for ine in by_muni}):
     munis_p = [ine for ine in by_muni if ine[:2] == prov]
     n = sum(len(by_muni[i]) for i in munis_p)
     stats[prov]["terrazas"] = n
+    stats[prov]["sin confirmar"] = sum(1 for i in munis_p for t in by_muni[i] if t.get("u"))
     if prov in NO_CATASTRO:
         stats[prov]["sin catastro"] = n
         continue
@@ -369,7 +445,7 @@ for prov in sorted({ine[:2] for ine in by_muni}):
         stats[prov]["sin índice provincial"] = n
         continue
     for ine in munis_p:
-        e = match(names[ine], entries)
+        e = match(ine, entries) or guess(prov, ine)
         if e is None:
             unmatched.append(f"{names[ine]['name']} ({PROVINCES.get(prov, prov)}, {len(by_muni[ine])})")
             stats[prov]["municipio sin enlazar"] += len(by_muni[ine])

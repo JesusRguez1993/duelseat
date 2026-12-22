@@ -52,6 +52,9 @@ def tile_places(k):
 
 matched = 0
 for r in items:
+    if r.get("cat"):  # sitios del catálogo: ya vienen enlazados
+        matched += 1
+        continue
     r["cat"] = ""
     if not cat_dirs or not r["name"]:
         continue
@@ -75,7 +78,7 @@ tiles = defaultdict(list)
 for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
         r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],
-        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""),
+        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0),
     ])
 size = 0
 for k, v in tiles.items():
@@ -89,7 +92,7 @@ json.dump({
     "v": 1, "version": VERSION, "tile": TILE, "count": len(items), "city": "España",
     "sources": dict(srcs),
     "fields": ["id", "name", "lat", "lon", "horizon", "catalogId", "address", "tables",
-               "location", "closeWeek", "closeWeekend", "season", "equipment"],
+               "location", "closeWeek", "closeWeekend", "season", "equipment", "unconfirmed"],
     "attribution": attribution,
 }, open("out/sun/latest.json", "w", encoding="utf-8"), ensure_ascii=False)
 
@@ -97,15 +100,16 @@ json.dump({
 L = []
 L.append(f"# Sol en terrazas · España · {VERSION}\n")
 L += [f"- {l}" for l in P.get("log", [])]
-L.append(f"\n**Terrazas calculadas: {len(items):,}** (Madrid {srcs['madrid']:,}, Barcelona "
-         f"{srcs['barcelona']:,}, OpenStreetMap {srcs['osm']:,}) · enlazadas con el catálogo: {matched:,}")
+L.append(f"\n**Calculadas: {len(items):,}** (Madrid {srcs['madrid']:,}, Barcelona "
+         f"{srcs['barcelona']:,}, OpenStreetMap {srcs['osm']:,}, catálogo sin terraza confirmada "
+         f"{srcs['catalogo']:,}) · enlazadas con el catálogo: {matched:,}")
 L.append(f"Zonas: {len(tiles):,} · {size / 1e6:.1f} MB sin comprimir\n")
 L.append("## Por provincia\n")
-L.append("| Provincia | Terrazas | Calculadas | Sin catastro | Municipio sin enlazar | Error |")
-L.append("|---|---|---|---|---|---|")
+L.append("| Provincia | Sitios | De ellos sin terraza confirmada | Calculados | Sin catastro | Municipio sin enlazar | Error |")
+L.append("|---|---|---|---|---|---|---|")
 for code in sorted(PROVINCES):
     s = stats.get(code, Counter())
-    L.append(f"| {PROVINCES[code]} | {s['terrazas']:,} | {s['calculadas']:,} | {s['sin catastro']:,} | "
+    L.append(f"| {PROVINCES[code]} | {s['terrazas']:,} | {s['sin confirmar']:,} | {s['calculadas']:,} | {s['sin catastro']:,} | "
              f"{s['municipio sin enlazar']:,} | {s['error de cálculo'] + s['sin índice provincial']:,} |")
 L.append("\n## No calculadas\n")
 L.append("Sin Catastro estatal (catastro foral): " + ", ".join(NO_CATASTRO.values()))
@@ -121,7 +125,9 @@ for label, la, lo in [("Madrid · Plaza de Santa Ana", 40.4146, -3.7008),
                       ("Valencia · Plaza de la Virgen", 39.4762, -0.3753),
                       ("Sevilla · Alameda de Hércules", 37.3998, -5.9946),
                       ("Málaga · Plaza de la Merced", 36.7230, -4.4174),
-                      ("Zaragoza · Plaza del Pilar", 41.6560, -0.8790)]:
+                      ("Zaragoza · Plaza del Pilar", 41.6560, -0.8790),
+                      ("Huelva · Plaza de las Monjas", 37.2588, -6.9497),
+                      ("Las Palmas · Vegueta", 28.1015, -15.4143)]:
     near = sorted(items, key=lambda r: dist_m(la, lo, r["lat"], r["lon"]))[:4]
     L.append(f"\n**{label}**")
     import base64

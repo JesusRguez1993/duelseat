@@ -50,7 +50,8 @@ def download(url, path):
         return
     for attempt in range(4):
         try:
-            with requests.get(url, headers=UA, timeout=900, stream=True) as r:
+            # Conectar rápido o fallar (el Catastro a veces no responde); leer con calma.
+            with requests.get(url, headers=UA, timeout=(20, 600), stream=True) as r:
                 r.raise_for_status()
                 with open(path, "wb") as f:
                     for chunk in r.iter_content(1 << 22):
@@ -64,7 +65,11 @@ def download(url, path):
 
 t0 = time.time()
 done = 0
-for m in sorted(plan, key=lambda m: -len(m["terraces"])):
+failed = []
+
+
+def run(m, last):
+    global CITY, FWD, BACK, PROJ, done
     try:
         path = f"bu_{m['code']}.zip"
         download(m["zip"], path)
@@ -93,8 +98,21 @@ for m in sorted(plan, key=lambda m: -len(m["terraces"])):
         print(f"{m['name']}: {len(results)} terrazas · {len(polys):,} edificios · "
               f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
     except Exception as e:  # noqa: BLE001
+        if not last:
+            failed.append(m)
+            print(f"Fallo (se reintentará al final) {m['name']}: {e}", flush=True)
+            return
         out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov,
                               "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
         print(f"ERROR {m['name']}: {e}", flush=True)
     out.flush()
+
+
+for m in sorted(plan, key=lambda m: -len(m["terraces"])):
+    run(m, last=False)
+if failed:
+    print(f"Reintentando {len(failed)} municipios dentro de 3 minutos…", flush=True)
+    time.sleep(180)
+    for m in failed:
+        run(m, last=True)
 print(f"Provincia {prov}: {done} terrazas en {time.time() - t0:.0f}s")

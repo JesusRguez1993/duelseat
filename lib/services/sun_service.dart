@@ -25,6 +25,9 @@ class Terrace {
   /// C cerramiento.
   final String equipment;
 
+  /// Sitio del catálogo sin terraza confirmada: es el sol que da en su puerta.
+  final bool unconfirmed;
+
   const Terrace({
     required this.id,
     required this.name,
@@ -39,6 +42,7 @@ class Terrace {
     this.closeWeekend = '',
     this.season = '',
     this.equipment = '',
+    this.unconfirmed = false,
   });
 
   bool get hasShade => equipment.contains('S') || equipment.contains('T') || equipment.contains('C');
@@ -129,6 +133,7 @@ class SunService {
                 closeWeekend: r[10].toString(),
                 season: r[11].toString(),
                 equipment: r.length > 12 ? r[12].toString() : '',
+                unconfirmed: r.length > 13 && r[13] == 1,
               ),
         ];
       } catch (_) {
