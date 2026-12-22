@@ -29,8 +29,28 @@ for f in sorted(glob.glob("results/**/results_*.jsonl", recursive=True) + glob.g
             items.append(r)
 seen = set()
 items = [r for r in items if not (r["id"] in seen or seen.add(r["id"]))]
+
+# Repetición parcial: se conservan los datos anteriores del resto de provincias.
+kept_previous = 0
+if os.environ.get("ONLY_PROVINCES", "").strip():
+    SRC = {"M": "madrid", "B": "barcelona", "O": "osm", "C": "catalogo"}
+    for f in glob.glob("previous/sun/*/t/*.json"):
+        for row in json.load(open(f, encoding="utf-8"))["p"]:
+            if row[0] in seen:
+                continue
+            seen.add(row[0])
+            items.append({
+                "id": row[0], "name": row[1], "lat": row[2], "lon": row[3], "hz": row[4], "cat": row[5],
+                "addr": row[6], "mesas": row[7], "ubic": row[8], "close": row[9], "close_vs": row[10],
+                "season": row[11], "eq": row[12] if len(row) > 12 else "", "u": row[13] if len(row) > 13 else 0,
+                "tz": row[14] if len(row) > 14 else "", "src": SRC.get(str(row[0])[:1], "osm"),
+                "ine": "", "how": "anterior", "_prev": True,
+            })
+            kept_previous += 1
+    print(f"Conservadas de la versión anterior: {kept_previous:,}")
 for r in items:
-    stats.setdefault(r["ine"][:2], Counter())["calculadas"] += 1
+    if r["ine"]:
+        stats.setdefault(r["ine"][:2], Counter())["calculadas"] += 1
 
 # ------------------------------------------------------- Enlace con el catálogo
 cat_dirs = sorted(glob.glob("catalog/*/t"))
@@ -52,7 +72,7 @@ def tile_places(k):
 
 matched = 0
 for r in items:
-    if r.get("cat"):  # sitios del catálogo: ya vienen enlazados
+    if r.get("cat") or r.get("_prev"):  # ya vienen enlazados
         matched += 1
         continue
     r["cat"] = ""

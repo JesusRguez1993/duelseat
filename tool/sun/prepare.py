@@ -517,6 +517,10 @@ for prov in sorted({ine[:2] for ine in by_muni}):
 json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log},
           open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
 provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
+only = [p.strip().zfill(2) for p in os.environ.get("ONLY_PROVINCES", "").split(",") if p.strip()]
+if only:
+    provs = [p for p in provs if p in only]
+    rep(f"Solo se repiten las provincias: {', '.join(provs)}")
 json.dump(provs, open("provinces.json", "w"))
 rep(f"Provincias a calcular: {len(provs)} · terrazas: {sum(s['a calcular'] for s in stats.values()):,}")
 rep(f"Municipios sin enlazar con el Catastro: {len(unmatched)}")

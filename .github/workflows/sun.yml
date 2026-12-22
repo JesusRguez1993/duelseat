@@ -13,6 +13,10 @@ on:
         description: "Calcular también todos los sitios del catálogo (sin terraza confirmada). Unos 1.000 minutos."
         type: boolean
         default: false
+      provinces:
+        description: "Solo estas provincias (códigos separados por comas, p. ej. 05,08). Vacío = todas."
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -47,6 +51,8 @@ jobs:
           echo "ALL_PLACES=1" >> "$GITHUB_ENV"
       - name: Reunir terrazas y planificar
         id: plan
+        env:
+          ONLY_PROVINCES: ${{ inputs.provinces }}
         run: |
           python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
           grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
@@ -112,7 +118,17 @@ jobs:
           if gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber; then
             tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C .
           fi
+      - name: Datos anteriores (si solo se repiten algunas provincias)
+        if: inputs.provinces != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous
+          gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber
+          tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C previous
       - name: Unir
+        env:
+          ONLY_PROVINCES: ${{ inputs.provinces }}
         run: |
           python tool/sun/merge.py > merge.log 2>&1 || { echo "::error::$(tail -c 1500 merge.log | tr '\n' ' ')"; exit 1; }
           grep -E "Terrazas calculadas|Zonas:" out/sun_report.md | sed 's/^/::notice::/' | cut -c1-400
