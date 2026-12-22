@@ -157,13 +157,19 @@ except Exception as e:  # noqa: BLE001
     rep(f"Madrid (censo): ERROR {e}")
 
 # -------------------------------------------------------------- Barcelona
+BCN_LOCAL = os.path.join(os.path.dirname(__file__), "data", "barcelona.csv")
 try:
-    pkg = get("https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show"
-              "?id=terrasses-comercos-vigents").json()["result"]
-    res = [r for r in pkg["resources"] if (r.get("format") or "").lower() == "csv"]
-    res.sort(key=lambda r: r.get("name") or r.get("url"))
-    url = res[-1]["url"]
-    rows = read_csv(get(url).content)
+    if os.path.exists(BCN_LOCAL):
+        # Copia descargada a mano (la web del Ajuntament bloquea las descargas desde GitHub).
+        url = BCN_LOCAL
+        rows = read_csv(open(BCN_LOCAL, "rb").read())
+    else:
+        pkg = get("https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show"
+                  "?id=terrasses-comercos-vigents").json()["result"]
+        res = [r for r in pkg["resources"] if (r.get("format") or "").lower() == "csv"]
+        res.sort(key=lambda r: r.get("name") or r.get("url"))
+        url = res[-1]["url"]
+        rows = read_csv(get(url).content)
     cols = list(rows[0].keys())
     rep(f"Barcelona: {url.split('/')[-1]} · columnas: {', '.join(cols)}")
     c_lat = pick(cols, "latitud", "lat")
