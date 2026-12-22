@@ -115,11 +115,12 @@ def run(m, last):
                 results = pool.map(work, ts, chunksize=20)
         else:
             results = [work(t) for t in ts]
-        far = sum(1 for r in results if r["how"] == "sin edificios cerca")
-        if len(results) >= 5 and far > 0.8 * len(results):
+        urban = [r for r in results if not r.get("u")]  # en el campo es normal no tener edificios
+        far = sum(1 for r in urban if r["how"] == "sin edificios cerca")
+        if len(urban) >= 5 and far > 0.8 * len(urban):
             # Casi ningún sitio tiene edificios alrededor: el fichero del Catastro no es de
             # este municipio (emparejamiento erróneo). Mejor sin dato que con uno falso.
-            raise RuntimeError(f"edificios de otro municipio ({far}/{len(results)} sin edificios cerca)")
+            raise RuntimeError(f"edificios de otro municipio ({far}/{len(urban)} sin edificios cerca)")
         for r in results:
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
         done += len(results)
