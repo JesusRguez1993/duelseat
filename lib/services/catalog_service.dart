@@ -45,6 +45,7 @@ class CatalogService {
         kinds: [for (final c in (m['kinds'] as List? ?? const [])) c.toString()],
         count: (m['count'] as num?)?.toInt() ?? 0,
         names: (m['names'] as num?)?.toInt() ?? 0,
+        cities: m['cities'] != null,
       );
     } catch (_) {
       return null;
@@ -87,6 +88,45 @@ class CatalogService {
   }
 
   static final Map<String, Future<List<PlaceResult>>> _nameFiles = {};
+  static Future<List<CityResult>>? _cities;
+
+  /// Ciudades y pueblos del catálogo que empiezan por (o contienen) lo escrito.
+  static Future<List<CityResult>> searchCities(String query, {int limit = 8}) async {
+    final q = normalize(query);
+    if (q.length < 2) return const [];
+    final meta = await _getMeta();
+    if (meta == null || !meta.cities) return const [];
+    _cities ??= () async {
+      final res = await http
+          .get(Uri.parse('$_base/catalog/${meta.release}/cities.json'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) throw Exception('cities ${res.statusCode}');
+      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      return [
+        for (final c in (m['c'] as List))
+          if (c is List && c.length >= 4)
+            CityResult(c[0].toString(), (c[1] as num).toDouble(), (c[2] as num).toDouble(),
+                (c[3] as num).toInt(), normalize(c[0].toString())),
+      ];
+    }();
+    List<CityResult> all;
+    try {
+      all = await _cities!;
+    } catch (_) {
+      _cities = null;
+      return const [];
+    }
+    final starts = <CityResult>[], contains = <CityResult>[];
+    for (final c in all) {
+      if (c.key.startsWith(q)) {
+        starts.add(c);
+      } else if (c.key.contains(' $q') || (q.length >= 4 && c.key.contains(q))) {
+        contains.add(c);
+      }
+    }
+    // La lista ya viene de más a menos sitios.
+    return [...starts, ...contains].take(limit).toList();
+  }
 
   static const _stop = {
     'bar', 'bares', 'restaurante', 'restaurant', 'rest', 'cafe', 'cafeteria', 'the', 'los', 'las',
@@ -250,6 +290,7 @@ class _Meta {
   final List<String> kinds;
   final int count;
   final int names; // letras del índice de nombres (0 = no hay)
+  final bool cities;
   const _Meta({
     required this.release,
     required this.tile,
@@ -257,5 +298,17 @@ class _Meta {
     required this.kinds,
     required this.count,
     this.names = 0,
+    this.cities = false,
   });
+}
+
+
+/// Una ciudad o pueblo del catálogo (centro aproximado y nº de sitios).
+class CityResult {
+  final String name;
+  final double lat;
+  final double lng;
+  final int count;
+  final String key;
+  const CityResult(this.name, this.lat, this.lng, this.count, this.key);
 }

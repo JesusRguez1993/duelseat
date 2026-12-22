@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../services/metrics.dart';
 import '../services/sun_service.dart';
 import '../theme.dart';
+import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 
 const _madridCentro = LatLng(40.4168, -3.7038);
@@ -84,7 +85,8 @@ class _Row {
 /// Terrazas al sol: cuáles tienen sol a la hora que elijas y hasta cuándo.
 class TerracesScreen extends StatefulWidget {
   final LatLng? here;
-  const TerracesScreen({super.key, this.here});
+  final String? label;
+  const TerracesScreen({super.key, this.here, this.label});
 
   @override
   State<TerracesScreen> createState() => _TerracesScreenState();
@@ -93,6 +95,18 @@ class TerracesScreen extends StatefulWidget {
 class _TerracesScreenState extends State<TerracesScreen> {
   late LatLng _center = widget.here ?? _madridCentro;
   late bool _usingCentre = widget.here == null;
+  late String _label = widget.here == null ? 'Centro de Madrid' : (widget.label ?? 'Cerca de ti');
+
+  Future<void> _changePlace() async {
+    final p = await pickPlace(context, title: '¿Dónde buscas terraza?');
+    if (p == null || !mounted) return;
+    setState(() {
+      _center = p.at;
+      _label = p.label;
+      _usingCentre = false;
+      _data = SunService.around(_center.lat, _center.lng);
+    });
+  }
   late Future<List<Terrace>?> _data = SunService.around(_center.lat, _center.lng);
   int _dayOffset = 0;
   late double _minutes = _nowMinutes();
@@ -117,6 +131,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
   void _useCentre() => setState(() {
         _center = _madridCentro;
         _usingCentre = true;
+        _label = 'Centro de Madrid';
         _data = SunService.around(_center.lat, _center.lng);
       });
 
@@ -187,6 +202,14 @@ class _TerracesScreenState extends State<TerracesScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  avatar: const Icon(Icons.place_rounded, size: 18),
+                  label: Text('$_label · cambiar'),
+                  onPressed: _changePlace,
+                ),
+              ),
               if (snap.data!.isEmpty || _usingCentre)
                 Card(
                   color: AppColors.peachSoft,
@@ -196,7 +219,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
                         ? 'Mostrando el centro de Madrid'
                         : 'No tenemos terrazas con datos cerca de aquí'),
                     subtitle: Text(_usingCentre
-                        ? 'Activa la ubicación desde Inicio para ver las tuyas.'
+                        ? 'Pulsa "cambiar" para elegir tu ubicación u otro lugar.'
                         : 'Aún no hay terrazas registradas en esta zona (o es País Vasco o '
                             'Navarra, sin datos de edificios). Pulsa para ver el centro de Madrid.'),
                     onTap: _usingCentre ? null : _useCentre,

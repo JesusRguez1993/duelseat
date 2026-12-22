@@ -18,6 +18,7 @@ import 'my_restaurant_actions.dart';
 import '../widgets/terrace_info.dart';
 import '../widgets/closure_info.dart';
 import '../theme.dart';
+import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
 
@@ -436,6 +437,8 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
+  late LatLng _center = widget.here;
+  String _label = 'Cerca de ti';
   int _rings = 1;
   late Future<List<PlaceResult>?> _candidates = _loadCandidates();
   String? _cuisine;
@@ -444,7 +447,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   Map<String, Terrace> _sunMap = const {};
 
   void _loadSun() {
-    SunService.around(widget.here.lat, widget.here.lng, rings: _rings).then((l) {
+    SunService.around(_center.lat, _center.lng, rings: _rings).then((l) {
       if (mounted && l != null) setState(() => _sunMap = SunService.byPlace(l));
     });
   }
@@ -456,9 +459,21 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   }
 
   Future<List<PlaceResult>?> _loadCandidates() =>
-      CatalogService.around(widget.here.lat, widget.here.lng, rings: _rings);
+      CatalogService.around(_center.lat, _center.lng, rings: _rings);
 
   double get _maxKm => _rings == 1 ? 1.5 : 3;
+
+  Future<void> _changePlace() async {
+    final p = await pickPlace(context, title: '¿Dónde quieres explorar?');
+    if (p == null || !mounted) return;
+    setState(() {
+      _center = p.at;
+      _label = p.label;
+      _sunMap = const {};
+      _candidates = _loadCandidates();
+    });
+    _loadSun();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +484,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
           TextButton.icon(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => TerracesScreen(here: widget.here)),
+              MaterialPageRoute(builder: (_) => TerracesScreen(here: _center, label: _label)),
             ),
             icon: const Text('☀️'),
             label: const Text('Terrazas'),
@@ -511,8 +526,8 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
               candidates: _sunOnly
                   ? [for (final p in base) if (_sunMap[p.osmId]?.sunnyAt(now) ?? false) p]
                   : base,
-              lat: widget.here.lat,
-              lng: widget.here.lng,
+              lat: _center.lat,
+              lng: _center.lng,
               taste: tasteModel,
               mine: t.mine,
               hidden: t.hidden,
@@ -524,6 +539,15 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ActionChip(
+                    avatar: const Icon(Icons.place_rounded, size: 18),
+                    label: Text('$_label · cambiar'),
+                    onPressed: _changePlace,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -606,7 +630,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                     ),
                   ),
                 if (_cuisine == null && !_sunOnly)
-                  for (final (r, km) in wantNear(t.mine, widget.here.lat, widget.here.lng, _maxKm))
+                  for (final (r, km) in wantNear(t.mine, _center.lat, _center.lng, _maxKm))
                     _WantCard(r, km, terrace: _sunMap[r.osmId]),
                 Text('${list.length} sitios que aún no tienes guardados',
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),

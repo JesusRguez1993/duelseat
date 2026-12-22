@@ -402,8 +402,41 @@ big = sorted(names.items(), key=lambda kv: -len(kv[1]))[:5]
 rep(f"\nÍndice de nombres: {len(names)} archivos, {name_bytes/1e6:.1f} MB; los más grandes: "
     + ", ".join(f"{k} ({len(v)})" for k, v in big))
 
+# Ciudades y pueblos (sacados de los propios sitios del catálogo) para "Elegir lugar":
+# [nombre, lat, lng, nº de sitios]. Mismo nombre en sitios distintos = entradas distintas.
+import math
+groups = {}
+for recs in tiles.values():
+    for r in recs:
+        z = (r["z"] or "").strip()
+        if not z:
+            continue
+        key = "".join(words(z)) or z.lower()
+        clusters = groups.setdefault(key, [])
+        for c in clusters:
+            if abs(c["lat0"] - r["lat"]) < 0.25 and abs(c["lon0"] - r["lon"]) < 0.3:
+                c["lats"].append(r["lat"]); c["lons"].append(r["lon"]); c["names"][z] = c["names"].get(z, 0) + 1
+                break
+        else:
+            clusters.append({"lat0": r["lat"], "lon0": r["lon"], "lats": [r["lat"]], "lons": [r["lon"]],
+                             "names": {z: 1}})
+cities = []
+for clusters in groups.values():
+    for c in clusters:
+        n = len(c["lats"])
+        if n < 3:
+            continue
+        lats = sorted(c["lats"]); lons = sorted(c["lons"])
+        name = max(c["names"].items(), key=lambda kv: kv[1])[0]
+        cities.append([name, round(lats[n // 2], 5), round(lons[n // 2], 5), n])
+cities.sort(key=lambda c: -c[3])
+with open(f"{REL_DIR}/cities.json", "w", encoding="utf-8") as f:
+    json.dump({"v": 1, "c": cities}, f, ensure_ascii=False, separators=(",", ":"))
+rep(f"\nCiudades para elegir lugar: {len(cities)} (las más grandes: "
+    + ", ".join(f"{c[0]} {c[3]}" for c in cities[:5]) + ")")
+
 latest = {
-    "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles), "names": 3,
+    "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles), "names": 3, "cities": 1,
     "cats": cats, "kinds": kinds,
     "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website"],
     "built": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S") + "Z",
