@@ -45,11 +45,21 @@ def norm(s):
 _SAME_UTM = {3041: 25829, 3042: 25830, 3043: 25831}
 
 
+def _srs_of(node):
+    for n in [node, *node.iterancestors()]:
+        srs = n.get("srsName")
+        if srs:
+            m = re.search(r"(\d{4,5})\s*$", srs)
+            return int(m.group(1)) if m else None
+    return None
+
+
 def read_buildings(fileobj, tag="BuildingPart", target=None):
     """Lee edificios INSPIRE (Catastro: buildingpart.gml; catastros forales: Building).
     Altura: heightAboveGround (m) si viene; si no, plantas × 3,2 m + 1 m.
-    Devuelve (polígonos, alturas, epsg). Con target, todo pasa a ese EPSG (en metros)."""
-    polys, heights, epsg = [], [], None
+    El sistema de coordenadas se toma de cada polígono. Devuelve (polígonos, alturas, epsg);
+    con target (o si vienen en grados), todo pasa a ese EPSG en metros."""
+    polys, heights, srss = [], [], []
     for _, el in etree.iterparse(fileobj, events=("end",), tag=f"{{*}}{tag}", huge_tree=True):
         h = None
         for hag in el.iter("{*}heightAboveGround"):
@@ -70,14 +80,6 @@ def read_buildings(fileobj, tag="BuildingPart", target=None):
                 except (TypeError, ValueError):
                     pass
                 break
-        if epsg is None:
-            for node in el.iter():
-                srs = node.get("srsName")
-                if srs:
-                    m = re.search(r"(\d{4,5})\s*$", srs)
-                    if m:
-                        epsg = int(m.group(1))
-                    break
         if h:
             for ext in el.iter("{*}exterior"):
                 for pl in ext.iter("{*}posList"):
@@ -96,27 +98,37 @@ def read_buildings(fileobj, tag="BuildingPart", target=None):
                         v = v[:, ::-1]
                     elif 27 < v[0, 0] < 44.5 and -19 < v[0, 1] < 5:  # lat lon
                         v = v[:, ::-1]
-                    if len(v) >= 4:
+                    if len(v) >= 4 and np.isfinite(v).all():
                         polys.append(v)
                         heights.append(h)
+                        srs = _srs_of(pl)
+                        srs = _SAME_UTM.get(srs, srs)
+                        if srs is None and v[0, 0] > 1000:
+                            srs = 25830
+                        srss.append(srs or 4258)
                     break
         el.clear()
         while el.getprevious() is not None:
             del el.getparent()[0]
-    epsg = _SAME_UTM.get(epsg, epsg)
-    if polys and (epsg in (4258, 4326) or (target and epsg and epsg != target)):
+    if not polys:
+        return polys, np.array(heights), target
+    kinds = set(srss)
+    dst = target or (srss[0] if len(kinds) == 1 and srss[0] not in (4258, 4326) else 25830)
+    if kinds != {dst}:
         from pyproj import Transformer
-        dst = target or 25830
-        tr = Transformer.from_crs(f"EPSG:{epsg or 4258}", f"EPSG:{dst}", always_xy=True)
-        allv = np.concatenate(polys)
-        x, y = tr.transform(allv[:, 0], allv[:, 1])
-        allv = np.stack([x, y], axis=1)
-        out, i = [], 0
-        for p in polys:
-            out.append(allv[i:i + len(p)])
-            i += len(p)
-        polys, epsg = out, dst
-    return polys, np.array(heights), epsg
+        for k in kinds - {dst}:
+            idx = [i for i, s in enumerate(srss) if s == k]
+            tr = Transformer.from_crs(f"EPSG:{k}", f"EPSG:{dst}", always_xy=True)
+            allv = np.concatenate([polys[i] for i in idx])
+            x, y = tr.transform(allv[:, 0], allv[:, 1])
+            allv = np.stack([x, y], axis=1)
+            j = 0
+            for i in idx:
+                n = len(polys[i])
+                polys[i] = allv[j:j + n]
+                j += n
+    keep = [i for i, p in enumerate(polys) if np.isfinite(p).all()]
+    return [polys[i] for i in keep], np.array([heights[i] for i in keep]), dst
 
 
 # Catastros forales: dónde están sus edificios (INSPIRE, CC BY 4.0).
