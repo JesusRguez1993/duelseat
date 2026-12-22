@@ -8,4 +8,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: pip install lxml requests
-      - run: python tool/sun/diag_catastro.py ALICANT CARTAGENA GIJON XIXON VIGO JEREZ CASTELL ROLDAN TORRE PACHECO BENICASSIM BENICASIM VILA-REAL JEREZ MAO MAHON SAGUNT POLLEN 28079 28900 PALAMOS RIVAS
+      - run: python tool/sun/diag_foral.py
