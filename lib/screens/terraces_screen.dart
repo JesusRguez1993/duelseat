@@ -168,7 +168,8 @@ class _TerracesScreenState extends State<TerracesScreen> {
             if (_onlyConfirmed && t.unconfirmed) continue;
             final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
             if (km > 1.5) continue;
-            final iv = t.intervals(_day);
+            // Buscando sombra, cuentan también los árboles (en verano tienen hojas).
+            final iv = t.intervals(_day, trees: _shade);
             var (label, sunny) = sunSummary(iv, at);
             if (_shade) {
               if (!sunny) {
@@ -309,7 +310,8 @@ class _TerracesScreenState extends State<TerracesScreen> {
               const SizedBox(height: 12),
               Text(
                 'Cálculo aproximado con la altura de los edificios. Las sombrillas, toldos y estufas '
-                'salen del censo de Madrid; no tiene en cuenta árboles.\n${SunService.attribution}',
+                'salen del censo de Madrid. Los árboles (de OpenStreetMap) cuentan al buscar sombra.\n'
+                '${SunService.attribution}',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: outline),
               ),
@@ -452,7 +454,8 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
             const SizedBox(height: 8),
             Text(
               'Aproximado: usa la altura de los edificios del Catastro y la posición del sol. '
-              'No tiene en cuenta árboles ni toldos.',
+              '${t.hasTrees ? 'Hay árboles cerca: en verano pueden dar más sombra de la que se ve aquí. ' : ''}'
+              '${t.unconfirmed ? 'No sabemos si tiene terraza: es el sol que da en su puerta.' : ''}',
               style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline),
             ),
           ],

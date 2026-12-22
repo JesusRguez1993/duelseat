@@ -6,6 +6,7 @@ la sitúa delante de su fachada y calcula la elevación de los edificios en cada
 """
 import base64
 import json
+import math
 import multiprocessing as mp
 import os
 import sys
@@ -18,7 +19,7 @@ from pyproj import Proj, Transformer
 from shapely.geometry import Point
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sunlib import City, read_buildings  # noqa: E402
+from sunlib import H0, City, read_buildings  # noqa: E402
 
 UA = {"User-Agent": "DuelsEat/1.0 (github.com/JesusRguez1993/duelseat)"}
 prov = sys.argv[1]
@@ -38,9 +39,31 @@ def work(t):
     gamma = PROJ.get_factors(lon, lat).meridian_convergence
     hz = CITY.horizon(pt, gamma)
     b = np.clip(np.round(hz * 2), 0, 180).astype(np.uint8).tobytes()
-    r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact")}
-    r.update(lat=round(lat, 6), lon=round(lon, 6), hz=base64.b64encode(b).decode(), how=how)
+    tz = ""
+    if t.get("trees"):
+        th = tree_horizon(pt, gamma, t["trees"])
+        if th.max() > 0:
+            tz = base64.b64encode(np.clip(np.round(th * 2), 0, 180).astype(np.uint8).tobytes()).decode()
+    r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact", "trees")}
+    r.update(lat=round(lat, 6), lon=round(lon, 6), hz=base64.b64encode(b).decode(), how=how, tz=tz)
     return r
+
+
+def tree_horizon(pt, gamma, trees):
+    """Elevación de las copas de los árboles cercanos en cada grado de azimut verdadero."""
+    out = np.zeros(360)
+    for lon, lat, h, rad in trees:
+        x, y = FWD.transform(lon, lat)
+        dx, dy = x - pt.x, y - pt.y
+        d = math.hypot(dx, dy)
+        if d < 1.0 or d > 40 or h <= H0:
+            continue
+        az = (math.degrees(math.atan2(dx, dy)) + gamma) % 360
+        elev = math.degrees(math.atan2(h - H0, d))
+        half = math.degrees(math.atan2(rad, d))
+        for a in range(int(math.floor(az - half)), int(math.ceil(az + half)) + 1):
+            out[a % 360] = max(out[a % 360], elev)
+    return np.clip(out, 0, 89.5)
 
 
 def download(url, path):

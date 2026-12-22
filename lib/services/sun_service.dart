@@ -28,6 +28,9 @@ class Terrace {
   /// Sitio del catálogo sin terraza confirmada: es el sol que da en su puerta.
   final bool unconfirmed;
 
+  /// Copas de árboles cercanos (mismo formato que [horizon]); vacío si no hay.
+  final List<int> treeHorizon;
+
   const Terrace({
     required this.id,
     required this.name,
@@ -43,7 +46,16 @@ class Terrace {
     this.season = '',
     this.equipment = '',
     this.unconfirmed = false,
+    this.treeHorizon = const [],
   });
+
+  bool get hasTrees => treeHorizon.isNotEmpty;
+
+  /// Edificios + árboles (para buscar sombra en verano, cuando los árboles tienen hojas).
+  List<int> get _withTrees {
+    if (treeHorizon.length != horizon.length) return horizon;
+    return [for (var i = 0; i < horizon.length; i++) horizon[i] > treeHorizon[i] ? horizon[i] : treeHorizon[i]];
+  }
 
   bool get hasShade => equipment.contains('S') || equipment.contains('T') || equipment.contains('C');
 
@@ -54,6 +66,7 @@ class Terrace {
         if (equipment.contains('C')) '🏠 Cerramiento',
         if (equipment.contains('E')) '🔥 Estufas',
         if (equipment.contains('N')) '💦 Nebulizadores',
+        if (hasTrees) '🌳 Árboles cerca',
       ];
 
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
@@ -66,7 +79,8 @@ class Terrace {
 
   bool sunnyAt(DateTime t) => sun.sunnyAt(horizon, lat, lng, t);
 
-  List<(DateTime, DateTime)> intervals(DateTime day) => sun.sunIntervals(horizon, lat, lng, day);
+  List<(DateTime, DateTime)> intervals(DateTime day, {bool trees = false}) =>
+      sun.sunIntervals(trees && hasTrees ? _withTrees : horizon, lat, lng, day);
 }
 
 /// Datos de sol en terrazas (España), publicados como ficheros en Hosting por
@@ -134,6 +148,9 @@ class SunService {
                 season: r[11].toString(),
                 equipment: r.length > 12 ? r[12].toString() : '',
                 unconfirmed: r.length > 13 && r[13] == 1,
+                treeHorizon: r.length > 14 && r[14].toString().isNotEmpty
+                    ? base64Decode(r[14].toString())
+                    : const [],
               ),
         ];
       } catch (_) {

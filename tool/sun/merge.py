@@ -78,7 +78,7 @@ tiles = defaultdict(list)
 for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
         r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],
-        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0),
+        r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0), r.get("tz", ""),
     ])
 size = 0
 for k, v in tiles.items():
@@ -92,7 +92,7 @@ json.dump({
     "v": 1, "version": VERSION, "tile": TILE, "count": len(items), "city": "España",
     "sources": dict(srcs),
     "fields": ["id", "name", "lat", "lon", "horizon", "catalogId", "address", "tables",
-               "location", "closeWeek", "closeWeekend", "season", "equipment", "unconfirmed"],
+               "location", "closeWeek", "closeWeekend", "season", "equipment", "unconfirmed", "treeHorizon"],
     "attribution": attribution,
 }, open("out/sun/latest.json", "w", encoding="utf-8"), ensure_ascii=False)
 

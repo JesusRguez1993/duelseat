@@ -324,6 +324,45 @@ if os.environ.get("ALL_PLACES") == "1":
     rep(f"Catálogo: {len(cat_places):,} sitios más sin terraza confirmada ({dup:,} ya estaban como terraza)")
 
 all_t = terraces + osm_food + cat_places
+# ---------------------------------------------------------------- Árboles
+# Árboles de OpenStreetMap (natural=tree) a menos de ~35 m de cada sitio: dan sombra en
+# verano. Altura y copa si vienen en OSM; si no, 7 m de alto y 2,5 m de radio de copa.
+def meters(v, default):
+    try:
+        x = float(str(v).lower().replace("m", "").replace(",", ".").strip())
+        return x if 0.5 < x < 60 else default
+    except ValueError:
+        return default
+
+
+tree_pts, tree_info = [], []
+try:
+    osm_extract("n/natural=tree", "trees.geojsonseq", "point", attrs=False)
+    for line in open("trees.geojsonseq", encoding="utf-8"):
+        line = line.strip().lstrip("\x1e")
+        if not line:
+            continue
+        f = json.loads(line)
+        p = f.get("properties") or {}
+        lon, lat = f["geometry"]["coordinates"][:2]
+        h = meters(p.get("height"), 7.0)
+        r = meters(p.get("diameter_crown") or p.get("crown_diameter"), 5.0) / 2
+        tree_pts.append(Point(lon, lat))
+        tree_info.append([round(lon, 6), round(lat, 6), round(h, 1), round(r, 1)])
+    ttree = STRtree(tree_pts) if tree_pts else None
+    with_trees = 0
+    for t in all_t:
+        if ttree is None:
+            break
+        idx = ttree.query(Point(t["lon"], t["lat"]).buffer(0.0004))
+        if len(idx):
+            t["trees"] = [tree_info[int(i)] for i in idx[:40]]
+            with_trees += 1
+    rep(f"Árboles de OpenStreetMap: {len(tree_pts):,} · sitios con árboles cerca: {with_trees:,}")
+    del tree_pts
+except Exception as e:  # noqa: BLE001
+    rep(f"Árboles: ERROR {e}")
+
 skip = Counter()
 by_muni = defaultdict(list)
 for t in all_t:
