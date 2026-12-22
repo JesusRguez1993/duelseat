@@ -82,9 +82,16 @@ def read_buildings(fileobj, tag="BuildingPart", target=None):
             for ext in el.iter("{*}exterior"):
                 for pl in ext.iter("{*}posList"):
                     v = np.array(pl.text.split(), dtype=float)
-                    if len(v) % 2:
+                    dim = pl.get("srsDimension") or pl.get("dimension")
+                    if dim is None:
+                        for anc in pl.iterancestors():
+                            dim = anc.get("srsDimension")
+                            if dim:
+                                break
+                    dim = int(dim) if dim and str(dim).isdigit() else 2
+                    if len(v) % dim:
                         continue
-                    v = v.reshape(-1, 2)
+                    v = v.reshape(-1, dim)[:, :2]
                     if v[0, 0] > 1e6 > v[0, 1]:  # orden y x (norte primero)
                         v = v[:, ::-1]
                     elif 27 < v[0, 0] < 44.5 and -19 < v[0, 1] < 5:  # lat lon
@@ -129,9 +136,19 @@ class City:
 
     def __init__(self, polys, heights):
         self.shapes = []
-        for p in polys:
-            g = Polygon(p)
-            self.shapes.append(g if g.is_valid else g.buffer(0))
+        keep_p, keep_h = [], []
+        for p, h in zip(polys, heights):
+            try:
+                g = Polygon(p)
+                g = g if g.is_valid else g.buffer(0)
+                if g.is_empty or not np.isfinite(p).all():
+                    continue
+            except Exception:  # noqa: BLE001
+                continue
+            self.shapes.append(g)
+            keep_p.append(p)
+            keep_h.append(h)
+        polys, heights = keep_p, np.array(keep_h)
         self.tree = STRtree(self.shapes)
         self.heights = heights
         self.edges_a = [p[:-1] for p in polys]

@@ -33,27 +33,26 @@ PROJ = None
 
 
 def work(t):
-    x, y = FWD.transform(t["lon"], t["lat"])
-    pt, how = CITY.place(Point(x, y), t.get("ubic", ""), exact=t.get("exact", False))
-    lon, lat = BACK.transform(pt.x, pt.y)
-    gamma = PROJ.get_factors(lon, lat).meridian_convergence
+    """Se ejecuta en procesos hijos: solo shapely y numpy (pyproj se usa en el proceso
+    principal, antes y después, porque no es seguro tras un fork y puede bloquearse)."""
+    pt, how = CITY.place(Point(t["_x"], t["_y"]), t.get("ubic", ""), exact=t.get("exact", False))
+    gamma = t["_g"]
     hz = CITY.horizon(pt, gamma)
     b = np.clip(np.round(hz * 2), 0, 180).astype(np.uint8).tobytes()
     tz = ""
-    if t.get("trees"):
-        th = tree_horizon(pt, gamma, t["trees"])
+    if t.get("_tp"):
+        th = tree_horizon(pt, gamma, t["_tp"])
         if th.max() > 0:
             tz = base64.b64encode(np.clip(np.round(th * 2), 0, 180).astype(np.uint8).tobytes()).decode()
-    r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact", "trees")}
-    r.update(lat=round(lat, 6), lon=round(lon, 6), hz=base64.b64encode(b).decode(), how=how, tz=tz)
+    r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact", "trees", "_x", "_y", "_g", "_tp")}
+    r.update(_px=pt.x, _py=pt.y, hz=base64.b64encode(b).decode(), how=how, tz=tz)
     return r
 
 
 def tree_horizon(pt, gamma, trees):
-    """Elevación de las copas de los árboles cercanos en cada grado de azimut verdadero."""
+    """Elevación de las copas de los árboles cercanos (x, y ya proyectados) en cada grado."""
     out = np.zeros(360)
-    for lon, lat, h, rad in trees:
-        x, y = FWD.transform(lon, lat)
+    for x, y, h, rad in trees:
         dx, dy = x - pt.x, y - pt.y
         d = math.hypot(dx, dy)
         if d < 1.0 or d > 40 or h <= H0:
@@ -64,6 +63,35 @@ def tree_horizon(pt, gamma, trees):
         for a in range(int(math.floor(az - half)), int(math.ceil(az + half)) + 1):
             out[a % 360] = max(out[a % 360], elev)
     return np.clip(out, 0, 89.5)
+
+
+def prepare_points(ts):
+    """Proyecta en el proceso principal las terrazas y sus árboles (pyproj, en bloque)."""
+    lons = np.array([t["lon"] for t in ts]); lats = np.array([t["lat"] for t in ts])
+    xs, ys = FWD.transform(lons, lats)
+    gam = PROJ.get_factors(lons, lats).meridian_convergence
+    tl = [(i, tr) for i, t in enumerate(ts) for tr in (t.get("trees") or [])]
+    if tl:
+        tx, ty = FWD.transform(np.array([tr[0] for _, tr in tl]), np.array([tr[1] for _, tr in tl]))
+    out = []
+    for i, t in enumerate(ts):
+        u = dict(t)
+        u["_x"], u["_y"], u["_g"], u["_tp"] = float(xs[i]), float(ys[i]), float(np.atleast_1d(gam)[i]), []
+        out.append(u)
+    for k, (i, tr) in enumerate(tl):
+        out[i]["_tp"].append((float(tx[k]), float(ty[k]), tr[2], tr[3]))
+    return out
+
+
+def finish(results):
+    """Vuelve a lat/lon en el proceso principal."""
+    if not results:
+        return results
+    lon, lat = BACK.transform(np.array([r["_px"] for r in results]), np.array([r["_py"] for r in results]))
+    for r, lo, la in zip(results, lon, lat):
+        r.pop("_px"); r.pop("_py")
+        r["lat"], r["lon"] = round(float(la), 6), round(float(lo), 6)
+    return results
 
 
 def download(url, path):
@@ -145,12 +173,14 @@ def run(m, last):
         FWD = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
         BACK = Transformer.from_crs(f"EPSG:{epsg}", "EPSG:4326", always_xy=True)
         PROJ = Proj(f"EPSG:{epsg}")
-        ts = m["terraces"]
+        ts = prepare_points(m["terraces"])
         if len(ts) > 40:
             with mp.get_context("fork").Pool(os.cpu_count() or 2) as pool:
-                results = pool.map(work, ts, chunksize=20)
+                # Con tiempo máximo: si algo se bloquea, se reintenta al final en vez de colgarse.
+                results = pool.map_async(work, ts, chunksize=20).get(timeout=max(1200, len(ts) * 2))
         else:
             results = [work(t) for t in ts]
+        results = finish(results)
         urban = [r for r in results if not r.get("u")]  # en el campo es normal no tener edificios
         far = sum(1 for r in urban if r["how"] == "sin edificios cerca")
         if len(urban) >= 5 and far > 0.8 * len(urban):

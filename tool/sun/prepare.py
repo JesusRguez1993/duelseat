@@ -292,11 +292,12 @@ for line in open("admin.geojsonseq", encoding="utf-8"):
         g = shape(f["geometry"])
     except Exception:  # noqa: BLE001
         continue
-    munis.append({"ine": ine, "name": p.get("name", ""), "alt": p.get("name:es", "")})
+    own = {p[k] for k in ("name", "name:es", "name:ca", "name:gl", "name:eu", "official_name", "alt_name")
+           if p.get(k)}
+    munis.append({"ine": ine, "name": p.get("name", ""), "alt": p.get("name:es", ""), "area": g.area,
+                  "names": own})
     mgeom.append(g)
-    for k in ("name", "name:es", "name:ca", "name:gl", "name:eu", "official_name", "alt_name"):
-        if p.get(k):
-            allnames[ine].add(p[k])
+    allnames[ine] |= own
 mtree = STRtree(mgeom)
 rep(f"Municipios con código INE: {len(munis):,}")
 
@@ -376,13 +377,17 @@ for t in all_t:
     if len(hits) == 0:
         skip["fuera de España o sin municipio"] += 1
         continue
-    m = munis[int(hits[0])]
+    # Si hay varios (municipio y una pedanía con el mismo código), el más grande.
+    m = max((munis[int(h)] for h in hits), key=lambda x: x["area"])
     if t["src"] == "osm" and m["ine"] in census_cities:
         skip["OSM en ciudad con censo oficial"] += 1
         continue
     t["ine"] = m["ine"]
     by_muni[m["ine"]].append(t)
-names = {m["ine"]: m for m in munis}
+# Nombre "oficial" de cada código: el del polígono más grande con ese código.
+names = {}
+for m in sorted(munis, key=lambda x: x["area"]):
+    names[m["ine"]] = m
 for k, n in skip.most_common():
     rep(f"- descartadas: {k}: {n:,}")
 
@@ -424,38 +429,43 @@ def name_variants(*ss):
 
 def match(ine, entries):
     """Municipio de OSM → fichero del Catastro.
-    1) mismo código (el del Catastro coincide con el INE salvo en las capitales, que son PP900);
-    2) nombre: igual, contenido ("ALICANTE ALACANT" ⊇ "Alicante") o muy parecido sin espacios
-       (el Catastro cambia la ç por un espacio: "POLLEN A")."""
+    1) mismo código, si el nombre se parece (el del Catastro coincide con el INE salvo en
+       las capitales, que son PP900, y en algunas provincias);
+    2) todas las palabras del nombre del Catastro están en los nombres del municipio
+       ("ALICANTE ALACANT" ⊆ "Alacant / Alicante"), con un único candidato;
+    3) muy parecido sin espacios (el Catastro cambia la ç por un espacio: "POLLEN A").
+    Solo con los nombres del polígono principal de ese código."""
     import difflib
-    vs = name_variants(*allnames.get(ine, ()), names[ine]["name"], names[ine]["alt"])
-    # El código del Catastro no siempre es el del INE: solo vale si el nombre se parece.
-    for e in entries:
-        if e["code"] == ine:
+    main = names[ine]
+    own = main.get("names", set()) | {main["name"], main["alt"]}
+    for pool in (own,):  # los nombres de pedanías llevaban a otros municipios: no se usan
+        vs = name_variants(*pool)
+        union = set().union(*vs) if vs else set()
+        if not vs:
+            continue
+        for e in entries:
+            if e["code"] == ine:
+                ev = name_tokens(e["name"])
+                if ev & union or any(difflib.SequenceMatcher(
+                        None, "".join(sorted(v)), "".join(sorted(ev))).ratio() > 0.6 for v in vs):
+                    return e
+        full = [e for e in entries if name_tokens(e["name"]) and name_tokens(e["name"]) <= union]
+        if len(full) == 1:
+            return full[0]
+        if len(full) > 1:  # el que más palabras comparte
+            full.sort(key=lambda e: -len(name_tokens(e["name"])))
+            if len(name_tokens(full[0]["name"])) > len(name_tokens(full[1]["name"])):
+                return full[0]
+        best, best_s = None, 0.0
+        for e in entries:
             ev = name_tokens(e["name"])
-            if any(v & ev for v in vs) or any(
-                    difflib.SequenceMatcher(None, "".join(sorted(v)), "".join(sorted(ev))).ratio() > 0.6
-                    for v in vs):
-                return e
-    evs_of = {e["code"]: name_variants(e["name"]) + [name_tokens(e["name"])] for e in entries}
-    # 1) nombre igual
-    for e in entries:
-        if any(v == ev for ev in evs_of[e["code"]] for v in vs):
-            return e
-    # 2) contenido ("ALICANTE ALACANT" ⊇ "Alicante"), solo si hay un único candidato
-    subset = [e for e in entries
-              if any(v and v <= ev and max(len(w) for w in v) >= 4 for ev in evs_of[e["code"]] for v in vs)]
-    if len(subset) == 1:
-        return subset[0]
-    # 3) muy parecido sin espacios ("POLLEN A" ~ "Pollença")
-    best, best_s = None, 0.0
-    for e in subset or entries:
-        for ev in evs_of[e["code"]]:
             for v in vs:
                 s = difflib.SequenceMatcher(None, "".join(sorted(v)), "".join(sorted(ev))).ratio()
                 if s > best_s:
                     best, best_s = e, s
-    return best if best_s >= 0.86 else None
+        if best_s >= 0.86:
+            return best
+    return None
 
 
 def guess(prov, ine):
@@ -468,9 +478,10 @@ def guess(prov, ine):
             url = (f"https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/{prov}/{ine}-"
                    f"{requests.utils.quote(up)}/A.ES.SDGC.BU.{ine}.zip")
             try:
-                r = requests.head(url, headers=UA, timeout=30, allow_redirects=True)
-                if r.status_code == 200:
-                    return {"code": ine, "name": up, "zip": url}
+                # Debe ser un zip de verdad (el Catastro responde 200 con una página de error).
+                with requests.get(url, headers=UA, timeout=(20, 60), stream=True) as r:
+                    if r.status_code == 200 and next(r.iter_content(4), b"")[:2] == b"PK":
+                        return {"code": ine, "name": up, "zip": url}
             except Exception:  # noqa: BLE001
                 pass
     return None
