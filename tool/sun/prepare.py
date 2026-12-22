@@ -479,7 +479,10 @@ for prov in sorted({ine[:2] for ine in by_muni}):
     stats[prov]["terrazas"] = n
     stats[prov]["sin confirmar"] = sum(1 for i in munis_p for t in by_muni[i] if t.get("u"))
     if prov in NO_CATASTRO:
-        stats[prov]["sin catastro"] = n
+        # Catastro foral: un único bloque con toda la provincia (compute.py baja sus edificios).
+        plan[prov].append({"code": prov, "name": PROVINCES.get(prov, prov), "zip": "", "ine": "",
+                           "foral": prov, "terraces": [t for i in munis_p for t in by_muni[i]]})
+        stats[prov]["a calcular"] += n
         continue
     plinks = [l for l in main_links if re.search(rf"atom_{prov}\.xml$", l)]
     if not plinks:

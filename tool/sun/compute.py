@@ -19,7 +19,7 @@ from pyproj import Proj, Transformer
 from shapely.geometry import Point
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sunlib import H0, City, read_buildings  # noqa: E402
+from sunlib import FORAL, H0, City, read_buildings  # noqa: E402
 
 UA = {"User-Agent": "DuelsEat/1.0 (github.com/JesusRguez1993/duelseat)"}
 prov = sys.argv[1]
@@ -91,17 +91,49 @@ done = 0
 failed = []
 
 
+def foral_buildings(prov):
+    """Todos los edificios de una provincia con catastro foral, en EPSG:25830."""
+    from lxml import etree
+    cfg = FORAL[prov]
+    zips = list(cfg.get("zips", []))
+    if "feed" in cfg:
+        r = requests.get(cfg["feed"], headers=UA, timeout=(20, 300))
+        r.raise_for_status()
+        for l in etree.fromstring(r.content).iter("{*}link"):
+            h = l.get("href") or ""
+            if h.lower().endswith(".zip") and h not in zips:
+                zips.append(h)
+    polys, heights = [], []
+    for i, url in enumerate(zips):
+        path = f"foral_{prov}_{i}.zip"
+        download(url, path)
+        zf = zipfile.ZipFile(path)
+        for n in zf.namelist():
+            if not n.lower().endswith(".gml") or (cfg.get("only") and n != cfg["only"]):
+                continue
+            with zf.open(n) as f:
+                p, h, _ = read_buildings(f, tag="Building", target=25830)
+            polys += p
+            heights += list(h)
+        os.remove(path)
+    print(f"Catastro foral {prov}: {len(zips)} ficheros, {len(polys):,} edificios", flush=True)
+    return polys, np.array(heights), 25830
+
+
 def run(m, last):
     global CITY, FWD, BACK, PROJ, done
     try:
-        path = f"bu_{m['code']}.zip"
-        download(m["zip"], path)
-        zf = zipfile.ZipFile(path)
-        part = next(n for n in zf.namelist() if "buildingpart" in n.lower() and n.lower().endswith(".gml"))
-        with zf.open(part) as f:
-            polys, heights, epsg = read_buildings(f)
-        if path != m["zip"]:
-            os.remove(path)
+        if m.get("foral"):
+            polys, heights, epsg = foral_buildings(m["foral"])
+        else:
+            path = f"bu_{m['code']}.zip"
+            download(m["zip"], path)
+            zf = zipfile.ZipFile(path)
+            part = next(n for n in zf.namelist() if "buildingpart" in n.lower() and n.lower().endswith(".gml"))
+            with zf.open(part) as f:
+                polys, heights, epsg = read_buildings(f)
+            if path != m["zip"]:
+                os.remove(path)
         if not polys:
             raise RuntimeError("sin edificios con plantas")
         epsg = epsg or 25830

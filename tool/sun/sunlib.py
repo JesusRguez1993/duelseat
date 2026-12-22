@@ -41,23 +41,35 @@ def norm(s):
 
 # --------------------------------------------------------------- Edificios
 
-def read_buildings(fileobj):
-    """Lee buildingpart.gml del Catastro. Devuelve (polígonos, alturas, epsg)."""
+# EPSG con los ejes norte-este (UTM ETRS89 "oficial") → su equivalente este-norte.
+_SAME_UTM = {3041: 25829, 3042: 25830, 3043: 25831}
+
+
+def read_buildings(fileobj, tag="BuildingPart", target=None):
+    """Lee edificios INSPIRE (Catastro: buildingpart.gml; catastros forales: Building).
+    Altura: heightAboveGround (m) si viene; si no, plantas × 3,2 m + 1 m.
+    Devuelve (polígonos, alturas, epsg). Con target, todo pasa a ese EPSG (en metros)."""
     polys, heights, epsg = [], [], None
-    for _, el in etree.iterparse(fileobj, events=("end",), tag="{*}BuildingPart"):
-        floors = None
-        for fl in el.iter("{*}numberOfFloorsAboveGround"):
-            try:
-                floors = int(float(fl.text))
-            except (TypeError, ValueError):
-                pass
+    for _, el in etree.iterparse(fileobj, events=("end",), tag=f"{{*}}{tag}", huge_tree=True):
+        h = None
+        for hag in el.iter("{*}heightAboveGround"):
+            for v in hag.iter("{*}value"):
+                try:
+                    x = float(v.text)
+                    if 1.5 < x < 400:
+                        h = x + 0.5
+                except (TypeError, ValueError):
+                    pass
             break
-        pos = None
-        for ext in el.iter("{*}exterior"):
-            for pl in ext.iter("{*}posList"):
-                pos = pl.text
+        if h is None:
+            for fl in el.iter("{*}numberOfFloorsAboveGround"):
+                try:
+                    floors = int(float(fl.text))
+                    if floors > 0:
+                        h = floors * FLOOR_H + ROOF_EXTRA
+                except (TypeError, ValueError):
+                    pass
                 break
-            break
         if epsg is None:
             for node in el.iter():
                 srs = node.get("srsName")
@@ -66,17 +78,50 @@ def read_buildings(fileobj):
                     if m:
                         epsg = int(m.group(1))
                     break
-        if floors and floors > 0 and pos:
-            v = np.array(pos.split(), dtype=float).reshape(-1, 2)
-            if v[0, 0] > 1e6 > v[0, 1]:  # orden y x
-                v = v[:, ::-1]
-            if len(v) >= 4:
-                polys.append(v)
-                heights.append(floors * FLOOR_H + ROOF_EXTRA)
+        if h:
+            for ext in el.iter("{*}exterior"):
+                for pl in ext.iter("{*}posList"):
+                    v = np.array(pl.text.split(), dtype=float)
+                    if len(v) % 2:
+                        continue
+                    v = v.reshape(-1, 2)
+                    if v[0, 0] > 1e6 > v[0, 1]:  # orden y x (norte primero)
+                        v = v[:, ::-1]
+                    elif 27 < v[0, 0] < 44.5 and -19 < v[0, 1] < 5:  # lat lon
+                        v = v[:, ::-1]
+                    if len(v) >= 4:
+                        polys.append(v)
+                        heights.append(h)
+                    break
         el.clear()
         while el.getprevious() is not None:
             del el.getparent()[0]
+    epsg = _SAME_UTM.get(epsg, epsg)
+    if polys and (epsg in (4258, 4326) or (target and epsg and epsg != target)):
+        from pyproj import Transformer
+        dst = target or 25830
+        tr = Transformer.from_crs(f"EPSG:{epsg or 4258}", f"EPSG:{dst}", always_xy=True)
+        allv = np.concatenate(polys)
+        x, y = tr.transform(allv[:, 0], allv[:, 1])
+        allv = np.stack([x, y], axis=1)
+        out, i = [], 0
+        for p in polys:
+            out.append(allv[i:i + len(p)])
+            i += len(p)
+        polys, epsg = out, dst
     return polys, np.array(heights), epsg
+
+
+# Catastros forales: dónde están sus edificios (INSPIRE, CC BY 4.0).
+FORAL = {
+    "31": {"feed": "https://filescartografia.navarra.es/2_CARTOGRAFIA_TEMATICA/2_7_CATASTRO/"
+                   "2_7_3_INSPIRE_ATOM/2_7_3_2_BU/Buildings_ServiceATOM_Navarra.xml"},
+    "20": {"zips": ["https://b5m.gipuzkoa.eus/inspire/download/GML/ES.GFA.BU.zip"], "only": "ES.GFA.BU.gml"},
+    "48": {"feed": "https://apli.bizkaia.eus/apps/Danok/INSPIRE/buildings.xml"},
+    "01": {"zips": ["https://geo.araba.eus/deskargak/INSPIRE/BU/GML/25830/BU_25830_GML.zip"]},
+}
+FORAL_NAMES = {"31": "Registro de la Riqueza Territorial de Navarra", "20": "Diputación Foral de Gipuzkoa",
+               "48": "Diputación Foral de Bizkaia", "01": "Diputación Foral de Álava"}
 
 
 class City:

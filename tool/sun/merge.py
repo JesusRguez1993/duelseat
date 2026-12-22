@@ -87,7 +87,8 @@ for k, v in tiles.items():
     open(f"{base}/{k}.json", "w", encoding="utf-8").write(s)
 srcs = Counter(r["src"] for r in items)
 attribution = ("Terrazas: Ayuntamiento de Madrid y Ajuntament de Barcelona (CC BY 4.0), "
-               "© colaboradores de OpenStreetMap (ODbL) · Edificios: Dirección General del Catastro")
+               "© colaboradores de OpenStreetMap (ODbL) · Edificios: Dirección General del Catastro, "
+               "Gobierno de Navarra y Diputaciones Forales de Álava, Bizkaia y Gipuzkoa (CC BY 4.0)")
 json.dump({
     "v": 1, "version": VERSION, "tile": TILE, "count": len(items), "city": "España",
     "sources": dict(srcs),
@@ -112,7 +113,7 @@ for code in sorted(PROVINCES):
     L.append(f"| {PROVINCES[code]} | {s['terrazas']:,} | {s['sin confirmar']:,} | {s['calculadas']:,} | {s['sin catastro']:,} | "
              f"{s['municipio sin enlazar']:,} | {s['error de cálculo'] + s['sin índice provincial']:,} |")
 L.append("\n## No calculadas\n")
-L.append("Sin Catastro estatal (catastro foral): " + ", ".join(NO_CATASTRO.values()))
+L.append("Catastro foral (País Vasco y Navarra): " + ", ".join(NO_CATASTRO.values()) + " — edificios de sus servicios INSPIRE")
 L.append(f"\nMunicipios sin enlazar con el Catastro ({len(P['unmatched'])}): " + "; ".join(P["unmatched"][:200]))
 L.append(f"\nErrores de cálculo ({len(errors)}): " + "; ".join(f"{e['muni']} ({e['n']}): {e['error']}" for e in errors[:100]))
 hows = Counter(r["how"] for r in items)
