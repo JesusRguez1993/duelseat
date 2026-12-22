@@ -19,6 +19,10 @@ for prov in ["03", "29", "30", "33", "36", "12", "11", "46", "07", "28", "17"]:
         if m:
             ents.append((m.group(1), requests.utils.unquote(m.group(2))))
     print(f"== {prov}: {len(ents)} municipios; ejemplo enlace: {ls[5] if len(ls) > 5 else ls}")
+    bad = [l for l in ls if l.endswith('.zip') and not re.search(r"/(\d{5})-([^/]+)/[^/]+\.zip$", l)]
+    print(f"   enlaces .zip que no encajan: {len(bad)}", bad[:6])
+    codes = sorted(c for c, _ in ents)
+    print("   códigos:", " ".join(codes))
     for c, n in ents:
         if any(w.lower() in n.lower() for w in want) or c in want:
             print("  ", c, n)
