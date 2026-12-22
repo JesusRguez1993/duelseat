@@ -74,11 +74,15 @@ def download(url, path):
     for attempt in range(4):
         try:
             # Conectar rápido o fallar (el Catastro a veces no responde); leer con calma.
-            with requests.get(url, headers=UA, timeout=(20, 600), stream=True) as r:
+            with requests.get(url, headers=UA, timeout=(20, 120), stream=True) as r:
                 r.raise_for_status()
+                start = time.time()
                 with open(path, "wb") as f:
-                    for chunk in r.iter_content(1 << 22):
+                    for chunk in r.iter_content(1 << 20):
                         f.write(chunk)
+                        # Una descarga que se arrastra (bytes a cuentagotas) no se queda horas.
+                        if time.time() - start > 900:
+                            raise TimeoutError("descarga demasiado lenta (más de 15 min)")
             return
         except Exception:  # noqa: BLE001
             if attempt == 3:
@@ -156,7 +160,7 @@ def run(m, last):
         for r in results:
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
         done += len(results)
-        print(f"{m['name']}: {len(results)} terrazas · {len(polys):,} edificios · "
+        print(f"{m['name']}: {len(results)} sitios · {len(polys):,} edificios · "
               f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
     except Exception as e:  # noqa: BLE001
         if not last:
