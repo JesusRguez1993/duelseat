@@ -422,7 +422,19 @@ for recs in tiles.values():
                              "names": {z: 1}})
 cities = []
 for clusters in groups.values():
-    for c in clusters:
+    # Une grupos del mismo nombre que han quedado partidos (ciudades grandes).
+    merged = []
+    for c in sorted(clusters, key=lambda c: -len(c["lats"])):
+        mlat = sorted(c["lats"])[len(c["lats"]) // 2]; mlon = sorted(c["lons"])[len(c["lons"]) // 2]
+        for m in merged:
+            if abs(m["mlat"] - mlat) < 0.3 and abs(m["mlon"] - mlon) < 0.4:
+                m["lats"] += c["lats"]; m["lons"] += c["lons"]
+                for k, v in c["names"].items():
+                    m["names"][k] = m["names"].get(k, 0) + v
+                break
+        else:
+            merged.append({**c, "mlat": mlat, "mlon": mlon})
+    for c in merged:
         n = len(c["lats"])
         if n < 3:
             continue
