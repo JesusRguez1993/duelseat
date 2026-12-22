@@ -1,0 +1,11 @@
+name: diag
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install lxml requests
+      - run: python tool/sun/diag_catastro.py ALICANT ALACANT ELX ELCHE ALCOI MALAGA CARTAGENA GIJON XIXON VIGO BENICASSIM BENICASIM VILA-REAL JEREZ MAO MAHON SAGUNT POLLEN 28079 28900 PALAMOS RIVAS
