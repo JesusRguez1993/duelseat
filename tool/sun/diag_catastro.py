@@ -24,5 +24,5 @@ for prov in ["03", "29", "30", "33", "36", "12", "11", "46", "07", "28", "17"]:
     codes = sorted(c for c, _ in ents)
     print("   códigos:", " ".join(codes))
     for c, n in ents:
-        if any(w.lower() in n.lower() for w in want) or c in want:
+        if any(w.lower() in n.lower() for w in want) or c in want or c.endswith("900"):
             print("  ", c, n)
