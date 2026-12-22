@@ -173,20 +173,23 @@ def wfs_buildings(ts):
     xs, ys = tr.transform(np.array([t["lon"] for t in ts]), np.array([t["lat"] for t in ts]))
     cells = sorted({(int(x // 500), int(y // 500)) for x, y in zip(xs, ys)})
     polys, heights = [], []
+    t_start = time.time()
     for cx, cy in cells:
+        if time.time() - t_start > 1500:
+            raise TimeoutError(f"WFS demasiado lento ({len(cells)} zonas)")
         bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
         url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
                f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
-        for attempt in range(5):
+        for attempt in range(3):
             try:
-                r = requests.get(url, headers=UA, timeout=(20, 300))
+                r = requests.get(url, headers=UA, timeout=(15, 90))
                 r.raise_for_status()
                 p, h, _ = read_buildings(io.BytesIO(r.content), target=epsg)
                 polys += p
                 heights += list(h)
                 break
             except Exception:  # noqa: BLE001
-                if attempt == 4:
+                if attempt == 2:
                     raise
                 time.sleep(5 * (attempt + 1))
     print(f"WFS: {len(cells)} zonas, {len(polys):,} edificios", flush=True)
