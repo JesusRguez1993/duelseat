@@ -422,19 +422,31 @@ def match(ine, entries):
     2) nombre: igual, contenido ("ALICANTE ALACANT" ⊇ "Alicante") o muy parecido sin espacios
        (el Catastro cambia la ç por un espacio: "POLLEN A")."""
     import difflib
+    vs = name_variants(*allnames.get(ine, ()), names[ine]["name"], names[ine]["alt"])
+    # El código del Catastro no siempre es el del INE: solo vale si el nombre se parece.
     for e in entries:
         if e["code"] == ine:
-            return e
-    vs = name_variants(*allnames.get(ine, ()), names[ine]["name"], names[ine]["alt"])
-    best, best_s = None, 0.0
+            ev = name_tokens(e["name"])
+            if any(v & ev for v in vs) or any(
+                    difflib.SequenceMatcher(None, "".join(sorted(v)), "".join(sorted(ev))).ratio() > 0.6
+                    for v in vs):
+                return e
+    evs_of = {e["code"]: name_variants(e["name"]) + [name_tokens(e["name"])] for e in entries}
+    # 1) nombre igual
     for e in entries:
-        evs = name_variants(e["name"]) + [name_tokens(e["name"])]
-        for ev in evs:
+        if any(v == ev for ev in evs_of[e["code"]] for v in vs):
+            return e
+    # 2) contenido ("ALICANTE ALACANT" ⊇ "Alicante"), solo si hay un único candidato
+    subset = [e for e in entries
+              if any(v and v <= ev and max(len(w) for w in v) >= 4 for ev in evs_of[e["code"]] for v in vs)]
+    if len(subset) == 1:
+        return subset[0]
+    # 3) muy parecido sin espacios ("POLLEN A" ~ "Pollença")
+    best, best_s = None, 0.0
+    for e in subset or entries:
+        for ev in evs_of[e["code"]]:
             for v in vs:
-                if v == ev or (v and v <= ev and max(len(w) for w in v) >= 4):
-                    return e
-                a, b = "".join(sorted(v)), "".join(sorted(ev))
-                s = difflib.SequenceMatcher(None, a, b).ratio()
+                s = difflib.SequenceMatcher(None, "".join(sorted(v)), "".join(sorted(ev))).ratio()
                 if s > best_s:
                     best, best_s = e, s
     return best if best_s >= 0.86 else None
