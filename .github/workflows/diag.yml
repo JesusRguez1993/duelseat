@@ -8,4 +8,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: pip install lxml requests
-      - run: python tool/sun/diag_foral.py
+      - run: pip install pyproj numpy shapely && python tool/sun/diag_wfs.py
