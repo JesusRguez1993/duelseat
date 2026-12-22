@@ -135,7 +135,7 @@ for code in sorted(PROVINCES):
              f"{s['municipio sin enlazar']:,} | {s['error de cálculo'] + s['sin índice provincial']:,} |")
 L.append("\n## No calculadas\n")
 L.append("Catastro foral (País Vasco y Navarra): " + ", ".join(NO_CATASTRO.values()) + " — edificios de sus servicios INSPIRE")
-L.append(f"\nMunicipios sin enlazar con el Catastro ({len(P['unmatched'])}): " + "; ".join(P["unmatched"][:200]))
+L.append(f"\nMunicipios sin fichero de descarga del Catastro, calculados por zonas ({len(P['unmatched'])}): " + "; ".join(P["unmatched"][:200]))
 L.append(f"\nErrores de cálculo ({len(errors)}): " + "; ".join(f"{e['muni']} ({e['n']}): {e['error']}" for e in errors[:100]))
 hows = Counter(r["how"] for r in items)
 L.append(f"\nEn esquina (se calculan las dos fachadas): {sum(1 for r in items if r.get('hz2')):,}")

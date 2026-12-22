@@ -163,11 +163,43 @@ def foral_buildings(prov):
     return polys, np.array(heights), 25830
 
 
+def wfs_buildings(ts):
+    """Edificios alrededor de las terrazas, por cuadrados de 500 m (+300 m de margen),
+    con el WFS de edificios del Catastro (para municipios sin fichero de descarga)."""
+    import io
+    lon0 = float(np.mean([t["lon"] for t in ts]))
+    epsg = 25829 if lon0 < -6 else (25831 if lon0 > 0 else 25830)
+    tr = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
+    xs, ys = tr.transform(np.array([t["lon"] for t in ts]), np.array([t["lat"] for t in ts]))
+    cells = sorted({(int(x // 500), int(y // 500)) for x, y in zip(xs, ys)})
+    polys, heights = [], []
+    for cx, cy in cells:
+        bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
+        url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
+               f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
+        for attempt in range(5):
+            try:
+                r = requests.get(url, headers=UA, timeout=(20, 300))
+                r.raise_for_status()
+                p, h, _ = read_buildings(io.BytesIO(r.content), target=epsg)
+                polys += p
+                heights += list(h)
+                break
+            except Exception:  # noqa: BLE001
+                if attempt == 4:
+                    raise
+                time.sleep(5 * (attempt + 1))
+    print(f"WFS: {len(cells)} zonas, {len(polys):,} edificios", flush=True)
+    return polys, np.array(heights), epsg
+
+
 def run(m, last):
     global CITY, FWD, BACK, PROJ, done
     try:
         if m.get("foral"):
             polys, heights, epsg = foral_buildings(m["foral"])
+        elif m.get("wfs"):
+            polys, heights, epsg = wfs_buildings(m["terraces"])
         else:
             path = f"bu_{m['code']}.zip"
             download(m["zip"], path)
@@ -197,6 +229,10 @@ def run(m, last):
         if len(urban) >= 5 and far > 0.8 * len(urban):
             # Casi ningún sitio tiene edificios alrededor: el fichero del Catastro no es de
             # este municipio (emparejamiento erróneo). Mejor sin dato que con uno falso.
+            if not m.get("wfs") and not m.get("foral"):
+                # El fichero no era de este municipio: se repite por zonas con el WFS.
+                print(f"{m['name']}: edificios de otro municipio, se repite por zonas", flush=True)
+                return run({**m, "wfs": True}, last)
             raise RuntimeError(f"edificios de otro municipio ({far}/{len(urban)} sin edificios cerca)")
         for r in results:
             out.write(json.dumps(r, ensure_ascii=False) + "\n")

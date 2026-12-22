@@ -415,13 +415,11 @@ def match(ine, entries):
         union = set().union(*vs) if vs else set()
         if not vs:
             continue
-        for e in entries:
-            if e["code"] == ine:
-                ev = name_tokens(e["name"])
-                if ev & union or any(difflib.SequenceMatcher(
-                        None, "".join(sorted(v)), "".join(sorted(ev))).ratio() > 0.6 for v in vs):
-                    return e
-        full = [e for e in entries if name_tokens(e["name"]) and name_tokens(e["name"]) <= union]
+        # (El código del Catastro no coincide con el del INE en muchas provincias: no se usa.)
+        # Todas las palabras del Catastro están en el nombre, y alguna variante completa del
+        # nombre está en el del Catastro ("San Bartolomé de Tirajana" ≠ "SAN BARTOLOME").
+        full = [e for e in entries if name_tokens(e["name"]) and name_tokens(e["name"]) <= union
+                and any(v <= name_tokens(e["name"]) for v in vs)]
         if len(full) == 1:
             return full[0]
         if len(full) > 1:  # el que más palabras comparte
@@ -490,8 +488,11 @@ for prov in sorted({ine[:2] for ine in by_muni}):
     for ine in munis_p:
         e = match(ine, entries) or guess(prov, ine)
         if e is None:
-            unmatched.append(f"{names[ine]['name']} ({PROVINCES.get(prov, prov)}, {len(by_muni[ine])})")
-            stats[prov]["municipio sin enlazar"] += len(by_muni[ine])
+            # Sin fichero del municipio: edificios por zonas con el WFS del Catastro.
+            plan[prov].append({"code": ine, "name": names[ine]["name"], "zip": "", "ine": ine,
+                               "wfs": True, "terraces": by_muni[ine]})
+            stats[prov]["a calcular"] += len(by_muni[ine])
+            unmatched.append(f"{names[ine]['name']} ({PROVINCES.get(prov, prov)}, {len(by_muni[ine])}) → por zonas")
             continue
         plan[prov].append({"code": e["code"], "name": e["name"], "zip": e["zip"], "ine": ine,
                            "terraces": by_muni[ine]})
