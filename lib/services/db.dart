@@ -90,9 +90,40 @@ class Db {
   }
 
   static Future<void> saveProfile(UserProfile p) async {
-    await userRef(p.uid).set(p.toMap(), SetOptions(merge: true));
+    // El alias es único: así se puede buscar a alguien por su alias exacto sin poder
+    // listar a los demás usuarios.
+    final key = aliasKey(p.alias);
+    final idx = await fs.collection('aliasIndex').doc(key).get();
+    final owner = idx.data()?['uid'] as String?;
+    if (owner != null && owner != p.uid) throw const AliasTaken();
+    final before = (await userRef(p.uid).get()).data()?['aliasLower'] as String?;
+    await userRef(p.uid).set({...p.toMap(), 'aliasLower': key}, SetOptions(merge: true));
     ProfileCache.invalidate(p.uid);
+    if (owner == null) await fs.collection('aliasIndex').doc(key).set({'uid': p.uid});
+    if (before != null && before != key) {
+      try {
+        final old = await fs.collection('aliasIndex').doc(before).get();
+        if (old.data()?['uid'] == p.uid) await old.reference.delete();
+      } catch (_) {}
+    }
     await syncEmailIndex();
+  }
+
+  /// Alias en minúsculas, sin "@" delante ni barras (vale como id de documento).
+  static String aliasKey(String alias) =>
+      alias.trim().toLowerCase().replaceFirst(RegExp(r'^@+'), '').replaceAll('/', '_');
+
+  /// Apunta tu alias en el índice si está libre (perfiles de versiones anteriores).
+  static Future<void> syncAliasIndex(UserProfile p) async {
+    try {
+      final key = aliasKey(p.alias);
+      if (key.isEmpty) return;
+      final ref = fs.collection('aliasIndex').doc(key);
+      final idx = await ref.get();
+      if (!idx.exists) await ref.set({'uid': p.uid});
+    } catch (_) {
+      // No es crítico: si otro ya tiene ese alias, solo te encontrarán por email.
+    }
   }
 
   /// Permite que otros te encuentren escribiendo tu email exacto
@@ -111,9 +142,9 @@ class Db {
   static Future<void> ensureSearchFields(UserProfile p) async {
     final d = await userRef(p.uid).get();
     if (d.data()?['aliasLower'] == null) {
-      await userRef(p.uid)
-          .set({'aliasLower': p.alias.trim().toLowerCase()}, SetOptions(merge: true));
+      await userRef(p.uid).set({'aliasLower': aliasKey(p.alias)}, SetOptions(merge: true));
     }
+    await syncAliasIndex(p);
     await syncEmailIndex();
   }
 
@@ -245,28 +276,18 @@ class Db {
       .snapshots()
       .map((s) => s.docs.map((d) => Friendship.fromDoc(d, uid)).toList());
 
-  /// Busca por alias (empieza por…) o por email exacto.
+  /// Busca a una persona por su alias exacto o su email completo. Sin sugerencias:
+  /// así nadie puede ir viendo quién está en la app.
   static Future<List<UserProfile>> searchUsers(String raw) async {
     final q = raw.trim().toLowerCase();
     if (q.length < 2) return const [];
     final me = uid;
-    if (q.contains('@')) {
-      final idx = await fs.collection('emailIndex').doc(q).get();
-      final other = idx.data()?['uid'] as String?;
-      if (other == null || other == me) return const [];
-      final p = await getProfile(other);
-      return p == null ? const [] : [p];
-    }
-    final s = await fs
-        .collection('users')
-        .where('aliasLower', isGreaterThanOrEqualTo: q)
-        .where('aliasLower', isLessThan: '$q\uf8ff')
-        .limit(15)
-        .get();
-    return s.docs
-        .where((d) => d.id != me)
-        .map((d) => UserProfile.fromDoc(d))
-        .toList();
+    final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(q);
+    final idx = await fs.collection(isEmail ? 'emailIndex' : 'aliasIndex').doc(isEmail ? q : aliasKey(q)).get();
+    final other = idx.data()?['uid'] as String?;
+    if (other == null || other == me) return const [];
+    final p = await getProfile(other);
+    return p == null ? const [] : [p];
   }
 
   static Future<void> sendFriendRequest(String other) async {
@@ -733,4 +754,12 @@ class ProfileCache {
       _cache.putIfAbsent(uid, () => Db.getProfile(uid).catchError((_) => null));
 
   static void invalidate(String uid) => _cache.remove(uid);
+}
+
+
+/// El alias elegido ya lo tiene otra persona.
+class AliasTaken implements Exception {
+  const AliasTaken();
+  @override
+  String toString() => 'Ese alias ya lo usa otra persona. Elige otro.';
 }

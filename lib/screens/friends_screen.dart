@@ -241,9 +241,16 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
     super.dispose();
   }
 
+  // Sin autocompletar: solo se busca al pulsar Buscar (alias exacto o email completo),
+  // para que nadie pueda ir viendo quién está en la app.
   void _onChanged(String v) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () => _search(v));
+    if (_results != null || _error != null) {
+      setState(() {
+        _results = null;
+        _error = null;
+      });
+    }
   }
 
   Future<void> _search(String v) async {
@@ -285,9 +292,10 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                     autofocus: true,
                     onChanged: _onChanged,
                     onSubmitted: _search,
+                    textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      labelText: 'Alias o email',
-                      hintText: 'Escribe su alias, o su email completo',
+                      labelText: 'Alias exacto o email completo',
+                      hintText: 'p. ej. evagm o eva@gmail.com',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _loading
                           ? const Padding(
@@ -297,13 +305,18 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                                   height: 18,
                                   child: CircularProgressIndicator(strokeWidth: 2)),
                             )
-                          : null,
+                          : IconButton(
+                              tooltip: 'Buscar',
+                              icon: const Icon(Icons.arrow_forward_rounded),
+                              onPressed: () => _search(_q.text),
+                            ),
                     ),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                     child: Text(
-                      'Por privacidad, el email tiene que ser exacto. Los emails nunca se muestran.',
+                      'Por privacidad no hay sugerencias: escribe su alias exacto o su email completo '
+                      'y pulsa Buscar. Los emails nunca se muestran.',
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ),
@@ -318,7 +331,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                     const Card(
                       child: ListTile(
                         title: Text('Nadie con ese alias o email'),
-                        subtitle: Text('Revisa cómo lo ha escrito o pídele su email.'),
+                        subtitle: Text('Revisa que el alias sea exacto o pídele su email.'),
                       ),
                     ),
                   for (final p in _results ?? const <UserProfile>[])

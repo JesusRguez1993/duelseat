@@ -11,7 +11,8 @@ service cloud.firestore {
 
     // ------------------------------------------------------------ Perfiles
     match /users/{userId} {
-      allow read: if signedIn();
+      // Se puede abrir un perfil concreto, pero no listar a los usuarios.
+      allow get: if signedIn();
       allow create, update: if signedIn() && me() == userId
         && request.resource.data.alias is string
         && request.resource.data.alias.size() > 0
@@ -117,6 +118,18 @@ service cloud.firestore {
     // Medias anónimas por restaurante (solo existen con 5 personas o más).
     match /restaurantStats/{rid} {
       allow read: if signedIn();
+    }
+
+    // ------------------------------------------------------- Buscar por alias
+    // Alias único -> uid. Solo consulta exacta (get), nunca listar. No se puede
+    // quitar el alias a otro: solo crear uno libre o borrar el tuyo.
+    match /aliasIndex/{alias} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && alias.size() <= 30;
+      allow delete: if signedIn() && resource.data.uid == me();
     }
 
     // ------------------------------------------------------- Buscar por email
