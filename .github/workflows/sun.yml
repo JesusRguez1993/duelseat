@@ -143,4 +143,4 @@ jobs:
       - name: Publicar en DEV
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-dev.yml --ref main
+        run: gh workflow run deploy-data.yml --ref main -f env=dev

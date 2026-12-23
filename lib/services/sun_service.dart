@@ -113,19 +113,32 @@ class SunService {
   static String attribution =
       'Terrazas: Ayuntamiento de Madrid (CC BY 4.0) · Edificios: Dirección General del Catastro';
 
-  static String get _base {
+  /// Los datos se sirven desde la web de datos; si aún no existe, desde la propia app.
+  static String get _dataBase =>
+      kEnv == 'prod' ? 'https://duelseat-prod-data.web.app' : 'https://duelseat-dev-data.web.app';
+  static String get _appBase {
     if (kIsWeb) return Uri.base.origin;
     return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
   }
+
+  static String _base = _dataBase;
 
   static Future<(String, double)?>? _meta;
   static final _tiles = <String, Future<List<Terrace>>>{};
 
   static Future<(String, double)?> _loadMeta() async {
     try {
-      final res = await http.get(Uri.parse('$_base/sun/latest.json')).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200 || !res.body.trimLeft().startsWith('{')) return null;
-      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      Map? m;
+      for (final base in [_dataBase, _appBase]) {
+        try {
+          final res = await http.get(Uri.parse('$base/sun/latest.json')).timeout(const Duration(seconds: 8));
+          if (res.statusCode != 200 || !res.body.trimLeft().startsWith('{')) continue;
+          m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+          _base = base;
+          break;
+        } catch (_) {}
+      }
+      if (m == null) return null;
       final a = (m['attribution'] ?? '').toString();
       if (a.isNotEmpty) attribution = a;
       return (m['version'].toString(), (m['tile'] as num?)?.toDouble() ?? 0.02);

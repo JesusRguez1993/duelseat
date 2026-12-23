@@ -1,9 +1,10 @@
 name: Duelos (cierre y recordatorios)
 
-# Cierra los duelos vencidos y manda avisos. Cada 2 horas (gratis con GitHub Actions).
+# Cierra los duelos vencidos y manda avisos (también los de reservas).
+# Cada 2 horas de 8:23 a 0:23 (hora de Madrid en invierno); de madrugada no hace falta.
 on:
   schedule:
-    - cron: '23 */2 * * *'
+    - cron: '23 7-23/2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,33 +16,28 @@ concurrency:
 
 jobs:
   run:
+    # Un solo trabajo para pruebas y producción (GitHub cobra cada trabajo por minutos enteros).
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      max-parallel: 1
-      fail-fast: false
-      matrix:
-        include:
-          - env: dev
-            project: duelseat-dev
-            secret: FIREBASE_SA_DEV
-          - env: prod
-            project: duelseat-prod
-            secret: FIREBASE_SA_PROD
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Cerrar duelos y avisar (${{ matrix.env }})
+      - name: Dependencias
+        working-directory: tool/metrics
+        run: npm install --no-audit --no-fund --silent
+      - name: Cerrar duelos y avisar
         env:
-          SA: ${{ secrets[matrix.secret] }}
-          PROJECT_ID: ${{ matrix.project }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
         working-directory: tool/metrics
         run: |
-          [ -z "$SA" ] && { echo "::notice::Sin ${{ matrix.secret }}"; exit 0; }
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npm install --no-audit --no-fund --silent
-          node duels.mjs > run.txt 2>&1 || { tail -c 1500 run.txt | sed 's/^/::error::/'; exit 1; }
-          echo "::notice::$(tail -1 run.txt)"
+          for ENV in dev prod; do
+            if [ "$ENV" = "dev" ]; then SA="$SA_DEV"; else SA="$SA_PROD"; fi
+            [ -z "$SA" ] && { echo "::notice::Sin cuenta de servicio de $ENV"; continue; }
+            printf '%s' "$SA" > "$RUNNER_TEMP/sa-$ENV.json"
+            GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-$ENV.json" PROJECT_ID="duelseat-$ENV" \
+              node duels.mjs > "run-$ENV.txt" 2>&1 || { tail -c 1500 "run-$ENV.txt" | sed 's/^/::error::/'; exit 1; }
+            echo "::notice::$ENV: $(tail -1 run-$ENV.txt)"
+          done

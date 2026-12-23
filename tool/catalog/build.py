@@ -1,4 +1,4 @@
-"""Genera el catálogo de bares y restaurantes de España a partir de Overture Maps.
+"""Genera el catálogo de bares y restaurantes (España y otros países) a partir de Overture Maps.
 
 Se ejecuta en GitHub Actions (.github/workflows/catalog.yml). No usa Firestore:
 produce ficheros estáticos por zonas que se sirven desde Firebase Hosting.
@@ -25,6 +25,20 @@ import unicodedata
 import duckdb
 
 RELEASE = os.environ["RELEASE"]
+# Países del catálogo (sin sol: el cálculo del sol solo es de España).
+COUNTRIES = [c.strip().upper() for c in os.environ.get("COUNTRIES", "ES,PT,FR,DE,GB,IT,US").split(",") if c.strip()]
+# Recuadros para leer menos datos (el filtro real es el país de la dirección).
+BBOX = {
+    "ES": [(-18.5, 27.4, 4.6, 44.0)],
+    "PT": [(-31.5, 32.4, -6.1, 42.2)],
+    "FR": [(-5.5, 41.2, 9.8, 51.2)],
+    "DE": [(5.8, 47.2, 15.1, 55.1)],
+    "GB": [(-8.7, 49.8, 1.9, 60.9)],
+    "IT": [(6.6, 35.4, 18.6, 47.1)],
+    "US": [(-125.0, 24.4, -66.9, 49.5), (-170.0, 51.0, -129.0, 71.5), (-160.5, 18.8, -154.5, 22.4)],
+}
+COUNTRY_NAMES = {"ES": "España", "PT": "Portugal", "FR": "Francia", "DE": "Alemania", "GB": "Reino Unido",
+                 "IT": "Italia", "US": "Estados Unidos"}
 TILE = float(os.environ.get("TILE", "0.02"))
 MIN_CONF = float(os.environ.get("MIN_CONF", "0.5"))
 SRC = os.environ.get("SRC") or f"s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/*"
@@ -84,7 +98,7 @@ sel = {
     "loc": "addresses[1].locality",
     "pc": "addresses[1].postcode",
     "region": "addresses[1].region",
-    "country": "addresses[1].country",
+    "country": "upper(addresses[1].country)",
     "phone": "phones[1]" if has("phones") else "NULL::VARCHAR",
     "web": "websites[1]" if has("websites") else "NULL::VARCHAR",
     "srcs": "list_transform(sources, lambda s: s.dataset)" if has("sources") else "[]::VARCHAR[]",
@@ -93,17 +107,20 @@ sel = {
 }
 rep(f"Categoría usada: `{cat_expr}`")
 
-# ------------------------------------------------------- 2. Extraer España
+# ------------------------------------------------------- 2. Extraer los países
+boxes = " OR ".join(f"(bbox.xmin BETWEEN {a} AND {c} AND bbox.ymin BETWEEN {b} AND {d})"
+                    for cc in COUNTRIES for (a, b, c, d) in BBOX[cc])
+in_list = ", ".join(f"'{c}'" for c in COUNTRIES)
 con.execute(f"""
 COPY (
   SELECT {', '.join(f'{v} AS {k}' for k, v in sel.items())}
   FROM read_parquet('{SRC}', hive_partitioning=1)
-  WHERE bbox.xmin BETWEEN -18.5 AND 4.6 AND bbox.ymin BETWEEN 27.4 AND 44.0
-) TO 'es_raw.parquet' (FORMAT parquet)
+  WHERE ({boxes}) AND upper(addresses[1].country) IN ({in_list})
+) TO 'raw.parquet' (FORMAT parquet)
 """)
-con.execute("CREATE VIEW raw AS SELECT * FROM read_parquet('es_raw.parquet')")
+con.execute("CREATE VIEW raw AS SELECT * FROM read_parquet('raw.parquet')")
 total = con.execute("SELECT count(*) FROM raw").fetchone()[0]
-rep(f"## Extracción\n\nLugares dentro del recuadro de España: {total:,}")
+rep(f"## Extracción\n\nPaíses: {', '.join(COUNTRIES)} · lugares: {total:,}")
 
 
 def q(sql):
@@ -152,9 +169,11 @@ rep("\nFuentes (todas las categorías):")
 for s_, n in q("SELECT s, count(*) n FROM (SELECT unnest(srcs) s FROM raw) GROUP BY s ORDER BY n DESC LIMIT 15"):
     rep(f"- {s_}: {n:,}")
 
-con.execute("CREATE TABLE food AS SELECT * FROM raw WHERE country = 'ES' AND is_food(cat, basic)")
+con.execute("CREATE TABLE food AS SELECT * FROM raw WHERE is_food(cat, basic)")
 nfood = q("SELECT count(*) FROM food")[0][0]
-rep(f"\n## Hostelería en España (antes de filtrar)\n\nLugares: {nfood:,}")
+rep(f"\n## Hostelería (antes de filtrar)\n\nLugares: {nfood:,}")
+for c, n in q("SELECT country, count(*) n FROM food GROUP BY country ORDER BY n DESC"):
+    rep(f"- {COUNTRY_NAMES.get(c, c)}: {n:,}")
 rep("\nCategorías básicas:")
 for s_, n in q("SELECT basic, count(*) n FROM food GROUP BY basic ORDER BY n DESC LIMIT 60"):
     rep(f"- {s_}: {n:,}")
@@ -165,13 +184,13 @@ rep("\nConfianza (percentiles 10/25/50/75/90):")
 rep("- " + ", ".join(f"{v:.2f}" for v in q(
     "SELECT quantile_cont(conf, [0.1,0.25,0.5,0.75,0.9]) FROM food")[0][0]))
 rep("\nCategorías principales descartadas más frecuentes (para revisar):")
-for s_, n in q("""SELECT cat, count(*) n FROM raw WHERE country='ES' AND NOT is_food(cat, basic)
+for s_, n in q("""SELECT cat, count(*) n FROM raw WHERE NOT is_food(cat, basic)
                GROUP BY cat ORDER BY n DESC LIMIT 80"""):
     rep(f"- {s_}: {n:,}")
 
 # ------------------------------------------------------- 3. Filtrar y limpiar
 rows = q("""
-SELECT id, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, web, srcs
+SELECT id, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, web, srcs, country
 FROM food WHERE name IS NOT NULL AND length(trim(name)) > 1
 """)
 
@@ -248,7 +267,7 @@ drop = collections.Counter()
 tiles = collections.defaultdict(list)
 cats, cat_idx = [], {}
 kinds = ["restaurant", "bar", "cafe"]
-for (pid, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, web, srcs) in rows:
+for (pid, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, web, srcs, cc) in rows:
     if srcs and any(s and "foursquare" in s.lower() for s in srcs):
         drop["fuente Foursquare"] += 1
         continue
@@ -270,7 +289,7 @@ for (pid, name, lat, lon, cat, basic, conf, st, free, loc, pc, region, phone, we
     rec = {
         "id": pid, "name": name.strip(), "lat": round(lat, 5), "lon": round(lon, 5),
         "c": cat_idx[lab], "k": kinds.index(kind(cat, basic)), "a": address, "z": zone,
-        "ph": phone or "", "w": web or "", "conf": conf or 0, "n": norm(name),
+        "ph": phone or "", "w": web or "", "conf": conf or 0, "n": norm(name), "cc": cc,
     }
     key = f"{math.floor(lon / TILE)}_{math.floor(lat / TILE)}"
     tiles[key].append(rec)
@@ -302,7 +321,7 @@ if os.path.exists("fsq_es.parquet"):
             "id": f"fsq:{pid}", "name": name.strip(), "lat": round(lat, 5), "lon": round(lon, 5),
             "c": cat_idx[lab_es], "k": kinds.index(kind(cat, None)),
             "a": ", ".join(x for x in [addr, pc, loc] if x), "z": loc or region or "",
-            "ph": tel or "", "w": web or "", "conf": 0.7, "n": n,
+            "ph": tel or "", "w": web or "", "conf": 0.7, "n": n, "cc": "ES",
         })
         fsq_added += 1
     rep(f"\nFoursquare: {fsq_added:,} sitios añadidos")
@@ -364,7 +383,7 @@ for r in near:
 os.makedirs(f"{REL_DIR}/t", exist_ok=True)
 total_bytes = 0
 for key, recs in tiles.items():
-    data = {"v": 1, "p": [[r["id"], r["name"], r["lat"], r["lon"], r["c"], r["k"], r["a"], r["z"], r["ph"], r["w"]]
+    data = {"v": 1, "p": [[r["id"], r["name"], r["lat"], r["lon"], r["c"], r["k"], r["a"], r["z"], r["ph"], r["w"], r["cc"]]
                           for r in recs]}
     s = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     total_bytes += len(s.encode())
@@ -383,24 +402,28 @@ def words(s):
     return [w for w in re.split(r"[^a-z0-9]+", s) if len(w) >= 3]
 
 
+# Por país: n/<país>/<primeras letras>.json. En países muy grandes, 4 letras (ficheros más pequeños).
+per_cc = collections.Counter(r["cc"] for recs in tiles.values() for r in recs)
+name_len = {cc: (4 if n > 600_000 else 3) for cc, n in per_cc.items()}
 names = {}
 for recs in tiles.values():
     for r in recs:
-        row = [r["id"], r["name"], r["lat"], r["lon"], r["c"], r["k"], r["a"], r["z"], r["ph"], r["w"]]
+        row = [r["id"], r["name"], r["lat"], r["lon"], r["c"], r["k"], r["a"], r["z"], r["ph"], r["w"], r["cc"]]
         ws = words(r["name"])
-        keys = {w[:3] for w in ws if w not in STOP} or {w[:3] for w in ws}
+        L = name_len[r["cc"]]
+        keys = {w[:L] for w in ws if w not in STOP} or {w[:L] for w in ws}
         for k in keys:
-            names.setdefault(k, []).append(row)
-os.makedirs(f"{REL_DIR}/n", exist_ok=True)
+            names.setdefault((r["cc"], k), []).append(row)
 name_bytes = 0
-for k, rows in names.items():
-    s = json.dumps({"v": 1, "p": rows}, ensure_ascii=False, separators=(",", ":"))
-    name_bytes += len(s.encode())
-    with open(f"{REL_DIR}/n/{k}.json", "w", encoding="utf-8") as f:
-        f.write(s)
+for (cc, k), rows in names.items():
+    os.makedirs(f"{REL_DIR}/n/{cc}", exist_ok=True)
+    s_ = json.dumps({"v": 1, "p": rows}, ensure_ascii=False, separators=(",", ":"))
+    name_bytes += len(s_.encode())
+    with open(f"{REL_DIR}/n/{cc}/{k}.json", "w", encoding="utf-8") as f:
+        f.write(s_)
 big = sorted(names.items(), key=lambda kv: -len(kv[1]))[:5]
 rep(f"\nÍndice de nombres: {len(names)} archivos, {name_bytes/1e6:.1f} MB; los más grandes: "
-    + ", ".join(f"{k} ({len(v)})" for k, v in big))
+    + ", ".join(f"{cc}/{k} ({len(v)})" for (cc, k), v in big))
 
 # Ciudades y pueblos (sacados de los propios sitios del catálogo) para "Elegir lugar":
 # [nombre, lat, lng, nº de sitios]. Mismo nombre en sitios distintos = entradas distintas.
@@ -411,7 +434,7 @@ for recs in tiles.values():
         z = (r["z"] or "").strip()
         if not z:
             continue
-        key = "".join(words(z)) or z.lower()
+        key = (r["cc"], "".join(words(z)) or z.lower())
         clusters = groups.setdefault(key, [])
         for c in clusters:
             if abs(c["lat0"] - r["lat"]) < 0.25 and abs(c["lon0"] - r["lon"]) < 0.3:
@@ -421,7 +444,7 @@ for recs in tiles.values():
             clusters.append({"lat0": r["lat"], "lon0": r["lon"], "lats": [r["lat"]], "lons": [r["lon"]],
                              "names": {z: 1}})
 cities = []
-for clusters in groups.values():
+for (gcc, _), clusters in groups.items():
     # Une grupos del mismo nombre que han quedado partidos (ciudades grandes).
     merged = []
     for c in sorted(clusters, key=lambda c: -len(c["lats"])):
@@ -440,17 +463,25 @@ for clusters in groups.values():
             continue
         lats = sorted(c["lats"]); lons = sorted(c["lons"])
         name = max(c["names"].items(), key=lambda kv: kv[1])[0]
-        cities.append([name, round(lats[n // 2], 5), round(lons[n // 2], 5), n])
+        cities.append([name, round(lats[n // 2], 5), round(lons[n // 2], 5), n, gcc])
 cities.sort(key=lambda c: -c[3])
-with open(f"{REL_DIR}/cities.json", "w", encoding="utf-8") as f:
-    json.dump({"v": 1, "c": cities}, f, ensure_ascii=False, separators=(",", ":"))
+os.makedirs(f"{REL_DIR}/cities", exist_ok=True)
+for cc in per_cc:
+    with open(f"{REL_DIR}/cities/{cc}.json", "w", encoding="utf-8") as f:
+        json.dump({"v": 1, "c": [c[:4] for c in cities if c[4] == cc]}, f, ensure_ascii=False, separators=(",", ":"))
+# Lista corta de todos los países (ciudades con 10 sitios o más) para buscar un destino.
+with open(f"{REL_DIR}/cities-all.json", "w", encoding="utf-8") as f:
+    json.dump({"v": 1, "c": [c for c in cities if c[3] >= 10]}, f, ensure_ascii=False, separators=(",", ":"))
 rep(f"\nCiudades para elegir lugar: {len(cities)} (las más grandes: "
     + ", ".join(f"{c[0]} {c[3]}" for c in cities[:5]) + ")")
+rep("\nSitios por país: " + ", ".join(f"{COUNTRY_NAMES.get(c, c)} {n:,}" for c, n in per_cc.most_common()))
 
 latest = {
-    "v": 1, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles), "names": 3, "cities": 1,
+    "v": 2, "release": RELEASE, "tile": TILE, "count": kept, "tiles": len(tiles), "names": 3, "cities": 1,
+    "countries": {cc: {"name": COUNTRY_NAMES.get(cc, cc), "count": n, "names": name_len[cc]}
+                  for cc, n in per_cc.most_common()},
     "cats": cats, "kinds": kinds,
-    "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website"],
+    "fields": ["id", "name", "lat", "lon", "cat", "kind", "address", "zone", "phone", "website", "country"],
     "built": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S") + "Z",
     "attribution": "Datos de lugares: Overture Maps Foundation (CDLA Permissive 2.0)"
                    + (" y Foursquare OS Places (Apache 2.0)" if fsq_added else ""),
@@ -463,7 +494,8 @@ with open(f"{REL_DIR}/ATTRIBUTION.txt", "w", encoding="utf-8") as f:
 Datos derivados del tema "places" de Overture Maps Foundation (https://overturemaps.org),
 publicados bajo la Community Data License Agreement – Permissive, Version 2.0
 (https://cdla.dev/permissive-2-0/). Se excluyen registros de Foursquare y de OpenStreetMap.
-Modificaciones: filtrado de hostelería en España, limpieza de cerrados y duplicados.
+Modificaciones: filtrado de hostelería (España, Portugal, Francia, Alemania, Reino Unido, Italia
+y Estados Unidos), limpieza de cerrados y duplicados.
 """)
 rep(f"\nTamaño total de las zonas: {total_bytes/1e6:.1f} MB sin comprimir")
 

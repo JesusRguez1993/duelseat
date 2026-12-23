@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../logic/geo.dart';
 import '../models/restaurant.dart';
+import '../services/catalog_service.dart';
 import '../services/location_service.dart';
 import '../services/metrics.dart';
 import '../services/places_service.dart';
@@ -61,6 +62,46 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   bool _showDetails = false;
 
   @override
+  // "Buscar en <país>": se deduce de tu ubicación si la compartes; se puede cambiar.
+  Map<String, String> _countries = const {'ES': 'España'};
+  static bool _countryChosen = false;
+
+  Future<void> _detectCountry() async {
+    final list = await CatalogService.countries();
+    if (mounted) setState(() => _countries = list);
+    final here = LocationService.last;
+    if (!_countryChosen && here != null) {
+      final cc = await CatalogService.countryAt(here.lat, here.lng);
+      if (mounted && !_countryChosen) setState(() => CatalogService.country = cc);
+    }
+  }
+
+  Future<void> _chooseCountry() async {
+    final cc = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Buscar en', style: TextStyle(fontWeight: FontWeight.w800))),
+            for (final e in _countries.entries)
+              ListTile(
+                leading: Icon(e.key == CatalogService.country ? Icons.check_rounded : Icons.public_rounded),
+                title: Text(e.value),
+                onTap: () => Navigator.pop(ctx, e.key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (cc == null || !mounted) return;
+    _countryChosen = true;
+    setState(() {
+      CatalogService.country = cc;
+      _area = SearchArea.spain;
+    });
+  }
+
   void initState() {
     super.initState();
     final r = widget.initial;
@@ -74,6 +115,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     _notes = TextEditingController(text: r?.notes ?? '');
     _date = r?.visitedAt ?? DateTime.now();
     _plan = r?.plan ?? 'idea';
+    _detectCountry();
     _planDate = r == null ? null : (r.plan == 'booked' ? r.bookedFor : r.visitedAt);
     _lat = r?.lat;
     _lng = r?.lng;
@@ -271,9 +313,13 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
                   ChoiceChip(
                     avatar: const Icon(Icons.public_rounded, size: 18),
-                    label: const Text('Toda España'),
+                    label: Text('Buscar en ${_countries[CatalogService.country] ?? 'España'}'
+                        '${_countries.length > 1 ? ' ▾' : ''}'),
                     selected: _area == SearchArea.spain,
-                    onSelected: (_) => setState(() => _area = SearchArea.spain),
+                    // Si ya está elegido, tocarlo otra vez deja cambiar de país.
+                    onSelected: (_) => _area == SearchArea.spain && _countries.length > 1
+                        ? _chooseCountry()
+                        : setState(() => _area = SearchArea.spain),
                   ),
                 ],
               ),

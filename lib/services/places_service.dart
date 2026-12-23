@@ -18,6 +18,7 @@ class PlaceResult {
   final double lat;
   final double lng;
   final String kind;
+  final String country; // código del país (ES, PT, FR…); vacío si no se sabe
 
   const PlaceResult({
     required this.osmId,
@@ -31,6 +32,7 @@ class PlaceResult {
     required this.lat,
     required this.lng,
     required this.kind,
+    this.country = '',
   });
 
   bool get isFoodPlace => const {
@@ -82,8 +84,16 @@ class PlacesService {
     'amenity:biergarten',
   ];
 
-  /// España peninsular, Baleares y Canarias.
-  static const _spainBbox = '-18.3,27.5,4.4,43.9';
+  /// Recuadro de cada país para el buscador de respaldo (Photon).
+  static const _countryBbox = {
+    'ES': '-18.3,27.5,4.4,43.9',
+    'PT': '-31.5,32.4,-6.1,42.2',
+    'FR': '-5.5,41.2,9.8,51.2',
+    'DE': '5.8,47.2,15.1,55.1',
+    'GB': '-8.7,49.8,1.9,60.9',
+    'IT': '6.6,35.4,18.6,47.1',
+    'US': '-125.0,24.4,-66.9,49.5',
+  };
 
   static const _cuisines = {
     'spanish': 'Española',
@@ -154,7 +164,7 @@ class PlacesService {
       params['bbox'] =
           '${here.lng - 0.6},${here.lat - 0.45},${here.lng + 0.6},${here.lat + 0.45}';
     } else {
-      params['bbox'] = _spainBbox;
+      params['bbox'] = (_countryBbox[CatalogService.country] ?? _countryBbox['ES']!);
       if (here != null) {
         params['lat'] = '${here.lat}';
         params['lon'] = '${here.lng}';

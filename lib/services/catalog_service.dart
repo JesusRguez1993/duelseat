@@ -20,22 +20,41 @@ class CatalogService {
   /// Fuentes del catálogo publicado (se actualiza al cargar latest.json).
   static String attribution = 'Overture Maps Foundation';
 
-  static String get _base {
+  /// Los datos se sirven desde una web aparte (duelseat-<entorno>-data.web.app); si aún
+  /// no existe, desde la propia app (como antes).
+  static String get _dataBase =>
+      kEnv == 'prod' ? 'https://duelseat-prod-data.web.app' : 'https://duelseat-dev-data.web.app';
+  static String get _appBase {
     if (kIsWeb) return Uri.base.origin;
     return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
   }
+
+  static String _base = _dataBase;
+
+  /// País en el que se busca "en todo el país" (lo elige el usuario o se deduce de su zona).
+  static String country = 'ES';
 
   static Future<_Meta?>? _meta;
   static final _tiles = <String, Future<List<PlaceResult>>>{};
 
   static Future<_Meta?> _loadMeta() async {
     try {
-      final res = await http
-          .get(Uri.parse('$_base/catalog/latest.json'))
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-      final m = jsonDecode(utf8.decode(res.bodyBytes));
-      if (m is! Map || m['release'] == null) return null;
+      Map? m;
+      for (final base in [_dataBase, _appBase]) {
+        try {
+          final res = await http
+              .get(Uri.parse('$base/catalog/latest.json'))
+              .timeout(const Duration(seconds: 8));
+          if (res.statusCode != 200) continue;
+          final j = jsonDecode(utf8.decode(res.bodyBytes));
+          if (j is Map && j['release'] != null) {
+            m = j;
+            _base = base;
+            break;
+          }
+        } catch (_) {}
+      }
+      if (m == null) return null;
       final attr = (m['attribution'] ?? '').toString();
       if (attr.isNotEmpty) attribution = attr.replaceFirst('Datos de lugares: ', '');
       return _Meta(
@@ -46,6 +65,14 @@ class CatalogService {
         count: (m['count'] as num?)?.toInt() ?? 0,
         names: (m['names'] as num?)?.toInt() ?? 0,
         cities: m['cities'] != null,
+        countries: {
+          if (m['countries'] is Map)
+            for (final e in (m['countries'] as Map).entries)
+              e.key.toString(): (
+                (e.value as Map)['name']?.toString() ?? e.key.toString(),
+                ((e.value as Map)['names'] as num?)?.toInt() ?? 3,
+              ),
+        },
       );
     } catch (_) {
       return null;
@@ -89,6 +116,20 @@ class CatalogService {
 
   static final Map<String, Future<List<PlaceResult>>> _nameFiles = {};
   static Future<List<CityResult>>? _cities;
+  static final Map<String, Future<List<CityResult>>> _countryCities = {};
+
+  static Future<List<CityResult>> _cityFile(String url, String defaultCc) async {
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) throw Exception('cities ${res.statusCode}');
+    final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+    return [
+      for (final c in (m['c'] as List))
+        if (c is List && c.length >= 4)
+          CityResult(c[0].toString(), (c[1] as num).toDouble(), (c[2] as num).toDouble(),
+              (c[3] as num).toInt(), normalize(c[0].toString()),
+              country: c.length > 4 ? c[4].toString() : defaultCc),
+    ];
+  }
 
   /// Ciudades y pueblos del catálogo que empiezan por (o contienen) lo escrito.
   static Future<List<CityResult>> searchCities(String query, {int limit = 8}) async {
@@ -96,24 +137,27 @@ class CatalogService {
     if (q.length < 2) return const [];
     final meta = await _getMeta();
     if (meta == null || !meta.cities) return const [];
-    _cities ??= () async {
-      final res = await http
-          .get(Uri.parse('$_base/catalog/${meta.release}/cities.json'))
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode != 200) throw Exception('cities ${res.statusCode}');
-      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
-      return [
-        for (final c in (m['c'] as List))
-          if (c is List && c.length >= 4)
-            CityResult(c[0].toString(), (c[1] as num).toDouble(), (c[2] as num).toDouble(),
-                (c[3] as num).toInt(), normalize(c[0].toString())),
-      ];
-    }();
     List<CityResult> all;
     try {
-      all = await _cities!;
+      if (meta.perCountry) {
+        // Las grandes de todos los países + todas las del país actual.
+        _cities ??= _cityFile('$_base/catalog/${meta.release}/cities-all.json', 'ES');
+        final cc = country;
+        final mine = _countryCities[cc] ??=
+            _cityFile('$_base/catalog/${meta.release}/cities/$cc.json', cc);
+        final both = await Future.wait([_cities!, mine]);
+        final seen = <String>{};
+        all = [
+          for (final c in [...both[1], ...both[0]])
+            if (seen.add('${c.country}|${c.key}|${c.lat.toStringAsFixed(1)}|${c.lng.toStringAsFixed(1)}')) c,
+        ]..sort((a, b) => b.count.compareTo(a.count));
+      } else {
+        _cities ??= _cityFile('$_base/catalog/${meta.release}/cities.json', 'ES');
+        all = await _cities!;
+      }
     } catch (_) {
       _cities = null;
+      _countryCities.remove(country);
       return const [];
     }
     final starts = <CityResult>[], contains = <CityResult>[];
@@ -134,7 +178,7 @@ class CatalogService {
   };
 
   static Future<List<PlaceResult>> _nameFile(_Meta meta, String key) {
-    final k = '${meta.release}/n/$key';
+    final k = '${meta.release}/n/$key';  // key = "<país>/<letras>" o, en el catálogo antiguo, "<letras>"
     return _nameFiles.putIfAbsent(k, () async {
       try {
         final res = await http
@@ -155,19 +199,27 @@ class CatalogService {
     });
   }
 
-  /// Búsqueda en toda España con el índice de nombres del catálogo propio
+  /// Búsqueda en todo un país con el índice de nombres del catálogo propio
   /// (sin servicios externos). La ciudad puede ir en la búsqueda: "amor huelva".
   /// null = no se puede usar (catálogo antiguo o búsqueda sin palabras útiles).
   static Future<List<PlaceResult>?> searchSpain(String query,
-      {double? lat, double? lng, int limit = 15}) async {
+          {double? lat, double? lng, int limit = 15, String? country}) =>
+      searchCountry(query, country: country ?? CatalogService.country, lat: lat, lng: lng, limit: limit);
+
+  static Future<List<PlaceResult>?> searchCountry(String query,
+      {required String country, double? lat, double? lng, int limit = 15}) async {
     final meta = await _getMeta();
     if (meta == null || meta.names <= 0) return null;
+    if (meta.perCountry && !meta.countries.containsKey(country)) return null;
+    if (!meta.perCountry && country != 'ES') return null;
+    final letters = meta.perCountry ? meta.countries[country]!.$2 : meta.names;
     final tokens = normalize(query).split(' ').where((t) => t.isNotEmpty).toList();
-    final keys = tokens.where((t) => t.length >= meta.names && !_stop.contains(t)).toList()
+    final keys = tokens.where((t) => t.length >= letters && !_stop.contains(t)).toList()
       ..sort((a, b) => b.length.compareTo(a.length));
     if (keys.isEmpty) return null;
-    final files = await Future.wait(
-        {for (final t in keys.take(3)) t.substring(0, meta.names)}.map((k) => _nameFile(meta, k)));
+    final prefix = meta.perCountry ? '$country/' : '';
+    final files = await Future.wait({for (final t in keys.take(3)) '$prefix${t.substring(0, letters)}'}
+        .map((k) => _nameFile(meta, k)));
     final seen = <String>{};
     final hits = <(PlaceResult, double)>[];
     for (final list in files) {
@@ -204,7 +256,39 @@ class CatalogService {
       zone: r[7].toString(),
       phone: r[8].toString(),
       website: r[9].toString(),
+      country: r.length > 10 ? r[10].toString() : 'ES',
     );
+  }
+
+  /// Países del catálogo: código → nombre.
+  static Future<Map<String, String>> countries() async {
+    final meta = await _getMeta();
+    if (meta == null || !meta.perCountry) return const {'ES': 'España'};
+    return {for (final e in meta.countries.entries) e.key: e.value.$1};
+  }
+
+  /// País de un punto, según los sitios del catálogo de esa zona (el más frecuente).
+  static Future<String> countryAt(double lat, double lng) async {
+    final meta = await _getMeta();
+    if (meta == null || !meta.perCountry) return 'ES';
+    final x = (lng / meta.tile).floor(), y = (lat / meta.tile).floor();
+    for (final ring in [0, 1, 3]) {
+      final counts = <String, int>{};
+      for (var dx = -ring; dx <= ring; dx++) {
+        for (var dy = -ring; dy <= ring; dy++) {
+          if (ring > 0 && dx.abs() != ring && dy.abs() != ring) continue;
+          try {
+            for (final p in await _tile(meta, x + dx, y + dy)) {
+              counts[p.country] = (counts[p.country] ?? 0) + 1;
+            }
+          } catch (_) {}
+        }
+      }
+      if (counts.isNotEmpty) {
+        return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+      }
+    }
+    return 'ES';
   }
 
   static String normalize(String s) {
@@ -291,6 +375,10 @@ class _Meta {
   final int count;
   final int names; // letras del índice de nombres (0 = no hay)
   final bool cities;
+
+  /// País → (nombre, letras de su índice de nombres). Vacío = catálogo antiguo, solo España.
+  final Map<String, (String, int)> countries;
+  bool get perCountry => countries.isNotEmpty;
   const _Meta({
     required this.release,
     required this.tile,
@@ -299,6 +387,7 @@ class _Meta {
     required this.count,
     this.names = 0,
     this.cities = false,
+    this.countries = const {},
   });
 }
 
@@ -310,5 +399,6 @@ class CityResult {
   final double lng;
   final int count;
   final String key;
-  const CityResult(this.name, this.lat, this.lng, this.count, this.key);
+  final String country;
+  const CityResult(this.name, this.lat, this.lng, this.count, this.key, {this.country = 'ES'});
 }

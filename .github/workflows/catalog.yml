@@ -1,12 +1,14 @@
 name: Catálogo de restaurantes
 
-# Genera el catálogo de bares y restaurantes de España a partir de Overture Maps
+# Genera el catálogo de bares y restaurantes (España, Portugal, Francia, Alemania,
+# Reino Unido, Italia y EE. UU.) a partir de Overture Maps
 # (gratis, sin registro) y lo deja como fichero en la release "catalog".
 # Los despliegues lo descargan y lo publican en Firebase Hosting (/catalog/...).
-# No toca Firestore. Se ejecuta el día 3 de cada mes o a mano.
+# No toca Firestore. Se ejecuta el día 3 de enero, abril, julio y octubre, o a mano
+# (los restaurantes cambian despacio; así gasta menos minutos).
 on:
   schedule:
-    - cron: "23 5 3 * *"
+    - cron: "23 5 3 1,4,7,10 *"
   workflow_dispatch:
     inputs:
       release:
@@ -28,7 +30,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v5
 
@@ -92,7 +94,7 @@ jobs:
             --title "Catálogo de restaurantes" --notes "Generado automáticamente por catalog.yml. No borrar."
           gh release upload catalog "$RUNNER_TEMP/catalog-es.tar.gz" --clobber
 
-      - name: Publicar en DEV
+      - name: Publicar en DEV (web de datos)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-dev.yml --ref main
+        run: gh workflow run deploy-data.yml --ref main -f env=dev

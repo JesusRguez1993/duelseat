@@ -38,6 +38,15 @@ class _PlacePickerState extends State<_PlacePicker> {
   bool _loading = false;
   bool _locating = false;
   int _seq = 0;
+  Map<String, String> _countryNames = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    CatalogService.countries().then((m) {
+      if (mounted) setState(() => _countryNames = m);
+    });
+  }
 
   void _changed(String v) {
     _debounce?.cancel();
@@ -78,6 +87,9 @@ class _PlacePickerState extends State<_PlacePicker> {
       );
       return;
     }
+    // El país de tu zona pasa a ser el de "Buscar en …".
+    CatalogService.country = await CatalogService.countryAt(here.lat, here.lng);
+    if (!mounted) return;
     Navigator.pop(context, PickedPlace('Cerca de ti', here, isMe: true));
   }
 
@@ -134,8 +146,14 @@ class _PlacePickerState extends State<_PlacePicker> {
                   ListTile(
                     leading: const Icon(Icons.location_city_rounded),
                     title: Text(c.name),
-                    subtitle: Text('${c.count} sitios en el catálogo'),
-                    onTap: () => Navigator.pop(context, PickedPlace(c.name, LatLng(c.lat, c.lng))),
+                    subtitle: Text([
+                      if (c.country != CatalogService.country) _countryNames[c.country] ?? c.country,
+                      '${c.count} sitios en el catálogo',
+                    ].join(' · ')),
+                    onTap: () {
+                      CatalogService.country = c.country; // buscar después en ese país
+                      Navigator.pop(context, PickedPlace(c.name, LatLng(c.lat, c.lng)));
+                    },
                   ),
               ],
               if (_places.isNotEmpty) ...[

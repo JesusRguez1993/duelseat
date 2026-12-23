@@ -1,0 +1,72 @@
+name: Deploy datos
+
+# Publica los datos (catálogo de restaurantes y sol en terrazas) en una web aparte
+# de Firebase Hosting: https://duelseat-<entorno>-data.web.app
+# Así publicar la app no tiene que volver a subir cientos de miles de ficheros.
+# Lo lanzan catalog.yml y sun.yml al terminar, o se lanza a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Entorno"
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+concurrency:
+  group: deploy-data-${{ inputs.env }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Descargar datos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data
+          gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber
+          tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C data
+          echo "::notice::Catálogo $(jq -r .release data/catalog/latest.json): $(jq -r .count data/catalog/latest.json) sitios"
+          if gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber 2>/dev/null; then
+            tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C data
+            echo "::notice::Terrazas: $(jq -r .count data/sun/latest.json)"
+          fi
+          echo "::notice::Ficheros: $(find data -type f | wc -l) · $(du -sh data | cut -f1)"
+
+      - name: Publicar
+        env:
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+        run: |
+          ENV="${{ inputs.env }}"
+          if [ "$ENV" = "prod" ]; then SA="$SA_PROD"; else SA="$SA_DEV"; fi
+          [ -n "$SA" ] || { echo "::error::Falta la cuenta de servicio de $ENV"; exit 1; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT="duelseat-$ENV"
+          SITE="duelseat-$ENV-data"
+          # La web de datos se crea la primera vez (gratis, dentro del mismo proyecto).
+          npx -y firebase-tools@latest hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
+            && echo "::notice::Creada la web $SITE" || echo "::notice::La web $SITE ya existía"
+          npx -y firebase-tools@latest deploy --only hosting:data --project "$PROJECT" \
+            --non-interactive --force > deploy.txt 2>&1 \
+            || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat site.txt deploy.txt; exit 1; }
+          grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true
+
+      - name: Guardar solo 2 versiones de los datos (no gastar espacio)
+        continue-on-error: true
+        run: |
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet >/dev/null 2>&1
+          TOKEN=$(gcloud auth print-access-token)
+          curl -s -o /dev/null -w '%{http_code}\n' -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            "https://firebasehosting.googleapis.com/v1beta1/sites/duelseat-${{ inputs.env }}-data/config?updateMask=maxVersions" \
+            -d '{"maxVersions": 2}'

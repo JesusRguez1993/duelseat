@@ -5,6 +5,21 @@ name: Deploy DEV
 on:
   push:
     branches: [main]
+    # Cambios que no afectan a la app no la vuelven a compilar (ahorra minutos).
+    paths-ignore:
+      - "tool/sun/**"
+      - "tool/catalog/**"
+      - "tool/metrics/**"
+      - "tool/michelin/**"
+      - "**.md"
+      - ".github/workflows/sun.yml"
+      - ".github/workflows/catalog.yml"
+      - ".github/workflows/catalog-extra.yml"
+      - ".github/workflows/deploy-data.yml"
+      - ".github/workflows/duels.yml"
+      - ".github/workflows/metrics.yml"
+      - ".github/workflows/lookup.yml"
+      - ".github/workflows/michelin.yml"
   workflow_dispatch:
 
 concurrency:
@@ -43,6 +58,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Si la web de datos ya está publicada, la app no lleva los datos dentro.
+          if curl -sf -o /dev/null "https://duelseat-dev-data.web.app/catalog/latest.json"; then
+            echo "::notice::Catálogo de restaurantes: se sirve desde duelseat-dev-data.web.app"; exit 0
+          fi
           if gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber 2>/dev/null; then
             tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C build/web
             echo "::notice::Catálogo $(jq -r .release build/web/catalog/latest.json) con $(jq -r .count build/web/catalog/latest.json) sitios"
@@ -54,6 +73,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Si la web de datos ya está publicada, la app no lleva los datos dentro.
+          if curl -sf -o /dev/null "https://duelseat-dev-data.web.app/catalog/latest.json"; then
+            echo "::notice::Sol en terrazas: se sirve desde duelseat-dev-data.web.app"; exit 0
+          fi
           if gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber 2>/dev/null; then
             tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C build/web
             echo "::notice::Terrazas: $(jq -r .count build/web/sun/latest.json) en Madrid ($(jq -r .version build/web/sun/latest.json))"
@@ -76,7 +99,7 @@ jobs:
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx -y firebase-tools@latest deploy \
-            --only hosting,firestore:rules,firestore:indexes \
+            --only hosting:app,firestore:rules,firestore:indexes \
             --project duelseat-dev --non-interactive --force > deploy.txt 2>&1 \
             || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat deploy.txt; exit 1; }
           cat deploy.txt
