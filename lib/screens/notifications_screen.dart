@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/push.dart';
+
 import 'reservations_screen.dart';
 
 import '../services/notify.dart';
@@ -19,6 +21,7 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late final Stream<List<AppNotice>> _items = Notify.stream();
+  late Future<bool> _push = Push.enabled();
 
   static IconData _icon(String type) => switch (type) {
         'friend_request' || 'friend_accepted' => Icons.people_alt_outlined,
@@ -49,6 +52,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  /// Activar o desactivar los avisos en el móvil (con la app cerrada).
+  Widget _pushCard() => FutureBuilder<bool>(
+        future: _push,
+        builder: (context, snap) {
+          final on = snap.data == true;
+          return Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Avisos en el móvil', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(on
+                  ? 'Activados en este dispositivo. Llegan en unos minutos (como mucho 2 horas).'
+                  : 'Te avisamos aunque tengas la app cerrada: retos, resultados, reservas…'),
+              value: on,
+              onChanged: (v) async {
+                final messenger = ScaffoldMessenger.of(context);
+                if (v) {
+                  final msg = await Push.enable();
+                  messenger.showSnackBar(SnackBar(content: Text(msg)));
+                } else {
+                  await Push.disable();
+                }
+                if (mounted) setState(() => _push = Push.enabled());
+              },
+            ),
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,17 +97,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         builder: (context, snap) {
           final items = snap.data ?? const <AppNotice>[];
           if (snap.hasData && items.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No tienes avisos. Aquí verás retos, propuestas, resultados y amigos.',
-                    textAlign: TextAlign.center),
-              ),
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                if (Push.available) _pushCard(),
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No tienes avisos. Aquí verás retos, propuestas, resultados y amigos.',
+                      textAlign: TextAlign.center),
+                ),
+              ],
             );
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              if (Push.available) _pushCard(),
               for (final n in items)
                 Dismissible(
                   key: ValueKey(n.id),

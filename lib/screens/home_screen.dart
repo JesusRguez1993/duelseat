@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import 'explore_screen.dart';
 import 'notifications_screen.dart';
 import '../services/notify.dart';
+import '../services/push.dart';
 import 'visit_inbox_screen.dart';
 import 'reservations_screen.dart';
 import 'place_search_screen.dart';
@@ -63,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Push.refresh();
     _shared = Db.sharedPendingWithLocation();
     // Cuánto tarda en verse Inicio con tus sitios (para medir la velocidad de la app).
     if (!_startupLogged) {

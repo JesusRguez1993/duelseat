@@ -24,7 +24,7 @@ jobs:
       - run: bash tool/ci_analyze.sh
       - run: flutter test
       - run: |
-          flutter build web --release --dart-define=ENV=prod --dart-define=BUILD=${GITHUB_SHA::7}
+          flutter build web --release --dart-define=ENV=prod --dart-define=BUILD=${GITHUB_SHA::7} --dart-define=VAPID_KEY=${{ vars.VAPID_KEY_PROD }}
           cp tool/kill_service_worker.js build/web/flutter_service_worker.js
 
       - name: Catálogo de restaurantes

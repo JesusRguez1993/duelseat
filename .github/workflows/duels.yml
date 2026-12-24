@@ -40,4 +40,9 @@ jobs:
             GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-$ENV.json" PROJECT_ID="duelseat-$ENV" \
               node duels.mjs > "run-$ENV.txt" 2>&1 || { tail -c 1500 "run-$ENV.txt" | sed 's/^/::error::/'; exit 1; }
             echo "::notice::$ENV: $(tail -1 run-$ENV.txt)"
+            # Avisos al móvil (si alguien los activó). Si falla, no para el resto.
+            GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-$ENV.json" PROJECT_ID="duelseat-$ENV" \
+              node push.mjs > "push-$ENV.txt" 2>&1 \
+              && echo "::notice::$ENV: $(tail -1 push-$ENV.txt)" \
+              || echo "::warning::$ENV push: $(tail -c 600 push-$ENV.txt | tr '\n' ' ')"
           done

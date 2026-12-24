@@ -42,6 +42,11 @@ service cloud.firestore {
 
       // Avisos: cualquiera con sesión puede dejarte uno (de tipos conocidos, firmado con su uid);
       // solo tú los lees, los marcas como leídos o los borras.
+      // Tokens de notificaciones al móvil: solo su dueño (el proceso programado los lee con permisos de administrador).
+      match /private/{doc} {
+        allow read, write: if signedIn() && me() == userId;
+      }
+
       match /notifications/{nid} {
         allow read, delete: if signedIn() && me() == userId;
         allow update: if signedIn() && me() == userId
