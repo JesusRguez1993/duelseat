@@ -7,6 +7,7 @@ import '../models/food_list.dart';
 import 'notify.dart';
 import '../models/profile.dart';
 import '../models/restaurant.dart';
+import '../l10n/i18n.dart';
 
 class Friendship {
   final String id;
@@ -51,7 +52,7 @@ class JoinError implements Exception {
   final String message;
   const JoinError(this.message);
   @override
-  String toString() => message;
+  String toString() => tr(message);
 }
 
 class JoinResult {
@@ -896,5 +897,5 @@ class ProfileCache {
 class AliasTaken implements Exception {
   const AliasTaken();
   @override
-  String toString() => 'Ese alias ya lo usa otra persona. Elige otro.';
+  String toString() => tr('Ese alias ya lo usa otra persona. Elige otro.');
 }

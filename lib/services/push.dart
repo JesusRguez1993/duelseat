@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'db.dart';
+import '../l10n/i18n.dart';
 
 /// Notificaciones al móvil aunque la app esté cerrada (Firebase Cloud Messaging, gratis).
 /// La app guarda el token del dispositivo en users/{uid}/private/push y el proceso
@@ -32,20 +33,20 @@ class Push {
 
   /// Pide permiso y guarda el token. Devuelve un texto para el usuario.
   static Future<String> enable() async {
-    if (!available) return 'Las notificaciones aún no están disponibles en esta versión.';
+    if (!available) return tr('Las notificaciones aún no están disponibles en esta versión.');
     try {
       final m = FirebaseMessaging.instance;
       final s = await m.requestPermission();
       if (s.authorizationStatus == AuthorizationStatus.denied) {
-        return 'Has bloqueado las notificaciones. Actívalas en los permisos del navegador o del móvil.';
+        return tr('Has bloqueado las notificaciones. Actívalas en los permisos del navegador o del móvil.');
       }
       final token = await m.getToken(vapidKey: kIsWeb ? _vapid : null);
-      if (token == null) return 'No se pudo activar. Prueba de nuevo en un momento.';
+      if (token == null) return tr('No se pudo activar. Prueba de nuevo en un momento.');
       await _save(token);
       m.onTokenRefresh.listen(_save);
-      return 'Listo: te avisaremos en el móvil aunque la app esté cerrada.';
+      return tr('Listo: te avisaremos en el móvil aunque la app esté cerrada.');
     } catch (e) {
-      return 'No se pudo activar: $e';
+      return trf('No se pudo activar: {0}', [e]);
     }
   }
 
