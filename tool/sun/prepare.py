@@ -176,11 +176,14 @@ try:
     c_lon = pick(cols, "longitud", "lon")
     c_x = pick(cols, "x_etrs89", "x_utm_etrs89", "coord_x", "x")
     c_y = pick(cols, "y_etrs89", "y_utm_etrs89", "coord_y", "y")
-    c_name = pick(cols, "emplacament_nom", "nom_establiment", "nom_comercial", "establiment",
-                  "rao_social", "nom")
-    c_addr = pick(cols, "emplacament_adreca", "adreca", "carrer", "nom_via", "via")
-    c_num = pick(cols, "num_policia", "numero", "num")
-    c_id = pick(cols, "id_terrassa", "codi", "id")
+    # Coincidencia exacta: "nom" o "codi" a secas casarían con NOM_DISTRICTE o CODI_BARRI.
+    exact = lambda *cs: next((c for c in cols for k in cs if c.lower().strip() == k), None)  # noqa: E731
+    c_name = exact("emplacament_nom", "nom_establiment", "nom_comercial", "establiment",
+                   "rao_social", "nom")
+    c_addr = exact("emplacament_adreca", "adreca", "emplacament", "carrer", "nom_via")
+    c_num = exact("num_policia", "numero")
+    c_id = exact("id_terrassa", "id")
+    c_season = exact("vigencia")
     c_t = pick(cols, "taules", "num_taules", "taula")
     c_tipus = pick(cols, "emplacament_tipus", "tipus_emplacament", "tipus_via", "ubicacio")
     to_wgs31 = Transformer.from_crs("EPSG:25831", "EPSG:4326", always_xy=True)
@@ -206,7 +209,8 @@ try:
             "mesas": inum(r.get(c_t)) if c_t else 0,
             "addr": " ".join(v for v in [(r.get(c_addr) or "").strip().title() if c_addr else "",
                                          (r.get(c_num) or "").strip() if c_num else ""] if v),
-            "close": "", "close_vs": "", "season": "",
+            "close": "", "close_vs": "",
+            "season": (r.get(c_season) or "").strip().capitalize() if c_season else "",
             # Las coordenadas de Barcelona son de la propia terraza.
             "exact": True,
         })

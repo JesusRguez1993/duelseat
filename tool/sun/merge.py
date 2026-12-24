@@ -7,6 +7,7 @@ import glob
 import json
 import math
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -81,10 +82,22 @@ for r in items:
         continue
     k = f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"
     if not r["name"]:
-        # Terraza sin nombre (OpenStreetMap): el sitio del catálogo pegado a ella (≤ 20 m).
-        near = sorted((dist_m(r["lat"], r["lon"], p[2], p[3]), p) for p in tile_places(k))
-        if near and near[0][0] <= 20:
-            r["cat"], r["name"] = near[0][1][0], near[0][1][1]
+        # Terraza sin nombre: el sitio del catálogo pegado a ella. OpenStreetMap ≤ 20 m.
+        # Barcelona (el censo no trae el nombre y la terraza está en la acera o la calzada,
+        # a veces a 20-30 m de la fachada): hasta 35 m, prefiriendo el del mismo número de portal.
+        near = sorted(((dist_m(r["lat"], r["lon"], p[2], p[3]), p) for p in tile_places(k)),
+                      key=lambda t: t[0])
+        pick_p = None
+        if r["src"] == "barcelona":
+            num = re.findall(r"\d+", r.get("addr") or "")
+            num = num[0] if num else None
+            close = [t for t in near if t[0] <= 35]
+            same = [t for t in close if num and num in re.findall(r"\d+", str(t[1][6] if len(t[1]) > 6 else ""))]
+            pick_p = (same or [t for t in close if t[0] <= 25] or [None])[0]
+        elif near and near[0][0] <= 20:
+            pick_p = near[0]
+        if pick_p:
+            r["cat"], r["name"] = pick_p[1][0], pick_p[1][1]
             matched += 1
         continue
     best, best_s = None, 0.0
