@@ -20,7 +20,7 @@ jobs:
   run:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,6 +30,7 @@ jobs:
         working-directory: tool/agents
         run: |
           npm install --no-audit --no-fund --silent
+          (cd ../metrics && npm install --no-audit --no-fund --silent)
           npx playwright install --with-deps chromium > /dev/null
       - name: Ocultar el email en el registro
         env:
@@ -48,17 +49,25 @@ jobs:
           BOT3_PASSWORD: ${{ secrets.BOT3_PASSWORD }}
           BOT4_PASSWORD: ${{ secrets.BOT4_PASSWORD }}
           BOT5_PASSWORD: ${{ secrets.BOT5_PASSWORD }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
         run: |
+          if [ -n "$SA_DEV" ]; then printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"; fi
           node scenario.mjs | tee run.txt
           echo "::notice::$(tail -1 run.txt)"
       - name: Web (prueba de humo)
         working-directory: tool/agents
         run: node smoke.mjs || echo "::warning::La prueba de humo falló"
+      - name: Pantalla (Bot1 usa la app)
+        working-directory: tool/agents
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+          BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+        run: node ui.mjs || echo "::warning::El agente de pantalla falló"
       - name: Guardar informe
         working-directory: tool/agents
         run: |
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-          mkdir -p /tmp/rep && cp report.md results.json smoke-*.png /tmp/rep/ 2>/dev/null || true
+          mkdir -p /tmp/rep && cp report.md results.json smoke-*.png ui-*.png /tmp/rep/ 2>/dev/null || true
           cd "$GITHUB_WORKSPACE"
           git config user.name "duelseat-bot"
           git config user.email "actions@users.noreply.github.com"

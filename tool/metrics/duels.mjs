@@ -15,6 +15,9 @@ const db = getFirestore();
 const now = new Date();
 const H = 3600000;
 const toDate = (v) => (v instanceof Timestamp ? v.toDate() : null);
+// Agentes de prueba: con ONLY_UIDS solo se tocan duelos y reservas de esas cuentas.
+const ONLY = (process.env.ONLY_UIDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const mine = (uid) => !ONLY.length || ONLY.includes(uid);
 
 const notices = [];
 const notify = (uids, type, title, body, link) => {
@@ -79,7 +82,7 @@ async function copyToVisited(listDoc, members, rs, ratings) {
 const finishedPending = await db.collection('lists').where('type', '==', 'duel').where('status', '==', 'finished').get();
 for (const doc of finishedPending.docs) {
   const l = doc.data();
-  if (l.copiedToVisited) continue;
+  if (l.copiedToVisited || !mine(l.ownerId)) continue;
   // Solo duelos terminados desde que existe esta función: los antiguos no se tocan.
   const fin = toDate(l.finishedAt);
   if (!fin || fin < new Date('2026-12-24T00:00:00Z')) continue;
@@ -93,6 +96,7 @@ let closed = 0;
 let reminded = 0;
 for (const doc of duels.docs) {
   const l = doc.data();
+  if (!mine(l.ownerId)) continue;
   const members = l.memberIds || [];
   const rs = (await doc.ref.collection('restaurants').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const endsAt = toDate(l.endsAt);
@@ -189,7 +193,7 @@ for (const doc of reservations.docs) {
   const r = doc.data();
   const uid = doc.ref.parent.parent?.id;
   const at = toDate(r.at);
-  if (!uid || !at || r.status !== 'upcoming') continue;
+  if (!uid || !at || r.status !== 'upcoming' || !mine(uid)) continue;
   const people = r.people ? ` · ${r.people} personas` : '';
   if (at > now && at - now <= 26 * H && !r.remindedAt) {
     notify([uid], 'reservation_reminder', sameDay(at, now) ? '📅 Hoy tienes reserva' : '📅 Mañana tienes reserva',

@@ -1,0 +1,104 @@
+// Agente de pantalla: entra en la app de prueba como Bot1 y la usa como una persona
+// (pulsar, escribir, cambiar de pestaña). Activa la accesibilidad de Flutter para poder
+// encontrar los botones por su texto. Guarda capturas y añade el resultado a report.md.
+import fs from 'node:fs';
+import { chromium, devices } from 'playwright';
+
+const URL = process.env.APP_URL || 'https://duelseat-dev.web.app';
+const base = (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '';
+const [local, domain] = base.split('@');
+const rows = [];
+const shots = [];
+let page;
+
+async function step(name, fn, { noShot = false } = {}) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    rows.push(`- ✅ ${name}${typeof d === 'string' && d ? ` — ${d}` : ''} (${Date.now() - t0} ms)`);
+    return true;
+  } catch (e) {
+    rows.push(`- ❌ ${name} — ${String(e.message || e).split('\n')[0].slice(0, 200)}`);
+    // Sin captura en el paso de entrar: saldría el email escrito (el repositorio puede ser público).
+    if (!noShot) {
+      const f = `ui-fallo-${shots.length + 1}.png`;
+      await page?.screenshot({ path: f }).catch(() => {});
+      shots.push(f);
+    }
+    return false;
+  }
+}
+const shot = async (name) => { const f = `ui-${name}.png`; await page.screenshot({ path: f }); shots.push(f); };
+const enableA11y = async () => {
+  // Flutter pinta en un lienzo; este botón oculto activa el árbol de accesibilidad.
+  await page.evaluate(() => {
+    const el = document.querySelector('flt-semantics-placeholder');
+    if (el) el.click();
+  });
+  await page.waitForTimeout(800);
+};
+const byText = (t) => page.getByRole('button', { name: t }).or(page.getByText(t, { exact: false })).first();
+const tap = async (t, timeout = 15000) => { const el = byText(t); await el.waitFor({ timeout }); await el.click(); await page.waitForTimeout(900); };
+const see = async (t, timeout = 15000) => { await page.getByText(t, { exact: false }).first().waitFor({ timeout }); };
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'es-ES', permissions: [] });
+page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
+
+const okLoad = await step('Abrir la app', async () => {
+  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('flutter-view, flt-glass-pane', { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await enableA11y();
+});
+let logged = false;
+if (okLoad && local && process.env.BOT1_PASSWORD) {
+  logged = await step('Entrar como Bot1 con email y contraseña', async () => {
+    await see('Continuar con Google', 30000);
+    await shot('login');
+    const email = page.getByRole('textbox', { name: /Email/i }).first();
+    await email.click(); await email.fill(`${local}+bot1@${domain}`);
+    const pw = page.getByRole('textbox', { name: /Contraseña/i }).first();
+    await pw.click(); await pw.fill(process.env.BOT1_PASSWORD);
+    await tap('Entrar');
+    await see('Hola', 30000);
+    await enableA11y();
+  }, { noShot: true });
+}
+if (logged) {
+  await step('Inicio: saludo, buscador y resumen', async () => { await see('Busca un restaurante'); await see('¿Dónde comemos hoy?'); await shot('inicio'); });
+  await step('Buscar un restaurante sin más (Inicio → Buscar)', async () => {
+    await tap('Busca un restaurante');
+    await see('Explorar');
+    const q = page.getByRole('textbox').first();
+    await q.click(); await q.fill('Casa Lucio Madrid'); await q.press('Enter');
+    await page.waitForTimeout(4000);
+    await shot('buscar');
+    await page.goBack().catch(() => {}); await page.waitForTimeout(1200);
+  });
+  for (const tab of ['Duelos', 'Mis sitios', 'Amigos', 'Mis stats', 'Inicio']) {
+    await step(`Pestaña ${tab}`, async () => { await tap(tab); await page.waitForTimeout(1500); await shot(`tab-${tab.replace(/\s/g, '-').toLowerCase()}`); });
+  }
+  await step('Mis sitios: orden "Cerca" y agrupar', async () => {
+    await tap('Mis sitios'); await see('Agrupar'); await tap('Ciudad'); await shot('mis-sitios-agrupado');
+  });
+  await step('Campana: avisos y "Avisos en el móvil"', async () => {
+    await tap('Inicio');
+    const bell = page.getByRole('button', { name: /aviso/i }).first();
+    await bell.click(); await page.waitForTimeout(1500);
+    await see('Avisos'); await shot('avisos');
+    await page.goBack().catch(() => {}); await page.waitForTimeout(1000);
+  });
+  await step('Terrazas al sol', async () => {
+    await tap('Terrazas al sol'); await page.waitForTimeout(3000); await shot('terrazas');
+    await page.goBack().catch(() => {}); await page.waitForTimeout(1000);
+  });
+}
+await browser.close();
+const L = ['', '## Pantalla (Bot1 usando la app en un móvil simulado)', '', ...rows,
+  errors.length ? `- ⚠️ Errores de la página: ${[...new Set(errors)].slice(0, 5).join(' | ')}` : '- ✅ Sin errores de la página',
+  '', `Capturas: ${shots.join(', ')}`];
+fs.appendFileSync('report.md', L.join('\n') + '\n');
+console.log(L.join('\n'));

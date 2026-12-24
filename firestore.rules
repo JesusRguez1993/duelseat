@@ -42,11 +42,6 @@ service cloud.firestore {
 
       // Avisos: cualquiera con sesión puede dejarte uno (de tipos conocidos, firmado con su uid);
       // solo tú los lees, los marcas como leídos o los borras.
-      // Tokens de notificaciones al móvil: solo su dueño (el proceso programado los lee con permisos de administrador).
-      match /private/{doc} {
-        allow read, write: if signedIn() && me() == userId;
-      }
-
       match /notifications/{nid} {
         allow read, delete: if signedIn() && me() == userId;
         allow update: if signedIn() && me() == userId
@@ -341,7 +336,10 @@ service cloud.firestore {
           && request.resource.data.scores is map
           && (listData().type == 'shared'
               || (listData().status == 'active'
-                  && (listData().endMode == 'count' || request.time < listData().endsAt)));
+                  // Por fecha: se puede seguir puntuando hasta 7 días después (el duelo
+                  // espera a que todos puntúen; pasado ese margen lo cierra el servidor).
+                  && (listData().endMode == 'count'
+                      || request.time < listData().endsAt + duration.value(7, 'd'))));
         allow delete: if listMember() && (
           ratingOwner() == me()
           || listData().ownerId == me()

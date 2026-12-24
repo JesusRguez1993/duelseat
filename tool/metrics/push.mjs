@@ -19,6 +19,7 @@ for (const doc of subs) {
   const data = doc.data();
   const tokens = [...new Set(data.tokens || [])];
   if (!uid || !tokens.length) continue;
+  if (process.env.ONLY_UIDS && !process.env.ONLY_UIDS.split(',').includes(uid)) continue;
   const since = data.lastPushedAt instanceof Timestamp
     ? data.lastPushedAt
     : Timestamp.fromMillis(Date.now() - 3 * 3600 * 1000);
