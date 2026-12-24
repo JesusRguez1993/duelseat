@@ -142,7 +142,15 @@ ThemeData buildTheme({bool dark = false}) {
     // Marcado = relleno berenjena, texto blanco y ✓. Sin marcar = blanco con borde.
     chipTheme: ChipThemeData(
       showCheckmark: true,
-      checkmarkColor: Colors.white,
+      // En oscuro el fondo marcado es lila claro: texto oscuro para que se lea.
+      checkmarkColor: dark ? AppColors.aubergine : Colors.white,
+      selectedColor: AppColors.aubergineSoft,
+      secondarySelectedColor: AppColors.aubergineSoft,
+      secondaryLabelStyle: TextStyle(
+        fontFamily: font,
+        color: dark ? AppColors.aubergine : Colors.white,
+        fontWeight: FontWeight.w700,
+      ),
       shape: const StadiumBorder(),
       side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
             color: states.contains(WidgetState.selected)
@@ -157,7 +165,9 @@ ThemeData buildTheme({bool dark = false}) {
       }),
       labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
             fontFamily: font,
-            color: states.contains(WidgetState.selected) ? Colors.white : AppColors.ink,
+            color: states.contains(WidgetState.selected)
+                ? (dark ? AppColors.aubergine : Colors.white)
+                : AppColors.ink,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           )),
       iconTheme: IconThemeData(color: AppColors.aubergineSoft, size: 18),

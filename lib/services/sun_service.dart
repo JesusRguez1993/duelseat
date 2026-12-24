@@ -78,8 +78,8 @@ class Terrace {
 
   /// Etiquetas legibles del equipamiento.
   List<String> get equipmentLabels => [
-        if (equipment.contains('S')) '☂️ Sombrillas',
-        if (equipment.contains('T')) '⛱️ Toldo',
+        if (equipment.contains('S')) '⛱️ Sombrillas',
+        if (equipment.contains('T')) '🎪 Toldo',
         if (equipment.contains('C')) '🏠 Cerramiento',
         if (equipment.contains('E')) '🔥 Estufas',
         if (equipment.contains('N')) '💦 Nebulizadores',
@@ -90,7 +90,10 @@ class Terrace {
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
   String get displayName => name.trim().isNotEmpty
       ? name
-      : (address.trim().isNotEmpty ? 'Terraza en $address' : 'Terraza');
+      : (address.trim().isNotEmpty ? 'Terraza en $address' : 'Terraza sin nombre');
+
+  /// Las terrazas sin nombre ni dirección no se enseñan (no sabrías cuál es).
+  bool get showable => name.trim().isNotEmpty || address.trim().isNotEmpty;
 
   /// Id del sitio del catálogo con el formato de la app ('ov/…'), o ''.
   String get placeId => catalogId.isEmpty ? '' : 'ov/$catalogId';
@@ -212,7 +215,7 @@ class SunService {
       for (var dx = -rings; dx <= rings; dx++)
         for (var dy = -rings; dy <= rings; dy++) _tile(version, cx + dx, cy + dy),
     ]);
-    return [for (final l in lists) ...l];
+    return [for (final l in lists) ...l.where((t) => t.showable)];
   }
 
   /// Terrazas indexadas por el id del sitio del catálogo ('ov/…').

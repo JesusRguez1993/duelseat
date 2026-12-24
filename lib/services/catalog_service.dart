@@ -261,6 +261,15 @@ class CatalogService {
   }
 
   /// Países del catálogo: código → nombre.
+  /// El sitio del catálogo con ese id, buscándolo en las casillas de alrededor.
+  static Future<PlaceResult?> byId(String id, double lat, double lng) async {
+    final list = await around(lat, lng);
+    for (final p in list ?? const <PlaceResult>[]) {
+      if (p.osmId == id) return p;
+    }
+    return null;
+  }
+
   static Future<Map<String, String>> countries() async {
     final meta = await _getMeta();
     if (meta == null || !meta.perCountry) return const {'ES': 'España'};

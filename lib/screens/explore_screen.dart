@@ -21,6 +21,7 @@ import '../theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
+import '../widgets/community_score.dart';
 
 /// Datos que necesitan las recomendaciones: tu perfil, tus sitios y los ocultos.
 class _TasteData {
@@ -88,35 +89,32 @@ Restaurant _asRestaurant(PlaceResult p) => Restaurant(
       osmId: p.osmId,
     );
 
-Future<void> _save(BuildContext context, PlaceResult p) async {
-  await Db.addMyRestaurant(
-    RestaurantDraft(
-      name: p.name,
-      zone: p.zone,
-      cuisine: p.cuisine,
-      address: p.address,
-      lat: p.lat,
-      lng: p.lng,
-      phone: p.phone,
-      website: p.website,
-      osmId: p.osmId,
-    ),
-    visited: false,
-  );
-  Metrics.log(Ev.recoAction, {'a': 'save', 'cuisine': p.cuisine});
-  if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
-}
-
 Future<void> _hide(BuildContext context, PlaceResult p) async {
   await Db.hidePlace(p.osmId);
   Metrics.log(Ev.recoAction, {'a': 'hide', 'cuisine': p.cuisine});
-  if (context.mounted) showSnack(context, 'No te lo volveremos a recomendar.');
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: const Text('No te lo volveremos a recomendar.'),
+      action: SnackBarAction(label: 'Deshacer', onPressed: () => Db.unhidePlace(p.osmId)),
+    ));
 }
 
 void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
-  final p = rec.place;
-  Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': p.cuisine});
-  showModalBottomSheet<void>(
+  Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': rec.place.cuisine});
+  showPlaceSheet(context, rec.place, km: rec.km, reason: rec.reason, terrace: terrace, fromReco: true);
+}
+
+/// Ficha de un sitio del catálogo (Explorar, buscador de Inicio, Terrazas): datos,
+/// terraza, Media DuelsEat y botones para guardarlo. Si ya lo tienes, lleva a tu ficha.
+Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
+    {double? km, String reason = '', Terrace? terrace, bool fromReco = false}) async {
+  final draft = RestaurantDraft.fromPlace(p);
+  final mine = await Db.findMine(draft);
+  if (!context.mounted) return;
+  if (mine != null) return showMyRestaurantSheet(context, mine);
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -130,11 +128,12 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
               title: Text(p.name,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
               subtitle: Text([
-                [if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · '),
+                [if (p.cuisine.isNotEmpty) p.cuisine, if (km != null) fmtKm(km)].join(' · '),
                 if (p.address.isNotEmpty) p.address,
-                rec.reason,
-              ].join('\n')),
+                if (reason.isNotEmpty) reason,
+              ].where((t) => t.isNotEmpty).join('\n')),
             ),
+            CommunityScore(p.osmId),
             if (terrace == null)
               TerraceInfo(placeId: p.osmId, name: p.name, lat: p.lat, lng: p.lng),
             if (terrace != null)
@@ -152,26 +151,19 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
               ),
             RestaurantContact(_asRestaurant(p), source: 'explore'),
             ClosureInfo(placeId: p.osmId, name: p.name),
-            ListTile(
-              leading: const Icon(Icons.directions_walk_rounded),
-              title: const Text('Cómo llegar'),
-              onTap: () => launchUrl(
-                Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}'),
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
             const Divider(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        _hide(context, p);
+                        addPlaceAsVisited(context, draft);
                       },
-                      child: const Text('No me interesa'),
+                      icon: const Icon(Icons.check_circle_outline_rounded),
+                      label: const Text('He ido'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -179,7 +171,8 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
                     child: FilledButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        _save(context, p);
+                        Metrics.log(Ev.recoAction, {'a': 'save', 'cuisine': p.cuisine});
+                        addPlaceWantToGo(context, draft);
                       },
                       icon: const Icon(Icons.bookmark_add_outlined),
                       label: const Text('Quiero ir'),
@@ -188,8 +181,19 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
                 ],
               ),
             ),
+            if (fromReco)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _hide(context, p);
+                  },
+                  child: const Text('No me interesa'),
+                ),
+              ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Text('Datos: ${CatalogService.attribution}',
                   style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline)),
             ),
@@ -229,7 +233,7 @@ class _WantCard extends StatelessWidget {
         subtitle: Text([
           [if (r.cuisine.isNotEmpty) r.cuisine, fmtKm(km)].join(' · '),
           if (terrace != null) '☀️ Terraza · ${sunSummary(terrace!.intervals(now), now).$1}',
-          'En tu lista Quiero ir',
+          'Quiero ir · cerca de ti',
         ].join('\n')),
         isThreeLine: terrace != null,
         trailing: const Icon(Icons.chevron_right_rounded),
@@ -294,7 +298,7 @@ class _RecoCard extends StatelessWidget {
               IconButton(
                 tooltip: 'Quiero ir',
                 icon: const Icon(Icons.bookmark_add_outlined),
-                onPressed: () => _save(context, p),
+                onPressed: () => addPlaceWantToGo(context, RestaurantDraft.fromPlace(p)),
               ),
             ],
           ),
@@ -430,7 +434,8 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
 /// Explorar: recomendaciones con filtros de cocina, tipo y distancia.
 class ExploreScreen extends StatefulWidget {
   final LatLng here;
-  const ExploreScreen({super.key, required this.here});
+  final String label;
+  const ExploreScreen({super.key, required this.here, this.label = 'Cerca de ti'});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -438,7 +443,7 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   late LatLng _center = widget.here;
-  String _label = 'Cerca de ti';
+  late String _label = widget.label;
   int _rings = 1;
   late Future<List<PlaceResult>?> _candidates = _loadCandidates();
   String? _cuisine;

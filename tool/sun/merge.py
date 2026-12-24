@@ -77,9 +77,16 @@ for r in items:
         matched += 1
         continue
     r["cat"] = ""
-    if not cat_dirs or not r["name"]:
+    if not cat_dirs:
         continue
     k = f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"
+    if not r["name"]:
+        # Terraza sin nombre (OpenStreetMap): el sitio del catálogo pegado a ella (≤ 20 m).
+        near = sorted((dist_m(r["lat"], r["lon"], p[2], p[3]), p) for p in tile_places(k))
+        if near and near[0][0] <= 20:
+            r["cat"], r["name"] = near[0][1][0], near[0][1][1]
+            matched += 1
+        continue
     best, best_s = None, 0.0
     for p in tile_places(k):
         d = dist_m(r["lat"], r["lon"], p[2], p[3])
@@ -96,6 +103,9 @@ for r in items:
 base = f"out/sun/{VERSION}/t"
 os.makedirs(base, exist_ok=True)
 tiles = defaultdict(list)
+unnamed = sum(1 for r in items if not (r["name"] or "").strip())
+items = [r for r in items if (r["name"] or "").strip()]  # sin nombre no sirven en la app
+print(f"Terrazas sin nombre descartadas: {unnamed}")
 for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
         r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],

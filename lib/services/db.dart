@@ -179,6 +179,11 @@ class Db {
         'hidden': FieldValue.arrayUnion([placeId]),
       }, SetOptions(merge: true));
 
+  /// Deshace "No me interesa".
+  static Future<void> unhidePlace(String placeId) => _explore.set({
+        'hidden': FieldValue.arrayRemove([placeId]),
+      }, SetOptions(merge: true));
+
   // ------------------------------------------------------------ Ha cerrado
 
   static String placeKey(String placeId) => placeId.replaceAll('/', '_');
@@ -418,15 +423,139 @@ class Db {
       _mine.doc(r.id).update(_ratingUpdate(r, scores, date ?? r.lastVisit ?? DateTime.now()));
 
   /// Quita la última visita (por si se sumó sin querer).
-  static Future<void> removeLastVisit(Restaurant r) async {
+  static Future<void> removeLastVisit(Restaurant r, {bool? keepWantToGo}) async {
     final dates = [...r.visitDates]..sort();
-    if (dates.isNotEmpty) dates.removeLast();
+    if (dates.isEmpty) return;
+    return removeVisit(r, dates.last, keepWantToGo: keepWantToGo);
+  }
+
+  /// Quita una visita concreta. Si era la única, el sitio deja de estar en Visitados y
+  /// [keepWantToGo] dice si se queda en "Quiero ir".
+  static Future<void> removeVisit(Restaurant r, DateTime date, {bool? keepWantToGo}) async {
+    final dates = [...r.visitDates]..sort();
+    final i = dates.indexWhere((d) => d.isAtSameMomentAs(date));
+    if (i >= 0) dates.removeAt(i);
     await _mine.doc(r.id).update({
       'visits': dates.map(Timestamp.fromDate).toList(),
       'visitedAt': dates.isEmpty ? FieldValue.delete() : Timestamp.fromDate(dates.last),
       'status': dates.isEmpty ? 'pending' : 'visited',
       if (dates.isEmpty) 'favorite': false,
+      if (dates.isEmpty && keepWantToGo != null) 'wantToGo': keepWantToGo,
     });
+  }
+
+  /// ¿Ya tienes este sitio? Mismo sitio del catálogo, o mismo nombre a menos de 150 m
+  /// (o mismo nombre sin ubicación).
+  static Future<Restaurant?> findMine(RestaurantDraft d) async =>
+      _findSame((await _mine.get()).docs.map(Restaurant.fromDoc), d);
+
+  /// El mismo sitio ya propuesto en una lista o duelo (para avisar antes de duplicarlo).
+  static Future<Restaurant?> findInList(String listId, RestaurantDraft d) async =>
+      _findSame((await listRestaurants(listId).get()).docs.map(Restaurant.fromDoc), d);
+
+  static Restaurant? _findSame(Iterable<Restaurant> items, RestaurantDraft d) {
+    String n(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+'), ' ').trim();
+    final name = n(d.name);
+    for (final r in items) {
+      if (d.osmId.isNotEmpty && r.osmId == d.osmId) return r;
+      if (name.isEmpty || n(r.name) != name) continue;
+      if (d.lat == null || r.lat == null || d.lng == null || r.lng == null) return r;
+      final dy = (d.lat! - r.lat!) * 111000.0;
+      final dx = (d.lng! - r.lng!) * 111000.0 * 0.78;
+      if (dx * dx + dy * dy < 150 * 150) return r;
+    }
+    return null;
+  }
+
+  /// Grupos de sitios tuyos que parecen el mismo (mismo id del catálogo, o mismo
+  /// nombre a menos de 150 m). Solo se muestran: fusionar lo decide el usuario.
+  static List<List<Restaurant>> duplicateGroups(List<Restaurant> all) {
+    // Cubos por id del catálogo y por nombre normalizado: evita comparar todos con todos.
+    String n(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+'), ' ').trim();
+    final buckets = <String, List<Restaurant>>{};
+    for (final r in all) {
+      if (r.osmId.isNotEmpty) (buckets['id:${r.osmId}'] ??= []).add(r);
+      final k = n(r.name);
+      if (k.isNotEmpty) (buckets['n:$k'] ??= []).add(r);
+    }
+    bool near(Restaurant a, Restaurant b) {
+      if (a.lat == null || b.lat == null || a.lng == null || b.lng == null) return true;
+      final dy = (a.lat! - b.lat!) * 111000.0;
+      final dx = (a.lng! - b.lng!) * 111000.0 * 0.78;
+      return dx * dx + dy * dy < 150 * 150;
+    }
+    final used = <String>{};
+    final out = <List<Restaurant>>[];
+    for (final e in buckets.entries) {
+      final items = e.value.where((r) => !used.contains(r.id)).toList();
+      if (items.length < 2) continue;
+      final byId = e.key.startsWith('id:');
+      for (final r in items) {
+        if (used.contains(r.id)) continue;
+        final group = [r];
+        for (final o in items) {
+          if (o.id == r.id || used.contains(o.id)) continue;
+          if (r.notSameAs.contains(o.id) || o.notSameAs.contains(r.id)) continue;
+          if (byId || near(r, o)) group.add(o);
+        }
+        if (group.length > 1) {
+          used.addAll(group.map((g) => g.id));
+          out.add(group);
+        }
+      }
+    }
+    return out;
+  }
+
+  /// "No son el mismo": no se vuelven a proponer como repetidos.
+  static Future<void> markNotSame(List<Restaurant> group) async {
+    final b = fs.batch();
+    for (final r in group) {
+      b.update(_mine.doc(r.id), {
+        'notSameAs': FieldValue.arrayUnion([for (final o in group) if (o.id != r.id) o.id]),
+      });
+    }
+    await b.commit();
+  }
+
+  /// Fusiona [drop] en [keep]: une visitas e historial, conserva favorito/Quiero ir,
+  /// rellena los datos que falten y borra [drop]. Tu nota actual es la de [keep]
+  /// (o la de [drop] si [keep] no tenía).
+  static Future<void> mergeRestaurants(Restaurant keep, Restaurant drop) async {
+    final days = <String, DateTime>{};
+    for (final d in [
+      ...keep.visitDates,
+      ...drop.visitDates,
+      if (keep.visitDates.isEmpty && keep.visited && keep.visitedAt != null) keep.visitedAt!,
+      if (drop.visitDates.isEmpty && drop.visited && drop.visitedAt != null) drop.visitedAt!,
+    ]) {
+      days['${d.year}-${d.month}-${d.day}'] = d;
+    }
+    final visits = days.values.toList()..sort();
+    String pick(String a, String b) => a.trim().isNotEmpty ? a : b;
+    final notes = [keep.notes.trim(), drop.notes.trim()].where((t) => t.isNotEmpty).toSet().join('\n');
+    final scores = keep.scores.isNotEmpty ? keep.scores : drop.scores;
+    final history = [...keep.history, ...drop.history]..sort((a, b) => a.date.compareTo(b.date));
+    final visited = keep.visited || drop.visited;
+    await _mine.doc(keep.id).update({
+      'zone': pick(keep.zone, drop.zone),
+      'cuisine': pick(keep.cuisine, drop.cuisine),
+      'address': pick(keep.address, drop.address),
+      'phone': pick(keep.phone, drop.phone),
+      'website': pick(keep.website, drop.website),
+      'email': pick(keep.email, drop.email),
+      'osmId': pick(keep.osmId, drop.osmId),
+      if (keep.lat == null && drop.lat != null) ...{'lat': drop.lat, 'lng': drop.lng},
+      'notes': notes,
+      'favorite': keep.favorite || drop.favorite,
+      'wantToGo': visited ? (keep.wantToGo && drop.wantToGo) || (keep.visited && keep.wantToGo) : true,
+      'status': visited ? 'visited' : 'pending',
+      'visits': visits.map(Timestamp.fromDate).toList(),
+      if (visits.isNotEmpty) 'visitedAt': Timestamp.fromDate(visits.last),
+      'scores': scores,
+      'history': history.map((h) => h.toMap()).toList(),
+    });
+    await _mine.doc(drop.id).delete();
   }
 
   static Future<void> setWantToGo(String id, bool value) =>
@@ -493,6 +622,12 @@ class Db {
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+    // Retados al crear el duelo: que les llegue el aviso.
+    final invited = [for (final u in (extra['invitedIds'] as List? ?? const [])) u.toString()];
+    if (invited.isNotEmpty) {
+      Notify.send(invited, 'duel_invite', '¡Te han retado!', '${profile?.alias ?? 'Alguien'} te reta en "$name".',
+          link: 'duel:${ref.id}');
+    }
     return ref.id;
   }
 

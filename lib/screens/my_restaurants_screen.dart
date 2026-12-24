@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'reservations_screen.dart';
 
 import '../models/restaurant.dart';
+import '../logic/geo.dart';
+import '../services/location_service.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
@@ -10,6 +12,7 @@ import '../widgets/common.dart';
 import 'join_flow.dart';
 import 'lists_screen.dart';
 import 'map_screen.dart';
+import 'duplicates_screen.dart';
 import 'visit_inbox_screen.dart';
 import 'my_restaurant_actions.dart';
 
@@ -84,15 +87,18 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
           builder: (context, snap) {
             if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
             final all = snap.data;
+            final dups = all == null ? 0 : Db.duplicateGroups(all).length;
             return TabBarView(
               children: [
                 _PlacesTab(
                   places: all?.where((r) => r.wantToGo).toList(),
                   kind: _Kind.want,
+                  dups: dups,
                 ),
                 _PlacesTab(
                   places: all?.where((r) => r.visited).toList(),
                   kind: _Kind.visited,
+                  dups: dups,
                 ),
                 _PlacesTab(
                   places: all?.where((r) => r.visited && r.favorite).toList(),
@@ -113,7 +119,8 @@ enum _Kind { want, visited, favorite }
 class _PlacesTab extends StatefulWidget {
   final List<Restaurant>? places;
   final _Kind kind;
-  const _PlacesTab({required this.places, required this.kind});
+  final int dups;
+  const _PlacesTab({required this.places, required this.kind, this.dups = 0});
 
   @override
   State<_PlacesTab> createState() => _PlacesTabState();
@@ -121,6 +128,8 @@ class _PlacesTab extends StatefulWidget {
 
 class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMixin {
   String _sort = 'recent';
+  String _group = 'none'; // none · city · cuisine
+  LatLng? _here = LocationService.last;
 
   @override
   bool get wantKeepAlive => true;
@@ -134,6 +143,11 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
         list.sort((a, b) => b.visitCount.compareTo(a.visitCount));
       case 'name':
         list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      case 'near':
+        final h = _here;
+        double d(Restaurant r) =>
+            h == null || !r.hasLocation ? 1e9 : distanceKm(h.lat, h.lng, r.lat!, r.lng!);
+        list.sort((a, b) => d(a).compareTo(d(b)));
       default:
         list.sort((a, b) {
           final da = widget.kind == _Kind.want ? a.createdAt : a.lastVisit;
@@ -188,14 +202,48 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
         if (widget.kind != _Kind.want) ('score', 'Nota'),
         if (widget.kind != _Kind.want) ('visits', 'Visitas'),
         ('name', 'Nombre'),
+        ('near', 'Cerca'),
       ];
       final list = _sorted(places);
+      // Agrupar por ciudad o por cocina (grupos en orden alfabético, "Sin…" al final).
+      final groups = <String, List<Restaurant>>{};
+      if (_group != 'none') {
+        for (final r in list) {
+          final k = _group == 'city'
+              ? (r.zone.trim().isEmpty ? 'Sin ciudad' : r.zone.trim())
+              : (r.cuisine.trim().isEmpty ? 'Sin cocina' : r.cuisine.trim());
+          (groups[k] ??= []).add(r);
+        }
+      }
+      final keys = groups.keys.toList()
+        ..sort((a, b) {
+          final sa = a.startsWith('Sin '), sb = b.startsWith('Sin ');
+          if (sa != sb) return sa ? 1 : -1;
+          return a.toLowerCase().compareTo(b.toLowerCase());
+        });
+      String? km(Restaurant r) => _sort == 'near' && _here != null && r.hasLocation
+          ? fmtDistance(distanceKm(_here!.lat, _here!.lng, r.lat!, r.lng!))
+          : null;
       body = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 110),
             children: [
+              if (widget.dups > 0)
+                Card(
+                  color: AppColors.peachSoft,
+                  child: ListTile(
+                    leading: const Icon(Icons.content_copy_rounded),
+                    title: Text(
+                        '${widget.dups} posible${widget.dups == 1 ? '' : 's'} repetido${widget.dups == 1 ? '' : 's'}',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: const Text('Revísalos y decide si fusionarlos'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const DuplicatesScreen())),
+                  ),
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -204,12 +252,50 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
                     ChoiceChip(
                       label: Text(l),
                       selected: _sort == v,
-                      onSelected: (_) => setState(() => _sort = v),
+                      onSelected: (_) async {
+                        if (v == 'near' && _here == null) {
+                          final h = await LocationService.current();
+                          if (!mounted) return;
+                          if (h == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: Text('Activa la ubicación para ordenar por cercanía.')));
+                            return;
+                          }
+                          _here = h;
+                        }
+                        setState(() => _sort = v);
+                      },
                     ),
                 ],
               ),
               const SizedBox(height: 6),
-              for (final r in list) _PlaceTile(r, kind: widget.kind),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Agrupar:', style: TextStyle(color: AppColors.muted)),
+                  for (final (v, l) in const [('none', 'No'), ('city', 'Ciudad'), ('cuisine', 'Cocina')])
+                    ChoiceChip(
+                      label: Text(l),
+                      selected: _group == v,
+                      onSelected: (_) => setState(() => _group = v),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (_group == 'none')
+                for (final r in list) _PlaceTile(r, kind: widget.kind, km: km(r))
+              else
+                for (final k in keys) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
+                    child: Text('$k · ${groups[k]!.length}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, color: AppColors.aubergineSoft)),
+                  ),
+                  for (final r in groups[k]!) _PlaceTile(r, kind: widget.kind, km: km(r)),
+                ],
             ],
           ),
         ),
@@ -226,11 +312,13 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
 class _PlaceTile extends StatelessWidget {
   final Restaurant r;
   final _Kind kind;
-  const _PlaceTile(this.r, {required this.kind});
+  final String? km;
+  const _PlaceTile(this.r, {required this.kind, this.km});
 
   @override
   Widget build(BuildContext context) {
     final sub = [
+      if (km != null) km!,
       if (r.subtitle.isNotEmpty) r.subtitle,
       if (r.visited && kind != _Kind.want)
         '${r.visitCount} ${r.visitCount == 1 ? 'visita' : 'visitas'}'

@@ -42,6 +42,62 @@ Future<Map<String, double?>?> _rate(BuildContext context, Restaurant r) {
   );
 }
 
+/// Si ya tienes el sitio, avisa y te lleva a su ficha (o suma la visita) en vez de
+/// duplicarlo. Devuelve true si ya lo tenías (y no hay que crearlo).
+Future<bool> handleExisting(BuildContext context, RestaurantDraft d, {bool visited = false}) async {
+  final r = await Db.findMine(d);
+  if (r == null || !context.mounted) return false;
+  final where = r.visited ? 'Visitados' : (r.wantToGo ? 'Quiero ir' : 'Mis sitios');
+  final action = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Ya lo tienes'),
+      content: Text('"${r.name}" ya está en $where.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        if (visited)
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'visit'),
+            child: Text(r.visited ? 'Sumar visita' : 'He ido'),
+          ),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'open'), child: const Text('Ver ficha')),
+      ],
+    ),
+  );
+  if (!context.mounted) return true;
+  if (action == 'open') showMyRestaurantSheet(context, r);
+  if (action == 'visit') {
+    r.visited ? await addRepeatVisit(context, r) : await markVisited(context, r);
+  }
+  return true;
+}
+
+/// Guarda un sitio (de Explorar, del buscador o de Terrazas) como visitado: fecha,
+/// valoración y visita. Si ya lo tenías, suma la visita al que ya está.
+Future<void> addPlaceAsVisited(BuildContext context, RestaurantDraft d) async {
+  final existing = await Db.findMine(d);
+  if (!context.mounted) return;
+  if (existing != null) {
+    existing.visited ? await addRepeatVisit(context, existing) : await markVisited(context, existing);
+    return;
+  }
+  final date = await pickVisitDate(context);
+  if (date == null || !context.mounted) return;
+  final id = await Db.addMyRestaurant(d.copyWith(visitedAt: date), visited: true);
+  if (!context.mounted) return;
+  final r = Restaurant(id: id, name: d.name);
+  final scores = await _rate(context, r);
+  if (scores != null) await Db.saveMyRating(r, scores, date: date);
+  if (context.mounted) showSnack(context, '¡Visita guardada! Ya está en Visitados.');
+}
+
+/// Guarda un sitio en "Quiero ir" (avisando si ya lo tienes).
+Future<void> addPlaceWantToGo(BuildContext context, RestaurantDraft d) async {
+  if (await handleExisting(context, d)) return;
+  await Db.addMyRestaurant(d, visited: false);
+  if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
+}
+
 Future<void> addMyRestaurant(BuildContext context, {required bool visited}) async {
   final draft = await Navigator.push<RestaurantDraft>(
     context,
@@ -54,6 +110,7 @@ Future<void> addMyRestaurant(BuildContext context, {required bool visited}) asyn
     ),
   );
   if (draft == null || !context.mounted) return;
+  if (await handleExisting(context, draft, visited: visited)) return;
   final id = await Db.addMyRestaurant(draft, visited: visited);
   if (visited && context.mounted) {
     final scores = await _rate(context, Restaurant(id: id, name: draft.name));
@@ -218,17 +275,12 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.undo_rounded),
-                  title: Text(r.visitCount > 1 ? 'Quitar la última visita' : 'Quitar la visita'),
-                  onTap: () async {
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text('Visitas (${r.visitCount})'),
+                  subtitle: const Text('Ver las fechas o quitar una'),
+                  onTap: () {
                     Navigator.pop(ctx);
-                    final ok = await confirmDialog(context,
-                        title: 'Quitar visita',
-                        message: r.visitCount > 1
-                            ? 'Se quitará la visita más reciente.'
-                            : 'Dejará de contar como visitado (la valoración se conserva).',
-                        confirm: 'Quitar');
-                    if (ok) await Db.removeLastVisit(r);
+                    manageVisits(context, r);
                   },
                 ),
               ],
@@ -259,4 +311,52 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
       );
     },
   );
+}
+
+
+/// Lista de visitas con su fecha; se puede quitar la que elijas. Si quitas la única,
+/// pregunta si lo dejas en "Quiero ir".
+Future<void> manageVisits(BuildContext context, Restaurant r) async {
+  final dates = [...r.visitDates]..sort((a, b) => b.compareTo(a));
+  if (dates.isEmpty && r.visitedAt != null) dates.add(r.visitedAt!);
+  final pick = await showModalBottomSheet<DateTime>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(
+            title: Text('Visitas a ${r.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Toca la papelera para quitar una'),
+          ),
+          for (final d in dates)
+            ListTile(
+              leading: const Icon(Icons.event_available_rounded),
+              title: Text(fmtDate(d)),
+              trailing: IconButton(
+                tooltip: 'Quitar esta visita',
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: () => Navigator.pop(ctx, d),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (pick == null || !context.mounted) return;
+  bool? keep;
+  if (dates.length <= 1) {
+    keep = await confirmDialog(context,
+        title: 'Era tu única visita',
+        message: 'Dejará de estar en Visitados (tu valoración se guarda). ¿Lo dejo en "Quiero ir"?',
+        confirm: 'Sí, en Quiero ir',
+        cancel: 'No');
+    if (!context.mounted) return;
+  } else {
+    final ok = await confirmDialog(context,
+        title: 'Quitar visita', message: 'Se quitará la visita del ${fmtDate(pick)}.', confirm: 'Quitar');
+    if (!ok) return;
+  }
+  await Db.removeVisit(r, pick, keepWantToGo: keep);
+  if (context.mounted) showSnack(context, 'Visita quitada.');
 }

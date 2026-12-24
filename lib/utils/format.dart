@@ -9,7 +9,7 @@ String fmtScore(double? v) =>
 
 String fmtTimeLeft(DateTime end) {
   final d = end.difference(DateTime.now());
-  if (d.isNegative) return 'terminado';
+  if (d.isNegative) return 'fecha cumplida · esperando notas';
   if (d.inDays >= 2) return 'quedan ${d.inDays} días';
   if (d.inDays == 1) return 'queda 1 día';
   if (d.inHours >= 1) return 'quedan ${d.inHours} h';
@@ -20,4 +20,19 @@ String joinNames(List<String> names) {
   if (names.isEmpty) return '';
   if (names.length == 1) return names.first;
   return '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+}
+
+/// Prefijo telefónico de cada país del catálogo.
+const _phonePrefixes = {
+  'ES': '+34', 'PT': '+351', 'FR': '+33', 'DE': '+49', 'GB': '+44', 'IT': '+39', 'US': '+1',
+};
+
+String phonePrefix(String country) => _phonePrefixes[country] ?? '+34';
+
+/// "612 34 56 78" -> "+34 612 34 56 78". Si ya lleva prefijo (o 00), se deja igual.
+String withPrefix(String phone, String country) {
+  final p = phone.trim();
+  if (p.isEmpty || p.startsWith('+')) return p;
+  if (p.startsWith('00')) return '+${p.substring(2)}';
+  return '${phonePrefix(country)} $p';
 }

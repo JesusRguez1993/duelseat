@@ -464,7 +464,21 @@ for (gcc, _), clusters in groups.items():
         lats = sorted(c["lats"]); lons = sorted(c["lons"])
         name = max(c["names"].items(), key=lambda kv: kv[1])[0]
         cities.append([name, round(lats[n // 2], 5), round(lons[n // 2], 5), n, gcc])
+# Ciudades con dos nombres (Alicante/Alacant, Donostia/San Sebastián, A Coruña/La Coruña):
+# grupos de nombres distintos con el centro casi en el mismo punto (< ~2 km) son la misma.
 cities.sort(key=lambda c: -c[3])
+_joined = []
+for c in cities:
+    for j in _joined:
+        if j[4] == c[4] and abs(j[1] - c[1]) < 0.018 and abs(j[2] - c[2]) < 0.024:
+            if c[3] >= 0.2 * j[3] and c[0].lower() not in j[0].lower():
+                j[0] = f"{j[0]} / {c[0]}"
+            j[3] += c[3]
+            break
+    else:
+        _joined.append(list(c))
+rep(f"Ciudades unidas por tener dos nombres: {len(cities) - len(_joined)}")
+cities = sorted(_joined, key=lambda c: -c[3])
 os.makedirs(f"{REL_DIR}/cities", exist_ok=True)
 for cc in per_cc:
     with open(f"{REL_DIR}/cities/{cc}.json", "w", encoding="utf-8") as f:

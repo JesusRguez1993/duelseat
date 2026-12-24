@@ -66,10 +66,13 @@ class RestaurantContact extends StatelessWidget {
         r.hasLocation
             ? () {
                 _track('map');
-                _open(Uri.https('www.openstreetmap.org', '/', {
-                  'mlat': '${r.lat}',
-                  'mlon': '${r.lng}',
-                  'zoom': '18',
+                // Google Maps: abre la app si está instalada; busca por nombre junto a las
+                // coordenadas para caer en la ficha del sitio (horarios, fotos, cómo llegar).
+                _open(Uri.https('www.google.com', '/maps/search/', {
+                  'api': '1',
+                  'query': r.address.isNotEmpty
+                      ? '${r.name}, ${r.address}'
+                      : '${r.name} ${r.lat},${r.lng}',
                 }));
               }
             : null,

@@ -55,6 +55,11 @@ class _SharedListScreenState extends State<SharedListScreen>
       ),
     );
     if (draft == null) return;
+    final same = await Db.findInList(widget.listId, draft);
+    if (same != null) {
+      if (mounted) showSnack(context, '"${same.name}" ya está en esta lista.');
+      return;
+    }
     await Db.addListRestaurant(widget.listId, draft, visited: visited);
   }
 

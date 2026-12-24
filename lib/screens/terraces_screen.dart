@@ -4,13 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../logic/recommend.dart' show distanceKm, fmtKm;
 import '../logic/sun.dart';
 import '../models/restaurant.dart';
-import '../services/db.dart';
+import '../services/catalog_service.dart';
 import '../services/location_service.dart';
 import '../services/metrics.dart';
 import '../services/sun_service.dart';
 import '../theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
+import 'explore_screen.dart' show showPlaceSheet;
+import 'my_restaurant_actions.dart' show addPlaceWantToGo;
 
 const _madridCentro = LatLng(40.4168, -3.7038);
 const _sunColor = Color(0xFFFFC34D);
@@ -166,8 +168,9 @@ class _TerracesScreenState extends State<TerracesScreen> {
             if (t.unconfirmed) continue; // solo sitios con terraza
             final km = distanceKm(_center.lat, _center.lng, t.lat, t.lng);
             if (km > 1.5) continue;
-            // Buscando sombra, cuentan también los árboles (en verano tienen hojas).
-            final iv = t.intervals(_day, trees: _shade);
+            // Los árboles solo se informan: su sombra cambia con la estación y con la poda,
+            // y meterlos en el cálculo restaba precisión.
+            final iv = t.intervals(_day);
             var (label, sunny) = sunSummary(iv, at);
             if (_shade) {
               if (!sunny) {
@@ -300,7 +303,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
               const SizedBox(height: 12),
               Text(
                 'Cálculo aproximado con la altura de los edificios. Las sombrillas, toldos y estufas '
-                'salen del censo de Madrid. Los árboles (de OpenStreetMap) cuentan al buscar sombra.\n'
+                'salen del censo municipal. Los árboles (de OpenStreetMap) solo se indican, no entran en el cálculo.\n'
                 '${SunService.attribution}',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: outline),
@@ -342,7 +345,7 @@ class _TerraceCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text([r.label, fmtKm(r.km), if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels].join(' · '),
+                        Text([r.label, 'a ${fmtKm(r.km)}', if (t.tables > 0) '${t.tables} mesas', ...t.equipmentLabels].join(' · '),
                             style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: r.sunny ? const Color(0xFF8A5A00) : null)),
@@ -432,19 +435,18 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                   child: FilledButton.icon(
                     onPressed: () async {
                       Navigator.pop(ctx);
-                      await Db.addMyRestaurant(
+                      Metrics.log(Ev.recoAction, {'a': 'terrace_save'});
+                      // Si ya lo tienes, avisa en vez de duplicarlo.
+                      await addPlaceWantToGo(
+                        context,
                         RestaurantDraft(
                           name: t.displayName,
                           address: t.address,
                           lat: t.lat,
                           lng: t.lng,
                           osmId: t.placeId,
-                          notes: 'Terraza',
                         ),
-                        visited: false,
                       );
-                      Metrics.log(Ev.recoAction, {'a': 'terrace_save'});
-                      if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
                     },
                     icon: const Icon(Icons.bookmark_add_outlined),
                     label: const Text('Quiero ir'),
@@ -452,10 +454,21 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                 ),
               ],
             ),
+            if (t.placeId.isNotEmpty)
+              TextButton.icon(
+                onPressed: () async {
+                  final p = await CatalogService.byId(t.placeId, t.lat, t.lng);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (p != null && context.mounted) showPlaceSheet(context, p, terrace: t);
+                },
+                icon: const Icon(Icons.storefront_outlined),
+                label: const Text('Ver ficha del restaurante'),
+              ),
             const SizedBox(height: 8),
             Text(
               'Aproximado: usa la altura de los edificios del Catastro y la posición del sol. '
-              '${t.hasTrees ? 'Hay árboles cerca: en verano pueden dar más sombra de la que se ve aquí. ' : ''}'
+              '${t.hasTrees ? 'Hay árboles cerca: pueden dar más sombra de la que se ve aquí (no entran en el cálculo). ' : ''}'
               '${t.isCorner ? 'Hace esquina: calculamos las dos fachadas porque no sabemos en cuál está la terraza.' : ''}',
               style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline),
             ),

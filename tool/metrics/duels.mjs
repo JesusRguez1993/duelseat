@@ -4,6 +4,9 @@
 // - Recordatorio un día antes del fin a quien le falte puntuar algo.
 // - Recordatorio semanal en duelos por número a quien le falte proponer o puntuar.
 // - Reservas: aviso el día antes y pregunta "¿fuiste?" 2 horas después.
+// - Duelos por fecha: no se cierran hasta que todos puntúan (aviso diario a quien falte);
+//   pasados 7 días de gracia se cierran igualmente.
+// - Al terminar un duelo, cada sitio que hayas puntuado pasa a tus Visitados con su fecha y tu nota.
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 
@@ -23,6 +26,68 @@ const notify = (uids, type, title, body, link) => {
   }
 };
 
+// Copia a "Visitados" de cada participante los sitios que puntuó, con la fecha y su nota.
+// Si ya lo tenía (mismo id del catálogo o mismo nombre), suma la visita en vez de duplicarlo.
+const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+let copied = 0;
+async function copyToVisited(listDoc, members, rs, ratings) {
+  for (const m of members) {
+    const mineCol = db.collection('users').doc(m).collection('restaurants');
+    const mine = (await mineCol.get()).docs;
+    for (const r of rs) {
+      const rt = ratings.find((x) => x.restaurantId === r.id && x.uid === m);
+      const scores = rt?.scores || {};
+      if (!rt || !Object.values(scores).some((v) => typeof v === 'number')) continue; // sin nota real
+      const date = toDate(r.visitedAt) || toDate(rt.updatedAt) || now;
+      const ts = Timestamp.fromDate(date);
+      const entry = { date: ts, scores };
+      const same = mine.find((d) => {
+        const x = d.data();
+        return (r.osmId && x.osmId === r.osmId) || (norm(x.name) && norm(x.name) === norm(r.name));
+      });
+      if (same) {
+        const x = same.data();
+        const visits = (x.visits || []).map(toDate).filter(Boolean);
+        const dup = visits.some((v) => v.toDateString() === date.toDateString());
+        const all = dup ? visits : [...visits, date];
+        const last = all.reduce((a, b) => (a > b ? a : b), date);
+        await same.ref.update({
+          visits: all.map((d) => Timestamp.fromDate(d)),
+          visitedAt: Timestamp.fromDate(last),
+          status: 'visited',
+          wantToGo: false,
+          scores,
+          history: FieldValue.arrayUnion(entry),
+        });
+      } else {
+        await mineCol.add({
+          name: r.name || '', zone: r.zone || '', cuisine: r.cuisine || '', notes: '',
+          address: r.address || '', lat: r.lat ?? null, lng: r.lng ?? null,
+          phone: r.phone || '', website: r.website || '', email: r.email || '', osmId: r.osmId || '',
+          status: 'visited', wantToGo: false, favorite: false,
+          visits: [ts], visitedAt: ts, scores, history: [entry],
+          createdAt: FieldValue.serverTimestamp(), fromDuel: listDoc.id,
+        });
+      }
+      copied++;
+    }
+  }
+  await listDoc.ref.update({ copiedToVisited: true });
+}
+
+// Duelos terminados a mano (botón "Terminar") que aún no se han copiado a Visitados.
+const finishedPending = await db.collection('lists').where('type', '==', 'duel').where('status', '==', 'finished').get();
+for (const doc of finishedPending.docs) {
+  const l = doc.data();
+  if (l.copiedToVisited) continue;
+  // Solo duelos terminados desde que existe esta función: los antiguos no se tocan.
+  const fin = toDate(l.finishedAt);
+  if (!fin || fin < new Date('2026-12-24T00:00:00Z')) continue;
+  const rs = (await doc.ref.collection('restaurants').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const ratings = (await doc.ref.collection('ratings').get()).docs.map((d) => d.data());
+  await copyToVisited(doc, l.memberIds || [], rs, ratings);
+}
+
 const duels = await db.collection('lists').where('type', '==', 'duel').where('status', '==', 'active').get();
 let closed = 0;
 let reminded = 0;
@@ -36,7 +101,27 @@ for (const doc of duels.docs) {
     rs.length > 0 &&
     members.every((m) => rs.filter((r) => r.proposedBy === m).length >= (l.perPerson || 3)) &&
     rs.every((r) => members.every((m) => (r.ratedBy || []).includes(m)));
+  const allRated = rs.length > 0 && rs.every((r) => members.every((m) => (r.ratedBy || []).includes(m)));
   const expired = l.endMode !== 'count' && endsAt && endsAt <= now;
+  const graceOver = expired && now - endsAt >= 7 * 24 * H;
+
+  // Fecha cumplida pero falta gente por puntuar: se espera (con aviso diario) hasta 7 días.
+  if (expired && !allRated && !graceOver) {
+    const lastNag = toDate(l.lateRemindedAt);
+    if (!lastNag || now - lastNag >= 22 * H) {
+      for (const m of members) {
+        const left = rs.filter((r) => !(r.ratedBy || []).includes(m)).length;
+        if (left > 0) {
+          notify([m], 'duel_reminder', '⏳ Solo faltas tú',
+            `"${l.name}" ya ha llegado a su fecha, pero te ${left === 1 ? 'falta 1 sitio' : `faltan ${left} sitios`} por puntuar. Se cierra cuando puntúes.`,
+            `duel:${doc.id}`);
+          reminded++;
+        }
+      }
+      await doc.ref.update({ lateRemindedAt: FieldValue.serverTimestamp() });
+    }
+    continue;
+  }
 
   if (complete || expired) {
     // Ganador: mejor media de todas las notas (cada nota = media de sus apartados).
@@ -53,6 +138,7 @@ for (const doc of duels.docs) {
       if (!best || avg > best.avg) best = { name: r.name, avg };
     }
     await doc.ref.update({ status: 'finished', finishedAt: FieldValue.serverTimestamp(), closedBy: 'auto' });
+    await copyToVisited(doc, members, rs, ratings);
     notify(members, 'duel_finished', '🏁 Duelo terminado',
       best ? `"${l.name}": gana ${best.name} con un ${best.avg.toFixed(1).replace('.', ',')}. Mira los resultados.`
            : `"${l.name}" ha terminado. Mira los resultados.`,
@@ -123,4 +209,4 @@ for (let i = 0; i < notices.length; i += 400) {
   for (const ref of notices.slice(i, i + 400)) b.set(ref, ref._payload);
   await b.commit();
 }
-console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · recordatorios: ${reminded} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);
+console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · copiados a Visitados: ${copied} · recordatorios: ${reminded} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);

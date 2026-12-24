@@ -132,15 +132,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               children: [
                 Icon(
                   selected ? item.selectedIcon : item.icon,
-                  color: selected ? AppColors.aubergine : AppColors.muted,
+                  color: selected ? AppColors.aubergineSoft : AppColors.muted,
                 ),
                 if (selected) ...[
                   const SizedBox(width: 6),
                   Text(
                     item.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: AppColors.aubergine,
+                      color: AppColors.aubergineSoft,
                     ),
                   ),
                 ],

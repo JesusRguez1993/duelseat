@@ -58,6 +58,9 @@ class Restaurant {
   /// En listas compartidas y duelos: quién lo ha valorado ya.
   final List<String> ratedBy;
 
+  /// Personales: ids de sitios que el usuario dijo que NO son el mismo (revisión de repetidos).
+  final List<String> notSameAs;
+
   const Restaurant({
     required this.id,
     required this.name,
@@ -83,6 +86,7 @@ class Restaurant {
     this.bookedFor,
     this.proposedBy,
     this.ratedBy = const [],
+    this.notSameAs = const [],
   });
 
   bool get visited => status == 'visited' || visitDates.isNotEmpty;
@@ -155,6 +159,7 @@ class Restaurant {
       bookedFor: tsToDate(m['bookedFor']),
       proposedBy: m['proposedBy'] as String?,
       ratedBy: List<String>.from((m['ratedBy'] as List?) ?? const []),
+      notSameAs: List<String>.from((m['notSameAs'] as List?) ?? const []),
     );
   }
 }
@@ -213,6 +218,25 @@ class RestaurantDraft {
     this.plan,
     this.bookedFor,
   });
+
+  /// El mismo sitio desde un resultado de búsqueda del catálogo.
+  factory RestaurantDraft.fromPlace(dynamic p) => RestaurantDraft(
+        name: p.name as String,
+        zone: p.zone as String,
+        cuisine: p.cuisine as String,
+        address: p.address as String,
+        lat: p.lat as double,
+        lng: p.lng as double,
+        phone: p.phone as String,
+        website: p.website as String,
+        osmId: p.osmId as String,
+      );
+
+  RestaurantDraft copyWith({DateTime? visitedAt, String? cuisine, String? notes}) => RestaurantDraft(
+        name: name, zone: zone, cuisine: cuisine ?? this.cuisine, notes: notes ?? this.notes,
+        address: address, lat: lat, lng: lng, phone: phone, website: website, email: email,
+        osmId: osmId, visitedAt: visitedAt ?? this.visitedAt, plan: plan, bookedFor: bookedFor,
+      );
 
   Map<String, dynamic> toMap() => {
         'name': name,

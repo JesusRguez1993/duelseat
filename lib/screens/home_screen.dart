@@ -17,6 +17,7 @@ import 'notifications_screen.dart';
 import '../services/notify.dart';
 import 'visit_inbox_screen.dart';
 import 'reservations_screen.dart';
+import 'place_search_screen.dart';
 import '../services/reservations.dart';
 import '../services/visit_import.dart';
 import '../services/metrics.dart';
@@ -42,6 +43,9 @@ bool _startupLogged = false;
 
 class _HomeScreenState extends State<HomeScreen> {
   late final Stream<UserProfile?> _profile = Db.profileStream(Db.uid);
+  // La barra fija tiene sus propias suscripciones (un stream no se puede escuchar dos veces).
+  late final Stream<UserProfile?> _profileBar = Db.profileStream(Db.uid);
+  late final Stream<List<Friendship>> _friendsBar = Db.friendshipsStream();
   late final Stream<List<Restaurant>> _mine = Db.myRestaurantsStream();
   late final Stream<List<FoodList>> _lists = Db.myListsStream();
   late final Stream<List<Friendship>> _friends = Db.friendshipsStream();
@@ -50,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   LatLng? _here;
   bool _locating = false;
+  final _scroll = ScrollController();
+  bool _pinned = false;
   bool _askedLocation = false;
   late final Stream<List<Restaurant>> _mineNearby = Db.myRestaurantsStream();
   Future<List<PendingPlace>>? _shared;
@@ -90,9 +96,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ListView(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          final pin = n.metrics.pixels > 70;
+          if (pin != _pinned) setState(() => _pinned = pin);
+          return false;
+        },
+        child: Stack(
+          children: [
+            ListView(
+        controller: _scroll,
         padding: EdgeInsets.zero,
         children: [
           StreamBuilder<UserProfile?>(
@@ -177,6 +198,43 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
+      ),
+            // Al bajar, los botones de arriba se quedan fijos.
+            Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                // Siempre montada (sus streams no se pueden volver a escuchar); solo se muestra al bajar.
+                child: IgnorePointer(
+                  ignoring: !_pinned,
+                  child: AnimatedOpacity(
+                    opacity: _pinned ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Material(
+                  color: AppColors.aubergine,
+                  elevation: 3,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                          child: StreamBuilder<UserProfile?>(
+                            stream: _profileBar,
+                            builder: (context, snap) =>
+                                _TopButtons(profile: snap.data, friendRequests: _friendsBar),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -355,7 +413,64 @@ class _Header extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  _TopButtons(profile: profile, friendRequests: friendRequests),
+                  const SizedBox(height: 20),
+                  Text(
+                    alias.isEmpty ? 'Hola' : 'Hola, $alias',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('¿Dónde comemos hoy?',
+                      style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 16)),
+                  const SizedBox(height: 14),
+                  // Buscar cualquier sitio "sin más": ver su ficha y su Media DuelsEat.
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => Navigator.push(
+                          context, MaterialPageRoute(builder: (_) => const PlaceSearchScreen())),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        child: Row(
+                          children: [
+                            Icon(Icons.search_rounded, color: AppColors.aubergine),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text('Busca un restaurante',
+                                  style: TextStyle(color: Color(0xFF6B5A73), fontSize: 16)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Perfil, amigos, avisos y logo. Arriba del todo, y fijos al bajar por Inicio.
+class _TopButtons extends StatelessWidget {
+  final UserProfile? profile;
+  final Stream<List<Friendship>> friendRequests;
+  const _TopButtons({required this.profile, required this.friendRequests});
+
+  @override
+  Widget build(BuildContext context) {
+    final alias = profile?.alias ?? '';
+    return Row(
                     children: [
                       Tooltip(
                         message: 'Mi perfil',
@@ -405,27 +520,7 @@ class _Header extends StatelessWidget {
                       const Spacer(),
                       Image.asset('assets/brand/logo.png', width: 40, height: 40),
                     ],
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    alias.isEmpty ? 'Hola' : 'Hola, $alias',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text('¿Dónde comemos hoy?',
-                      style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 16)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+                  );
   }
 }
 

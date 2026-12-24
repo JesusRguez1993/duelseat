@@ -67,8 +67,11 @@ class _DuelScreenState extends State<DuelScreen> {
   /// Cierra el duelo si ya se ha cumplido la condición de fin.
   void _maybeFinish(FoodList l, List<Restaurant> rs) {
     if (_finishing || !l.isActive) return;
+    // Por fecha: además de cumplir la fecha, tienen que haber puntuado todos
+    // (o haber pasado 7 días de gracia; ese cierre lo hace el servidor).
+    final allRated = rs.isNotEmpty && rs.every((r) => l.memberIds.every(r.ratedBy.contains));
     final done = l.endMode == 'date'
-        ? l.timeExpired
+        ? l.timeExpired && allRated
         : countModeComplete(
             members: l.memberIds,
             perPerson: l.perPerson,
@@ -116,6 +119,11 @@ class _DuelScreenState extends State<DuelScreen> {
       ),
     );
     if (draft == null) return;
+    final same = await Db.findInList(l.id, draft);
+    if (same != null) {
+      if (mounted) showSnack(context, '"${same.name}" ya está propuesto en este duelo.');
+      return;
+    }
     try {
       final id = await Db.addListRestaurant(l.id, draft, visited: false);
       if (!mounted) return;

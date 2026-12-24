@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/geo.dart';
+import '../models/profile.dart' show kCuisineOptions;
 import '../models/restaurant.dart';
 import '../services/catalog_service.dart';
 import '../services/location_service.dart';
@@ -42,6 +43,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   late final TextEditingController _name;
   late final TextEditingController _zone;
   late final TextEditingController _cuisine;
+  final _cuisineFocus = FocusNode();
   late final TextEditingController _address;
   late final TextEditingController _phone;
   late final TextEditingController _website;
@@ -136,6 +138,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     for (final c in [_query, _name, _zone, _cuisine, _address, _phone, _website, _email, _notes]) {
       c.dispose();
     }
+    _cuisineFocus.dispose();
     super.dispose();
   }
 
@@ -244,7 +247,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         address: _address.text.trim(),
         lat: _lat,
         lng: _lng,
-        phone: _phone.text.trim(),
+        phone: withPrefix(_phone.text, CatalogService.country),
         website: _website.text.trim(),
         email: _email.text.trim(),
         osmId: _osmId,
@@ -426,24 +429,32 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   decoration: const InputDecoration(labelText: 'Nombre *'),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _zone,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(labelText: 'Zona'),
-                      ),
+                // "Zona" ya no se pide: sale sola del sitio elegido (barrio o ciudad).
+                TextField(
+                  controller: _cuisine,
+                  focusNode: _cuisineFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: 'Cocina',
+                    prefixIcon: const Icon(Icons.restaurant_menu_rounded),
+                    suffixIcon: PopupMenuButton<String>(
+                      tooltip: 'Elegir cocina',
+                      icon: const Icon(Icons.arrow_drop_down_rounded),
+                      onSelected: (v) {
+                        if (v == '__otra') {
+                          _cuisine.clear();
+                          _cuisineFocus.requestFocus();
+                        } else {
+                          setState(() => _cuisine.text = v);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        for (final c in kCuisineOptions) PopupMenuItem(value: c, child: Text(c)),
+                        const PopupMenuDivider(),
+                        const PopupMenuItem(value: '__otra', child: Text('Otra… (escríbela)')),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _cuisine,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(labelText: 'Cocina'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -457,9 +468,10 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Teléfono',
-                    prefixIcon: Icon(Icons.phone_outlined),
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                    helperText: 'Si no pones prefijo, se añade ${phonePrefix(CatalogService.country)}',
                   ),
                 ),
                 const SizedBox(height: 12),
