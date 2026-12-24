@@ -32,7 +32,7 @@ async function check(name, fn, { expectDenied = false } = {}) {
   try {
     const detail = await fn();
     if (expectDenied) results.push({ section, name, ok: false, detail: 'Se permitió y debería estar prohibido', ms: Date.now() - t0 });
-    else results.push({ section, name, ok: true, detail: detail || '', ms: Date.now() - t0 });
+    else results.push({ section, name, ok: true, detail: typeof detail === 'string' ? detail : '', ms: Date.now() - t0 });
   } catch (e) {
     const code = e?.code || e?.message || String(e);
     const denied = String(code).includes('permission-denied') || String(code).includes('PERMISSION_DENIED');
