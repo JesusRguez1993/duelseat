@@ -15,6 +15,7 @@ on:
       - "tool/migrate/**"
       - ".github/workflows/migrate.yml"
       - ".github/workflows/preview.yml"
+      - ".github/workflows/probe-catastro.yml"
       - ".github/workflows/agents.yml"
       - "**.md"
       - ".github/workflows/sun.yml"
