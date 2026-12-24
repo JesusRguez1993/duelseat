@@ -43,7 +43,7 @@ jobs:
           ENV: ${{ matrix.env }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           # Quién puede usar la precarga de visitas (separados por comas).
-          PRELOAD_EMAILS: ${{ vars.PRELOAD_EMAILS || 'jesus.rguez1993@gmail.com' }}
+          PRELOAD_EMAILS: ${{ vars.PRELOAD_EMAILS || vars.ADMIN_EMAILS || secrets.ADMIN_EMAILS }}
         working-directory: tool/metrics
         run: |
           if [ -z "$SA" ]; then
