@@ -20,11 +20,10 @@ async function step(name, fn, { noShot = false } = {}) {
   } catch (e) {
     rows.push(`- ❌ ${name} — ${String(e.message || e).split('\n')[0].slice(0, 200)}`);
     // Sin captura en el paso de entrar: saldría el email escrito (el repositorio puede ser público).
-    if (!noShot) {
-      const f = `ui-fallo-${shots.length + 1}.png`;
-      await page?.screenshot({ path: f }).catch(() => {});
-      shots.push(f);
-    }
+    const f = `ui-fallo-${shots.length + 1}.png`;
+    // En el paso de entrar se tapan los campos de texto (ahí estaría el email).
+    await page?.screenshot({ path: f, mask: noShot ? [page.getByRole('textbox')] : [] }).catch(() => {});
+    shots.push(f);
     return false;
   }
 }
@@ -79,6 +78,8 @@ if (okLoad && local && process.env.BOT1_PASSWORD) {
     await page.waitForTimeout(400);
     await page.keyboard.type(process.env.BOT1_PASSWORD, { delay: 15 });
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.waitForTimeout(4000);
+    await enableA11y();
     await see('Hola', 30000);
     await enableA11y();
   }, { noShot: true });
