@@ -10,6 +10,10 @@ import os
 import re
 import sys
 
+LIBERAL = '--liberal' in sys.argv
+if LIBERAL:
+    sys.argv.remove('--liberal')
+
 LABELS = {'labelText', 'hintText', 'helperText', 'title', 'message', 'confirm', 'cancel', 'tooltip',
           'text', 'subtitle', 'semanticLabel', 'label', 'emptyText', 'help', 'content', 'body',
           'placeholder', 'errorText', 'counterText', 'prefixText', 'suffixText', 'submitLabel'}
@@ -213,6 +217,11 @@ def process(path, keys):
         if prev.rstrip().endswith(('tr(', 'trf(')):
             continue
         ok = (label in LABELS) or (label is None and func in FUNCS)
+        if LIBERAL and not ok:
+            # Segunda pasada: cualquier texto de pantalla dentro de una llamada, salvo usos técnicos.
+            line = src[src.rfind('\n', 0, a) + 1:src.find('\n', a)]
+            tech = re.search(r'Metrics\.|Ev\.|==|!=|case |switch|\.collection\(|\.doc\(|\.where\(|ValueKey|RegExp|Uri|launch|localGet|localSet|debugPrint|print\(|throw |assert|\.contains\(|startsWith|endsWith|split\(|replaceAll|jsonDecode|Notify\.send', line)
+            ok = not tech and func not in (None, 'Icon', 'ValueKey', 'Key', 'RegExp', 'parse', 'tryParse')
         if func in ('Icon', 'ValueKey', 'Key', 'RegExp', 'parse', 'tryParse', 'log', 'pickPlace', 'launchUrl', 'Uri') :
             ok = False
         if not ok:

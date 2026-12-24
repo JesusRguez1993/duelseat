@@ -58,7 +58,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       final r = await PlacesService.search(q, area: _area);
       if (mounted) setState(() => _results = r);
     } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo buscar. Prueba de nuevo en unos segundos.');
+      if (mounted) setState(() => _error = tr('No se pudo buscar. Prueba de nuevo en unos segundos.'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

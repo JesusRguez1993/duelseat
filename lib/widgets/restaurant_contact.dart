@@ -63,7 +63,7 @@ class RestaurantContact extends StatelessWidget {
     if (r.address.isNotEmpty || r.hasLocation) {
       rows.add(_row(
         Icons.place_outlined,
-        r.address.isNotEmpty ? r.address : 'Ver en el mapa',
+        r.address.isNotEmpty ? r.address : tr('Ver en el mapa'),
         r.hasLocation
             ? () {
                 _track('map');

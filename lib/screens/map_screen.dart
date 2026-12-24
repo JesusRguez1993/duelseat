@@ -175,7 +175,7 @@ class _MapScreenState extends State<MapScreen> {
                   RichAttributionWidget(
                     attributions: [
                       TextSourceAttribution(
-                        '© colaboradores de OpenStreetMap',
+                        tr('© colaboradores de OpenStreetMap'),
                         onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'),
                             mode: LaunchMode.externalApplication),
                       ),

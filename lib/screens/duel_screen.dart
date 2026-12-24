@@ -153,7 +153,7 @@ class _DuelScreenState extends State<DuelScreen> {
           restaurantName: r.name,
           categories: l.categories,
           initial: mine?.scores,
-          note: '🤫 Nadie verá tu nota. Solo cuenta para los resultados finales.',
+          note: tr('🤫 Nadie verá tu nota. Solo cuenta para los resultados finales.'),
         ),
       ),
     );
@@ -351,7 +351,7 @@ class _DuelScreenState extends State<DuelScreen> {
     return StreamBuilder<FoodList?>(
       stream: _list,
       builder: (context, ls) {
-        if (ls.hasError) return const MessageScaffold('No tienes acceso a este duelo.');
+        if (ls.hasError) return MessageScaffold(tr('No tienes acceso a este duelo.'));
         if (ls.connectionState == ConnectionState.waiting) {
           return const LoadingScaffold();
         }
@@ -453,7 +453,7 @@ class _DuelScreenState extends State<DuelScreen> {
           children: [
             Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: color)),
             const SizedBox(height: 8),
-            Text(l.members.values.join('  vs  '),
+            Text(l.members.values.join(tr('  vs  ')),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             if (l.prize.isNotEmpty)

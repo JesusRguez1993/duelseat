@@ -268,7 +268,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
       final r = await Db.searchUsers(q);
       if (mounted && _q.text.trim() == q) setState(() => _results = r);
     } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo buscar: $e');
+      if (mounted) setState(() => _error = trf('No se pudo buscar: {0}', [e]));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

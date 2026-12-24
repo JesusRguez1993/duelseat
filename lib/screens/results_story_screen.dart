@@ -123,7 +123,7 @@ class _StoryCard extends StatelessWidget {
     for (final c in d.categories) {
       final w = res.categoryWinners(c.id, d.winBy);
       if (w.isEmpty) continue;
-      awards.add((awardFor(c), w.map(d.alias).join(' y ')));
+      awards.add((awardFor(c), w.map(d.alias).join(tr(' y '))));
       if (awards.length == 2) break;
     }
     final title = winners.isEmpty

@@ -293,17 +293,17 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
       if (winners.isEmpty) continue;
       final a = awardFor(c);
       tiles.add(_awardTile(a,
-          '${joinNames(_names(winners))} · ${fmtScore(res.scores[winners.first]?.category(c.id, d.winBy))} en ${c.name}'));
+          trf('{0} · {1} en {2}', [joinNames(_names(winners)), fmtScore(res.scores[winners.first]?.category(c.id, d.winBy)), c.name])));
     }
     final generous = res.mostGenerous();
     final harsh = res.harshest();
     if (d.memberIds.length > 1 && generous.isNotEmpty) {
       tiles.add(_awardTile(generousAward,
-          '${joinNames(_names(generous))} · puso de media ${fmtScore(res.scores[generous.first]?.givenAverage)}'));
+          trf('{0} · puso de media {1}', [joinNames(_names(generous)), fmtScore(res.scores[generous.first]?.givenAverage)])));
     }
     if (d.memberIds.length > 1 && harsh.isNotEmpty) {
       tiles.add(_awardTile(harshAward,
-          '${joinNames(_names(harsh))} · puso de media ${fmtScore(res.scores[harsh.first]?.givenAverage)}'));
+          trf('{0} · puso de media {1}', [joinNames(_names(harsh)), fmtScore(res.scores[harsh.first]?.givenAverage)])));
     }
     if (tiles.isEmpty) {
       return Card(

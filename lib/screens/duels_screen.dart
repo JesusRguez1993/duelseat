@@ -356,7 +356,7 @@ class _ActiveDuelCard extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 4),
-                Text(d.members.values.join(' vs '),
+                Text(d.members.values.join(tr(' vs ')),
                     style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 14),
                 Row(
@@ -364,7 +364,7 @@ class _ActiveDuelCard extends StatelessWidget {
                     Expanded(
                       child: _InfoTile(
                         label: tr('Premio'),
-                        value: d.prize.isEmpty ? 'La gloria' : d.prize,
+                        value: d.prize.isEmpty ? tr('La gloria') : d.prize,
                         background: AppColors.peachSoft,
                         labelColor: AppColors.peachInk,
                       ),
@@ -375,7 +375,7 @@ class _ActiveDuelCard extends StatelessWidget {
                         label: d.endMode == 'date' ? tr('Termina') : tr('Sitios'),
                         value: d.endMode == 'date'
                             ? fmtDate(d.endsAt)
-                            : '${d.perPerson} cada uno',
+                            : trf('{0} cada uno', [d.perPerson]),
                         background: AppColors.lavender,
                         labelColor: AppColors.lavenderInk,
                       ),
@@ -546,14 +546,14 @@ void showHowItWorks(BuildContext context) {
             Text(tr('¿Cómo funciona un duelo?'),
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             SizedBox(height: 12),
-            _Step('1', 'Crea el duelo',
-                'Elige cuándo termina (por tiempo o por nº de restaurantes por persona), qué apartados se puntúan y el premio para el ganador.'),
-            _Step('2', 'Invita',
-                'Comparte el código. Pueden jugar hasta 10 personas. Cuando estéis todos, quien lo creó lo empieza.'),
-            _Step('3', 'Proponed y id juntos',
-                'Cada uno propone sus restaurantes. Vais todos juntos y cada uno puntúa en secreto de 0 a 5 estrellas (con medias) o "No aplica".'),
-            _Step('4', 'Resultados',
-                'Al terminar se calcula la media por apartado y la total. Gana quien tenga mejor nota según la regla elegida, y hay premios de broma: el más agarrado, el Lobo de Wall Street…'),
+            _Step('1', tr('Crea el duelo'),
+                tr('Elige cuándo termina (por tiempo o por nº de restaurantes por persona), qué apartados se puntúan y el premio para el ganador.')),
+            _Step('2', tr('Invita'),
+                tr('Comparte el código. Pueden jugar hasta 10 personas. Cuando estéis todos, quien lo creó lo empieza.')),
+            _Step('3', tr('Proponed y id juntos'),
+                tr('Cada uno propone sus restaurantes. Vais todos juntos y cada uno puntúa en secreto de 0 a 5 estrellas (con medias) o "No aplica".')),
+            _Step('4', tr('Resultados'),
+                tr('Al terminar se calcula la media por apartado y la total. Gana quien tenga mejor nota según la regla elegida, y hay premios de broma: el más agarrado, el Lobo de Wall Street…')),
           ],
         ),
       ),

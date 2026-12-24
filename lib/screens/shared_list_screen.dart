@@ -72,7 +72,7 @@ class _SharedListScreenState extends State<SharedListScreen>
           restaurantName: r.name,
           categories: defaultCategories,
           initial: mine?.scores,
-          note: 'En las listas compartidas todos los miembros ven las notas.',
+          note: tr('En las listas compartidas todos los miembros ven las notas.'),
         ),
       ),
     );
@@ -215,7 +215,7 @@ class _SharedListScreenState extends State<SharedListScreen>
     return StreamBuilder<FoodList?>(
       stream: _listStream,
       builder: (context, ls) {
-        if (ls.hasError) return const MessageScaffold('No tienes acceso a esta lista.');
+        if (ls.hasError) return MessageScaffold(tr('No tienes acceso a esta lista.'));
         if (ls.connectionState == ConnectionState.waiting) {
           return const LoadingScaffold();
         }

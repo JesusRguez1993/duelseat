@@ -91,7 +91,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     // El país de tu zona pasa a ser el de "Buscar en …".
     CatalogService.country = await CatalogService.countryAt(here.lat, here.lng);
     if (!mounted) return;
-    Navigator.pop(context, PickedPlace('Cerca de ti', here, isMe: true));
+    Navigator.pop(context, PickedPlace(tr('Cerca de ti'), here, isMe: true));
   }
 
   @override
@@ -169,7 +169,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                     subtitle: Text([p.address, p.zone].where((v) => v.isNotEmpty).join(' · '),
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () => Navigator.pop(
-                        context, PickedPlace('Cerca de ${p.name}', LatLng(p.lat, p.lng))),
+                        context, PickedPlace(trf('Cerca de {0}', [p.name]), LatLng(p.lat, p.lng))),
                   ),
               ],
               if (!_loading && _q.text.trim().length >= 2 && _cities.isEmpty && _places.isEmpty)

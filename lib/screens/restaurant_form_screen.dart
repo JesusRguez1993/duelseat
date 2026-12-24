@@ -170,7 +170,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       if (!mounted) return;
       setState(() => _results = res);
     } catch (e) {
-      if (mounted) setState(() => _searchError = 'No se pudo buscar. Prueba de nuevo en unos segundos.');
+      if (mounted) setState(() => _searchError = tr('No se pudo buscar. Prueba de nuevo en unos segundos.'));
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -223,7 +223,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     final booked = _plan == 'booked';
     final d = await showDatePicker(
       context: context,
-      helpText: booked ? '¿Para cuándo es la reserva?' : '¿Cuándo fuisteis?',
+      helpText: booked ? tr('¿Para cuándo es la reserva?') : tr('¿Cuándo fuisteis?'),
       initialDate: _planDate ?? now,
       firstDate: DateTime(now.year - 10),
       lastDate: booked ? DateTime(now.year + 2) : now,

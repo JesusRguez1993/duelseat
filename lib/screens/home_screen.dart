@@ -373,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
               subtitle: Text(
                 d.isActive
                     ? [
-                        d.members.values.join(' vs '),
+                        d.members.values.join(tr(' vs ')),
                         if (d.endMode == 'date' && d.endsAt != null) fmtTimeLeft(d.endsAt!),
                       ].join(' · ')
                     : trf('Esperando rivales · {0} de 10', [d.memberIds.length]),
@@ -568,9 +568,9 @@ class _SummaryCard extends StatelessWidget {
             children: [
               _Metric('${visited.length}', 'visitados', AppColors.lavender, AppColors.lavenderInk),
               const SizedBox(width: 8),
-              _Metric(fmtScore(avg), 'nota media', AppColors.peachSoft, AppColors.peachInk),
+              _Metric(fmtScore(avg), tr('nota media'), AppColors.peachSoft, AppColors.peachInk),
               const SizedBox(width: 8),
-              _Metric('$saved', 'quiero ir', AppColors.mintSoft, AppColors.mintInk),
+              _Metric('$saved', tr('quiero ir'), AppColors.mintSoft, AppColors.mintInk),
             ],
           ),
           if (last != null) ...[

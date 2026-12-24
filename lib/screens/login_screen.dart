@@ -46,11 +46,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _email.text.trim();
     final pass = _password.text;
     if (email.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'Escribe tu email y tu contraseña.');
+      setState(() => _error = tr('Escribe tu email y tu contraseña.'));
       return;
     }
     if (_register && pass.length < 6) {
-      setState(() => _error = 'La contraseña debe tener al menos 6 caracteres.');
+      setState(() => _error = tr('La contraseña debe tener al menos 6 caracteres.'));
       return;
     }
     _run(() => _register
@@ -61,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _forgot() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = 'Escribe tu email y vuelve a pulsar.');
+      setState(() => _error = tr('Escribe tu email y vuelve a pulsar.'));
       return;
     }
     await _run(() => AuthService.resetPassword(email));

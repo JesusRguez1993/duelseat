@@ -85,7 +85,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     final res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
     final bytes = res?.files.single.bytes;
     if (bytes == null) return;
-    setState(() => _busy = 'Leyendo el archivo…');
+    setState(() => _busy = tr('Leyendo el archivo…'));
     try {
       final r = await VisitImport.importBytes(bytes, progress: (m) {
         if (mounted) setState(() => _busy = m);
@@ -119,7 +119,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
         builder: (_) => RateScreen(
           restaurantName: s.name,
           categories: defaultCategories,
-          note: 'Valóralo para pasarlo a tus visitados.',
+          note: tr('Valóralo para pasarlo a tus visitados.'),
         ),
       ),
     );
@@ -130,7 +130,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       if (!mounted) return;
       final d = await showDatePicker(
         context: context,
-        helpText: '¿Cuándo fuiste?',
+        helpText: tr('¿Cuándo fuiste?'),
         initialDate: DateTime.now(),
         firstDate: DateTime(2000),
         lastDate: DateTime.now(),

@@ -81,7 +81,7 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
                 final now = DateTime.now();
                 final d = await showDatePicker(
                   context: ctx,
-                  helpText: 'Día de la reserva',
+                  helpText: tr('Día de la reserva'),
                   initialDate: at,
                   firstDate: DateTime(now.year - 1),
                   lastDate: DateTime(now.year + 2),
@@ -97,7 +97,7 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
               onTap: () async {
                 final t = await showTimePicker(
                   context: ctx,
-                  helpText: 'Hora de la reserva',
+                  helpText: tr('Hora de la reserva'),
                   initialTime: TimeOfDay(hour: at.hour, minute: at.minute),
                 );
                 if (t != null) setS(() => at = DateTime(at.year, at.month, at.day, t.hour, t.minute));
@@ -181,7 +181,7 @@ Future<void> answerReservation(BuildContext context, Reservation r) async {
             builder: (_) => RateScreen(
               restaurantName: r.name,
               categories: defaultCategories,
-              note: 'Valóralo para guardar la visita.',
+              note: tr('Valóralo para guardar la visita.'),
             ),
           ),
         );
@@ -377,9 +377,9 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     ],
                   ),
                 ),
-              if (due.isNotEmpty) ...[title('¿Fuiste?'), for (final r in due) _card(r)],
-              if (next.isNotEmpty) ...[title('Próximas'), for (final r in next) _card(r)],
-              if (past.isNotEmpty) ...[title('Anteriores'), for (final r in past.take(30)) _card(r)],
+              if (due.isNotEmpty) ...[title(tr('¿Fuiste?')), for (final r in due) _card(r)],
+              if (next.isNotEmpty) ...[title(tr('Próximas')), for (final r in next) _card(r)],
+              if (past.isNotEmpty) ...[title(tr('Anteriores')), for (final r in past.take(30)) _card(r)],
             ],
           );
         },

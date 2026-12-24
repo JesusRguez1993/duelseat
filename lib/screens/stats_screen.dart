@@ -95,10 +95,10 @@ class _StatsScreenState extends State<StatsScreen> {
                     crossAxisSpacing: 10,
                     childAspectRatio: 1.9,
                     children: [
-                      _StatTile('Sitios visitados', '${visited.length}', AppColors.lavender, AppColors.lavenderInk),
-                      _StatTile('Nota media', fmtScore(avg), AppColors.peachSoft, AppColors.peachInk),
-                      _StatTile('Visitas este mes', '$thisMonth', AppColors.mintSoft, AppColors.mintInk),
-                      _StatTile('Visitas en total', '${allVisits.length}', AppColors.surface, AppColors.muted),
+                      _StatTile(tr('Sitios visitados'), '${visited.length}', AppColors.lavender, AppColors.lavenderInk),
+                      _StatTile(tr('Nota media'), fmtScore(avg), AppColors.peachSoft, AppColors.peachInk),
+                      _StatTile(tr('Visitas este mes'), '$thisMonth', AppColors.mintSoft, AppColors.mintInk),
+                      _StatTile(tr('Visitas en total'), '${allVisits.length}', AppColors.surface, AppColors.muted),
                     ],
                   ),
                   if (top.isNotEmpty) ...[
