@@ -31,11 +31,23 @@ async function step(name, fn, { noShot = false } = {}) {
 const shot = async (name) => { const f = `ui-${name}.png`; await page.screenshot({ path: f }); shots.push(f); };
 const enableA11y = async () => {
   // Flutter pinta en un lienzo; este botón oculto activa el árbol de accesibilidad.
-  await page.evaluate(() => {
-    const el = document.querySelector('flt-semantics-placeholder');
-    if (el) el.click();
-  });
-  await page.waitForTimeout(800);
+  for (let i = 0; i < 10; i++) {
+    const done = await page.evaluate(() => {
+      if (document.querySelector('flt-semantics, flt-semantics-host flt-semantics')) return true;
+      const el = document.querySelector('flt-semantics-placeholder');
+      if (el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); el.click?.(); }
+      return false;
+    });
+    if (done) return;
+    await page.waitForTimeout(700);
+  }
+};
+// Para depurar: qué ve el lector de pantalla (sin datos personales: se toma antes de escribir).
+const dumpAria = async (name) => {
+  try {
+    const t = await page.locator('body').ariaSnapshot();
+    fs.writeFileSync(`ui-${name}.aria.txt`, t.slice(0, 20000));
+  } catch (e) { fs.writeFileSync(`ui-${name}.aria.txt`, String(e)); }
 };
 const byText = (t) => page.getByRole('button', { name: t }).or(page.getByText(t, { exact: false })).first();
 const tap = async (t, timeout = 15000) => { const el = byText(t); await el.waitFor({ timeout }); await el.click(); await page.waitForTimeout(900); };
@@ -52,6 +64,8 @@ const okLoad = await step('Abrir la app', async () => {
   await page.waitForSelector('flutter-view, flt-glass-pane', { timeout: 60000 });
   await page.waitForTimeout(2500);
   await enableA11y();
+  await shot('arranque');
+  await dumpAria('arranque');
 });
 let logged = false;
 if (okLoad && local && process.env.BOT1_PASSWORD) {

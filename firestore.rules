@@ -310,6 +310,7 @@ service cloud.firestore {
               && request.resource.data.plan in ['idea', 'booked', 'visited'])
           // Editar datos: quien lo propuso (o cualquiera en listas compartidas).
           || (!changed().hasAny(['proposedBy', 'ratedBy'])
+              && request.resource.data.get('plan', 'idea') in ['idea', 'booked', 'visited']
               && (resource.data.proposedBy == me() || listData().type == 'shared'))
         );
         allow delete: if listMember() && (

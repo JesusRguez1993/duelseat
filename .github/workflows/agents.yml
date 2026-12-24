@@ -67,7 +67,7 @@ jobs:
         working-directory: tool/agents
         run: |
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-          mkdir -p /tmp/rep && cp report.md results.json smoke-*.png ui-*.png /tmp/rep/ 2>/dev/null || true
+          mkdir -p /tmp/rep && cp report.md results.json smoke-*.png ui-*.png ui-*.txt /tmp/rep/ 2>/dev/null || true
           cd "$GITHUB_WORKSPACE"
           git config user.name "duelseat-bot"
           git config user.email "actions@users.noreply.github.com"
