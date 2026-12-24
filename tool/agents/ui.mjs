@@ -71,11 +71,14 @@ if (okLoad && local && process.env.BOT1_PASSWORD) {
   logged = await step('Entrar como Bot1 con email y contraseña', async () => {
     await see('Continuar con Google', 30000);
     await shot('login');
-    const email = page.getByRole('textbox', { name: /Email/i }).first();
-    await email.click(); await email.fill(`${local}+bot1@${domain}`);
-    const pw = page.getByRole('textbox', { name: /Contraseña/i }).first();
-    await pw.click(); await pw.fill(process.env.BOT1_PASSWORD);
-    await tap('Entrar');
+    // Flutter escribe en su propio campo oculto: hay que pulsar y teclear, no "rellenar".
+    await page.getByRole('textbox', { name: /Email/i }).first().click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type(`${local}+bot1@${domain}`, { delay: 15 });
+    await page.getByRole('textbox', { name: /Contraseña/i }).first().click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type(process.env.BOT1_PASSWORD, { delay: 15 });
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await see('Hola', 30000);
     await enableA11y();
   }, { noShot: true });
@@ -85,8 +88,10 @@ if (logged) {
   await step('Buscar un restaurante sin más (Inicio → Buscar)', async () => {
     await tap('Busca un restaurante');
     await see('Explorar');
-    const q = page.getByRole('textbox').first();
-    await q.click(); await q.fill('Casa Lucio Madrid'); await q.press('Enter');
+    await page.getByRole('textbox').first().click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type('Casa Lucio Madrid', { delay: 15 });
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(4000);
     await shot('buscar');
     await page.goBack().catch(() => {}); await page.waitForTimeout(1200);
