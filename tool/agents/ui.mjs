@@ -32,7 +32,7 @@ async function step(name, fn, { noShot = false } = {}) {
 // Volver atrás con la flecha de la barra de arriba (Flutter no usa el historial del navegador).
 const back = async () => {
   for (let i = 0; i < 3; i++) {
-    const b = page.getByRole('button', { name: /^(Atrás|Back|Cerrar|Close)$/ });
+    const b = page.getByRole('button', { name: /Atrás|Back|Cerrar|Close/ });
     if (!(await b.count())) return;
     await b.first().click().catch(() => {});
     await page.waitForTimeout(900);
@@ -53,7 +53,12 @@ const enableA11y = async () => {
 // Para depurar: qué ve el lector de pantalla (sin datos personales: se toma antes de escribir).
 const dumpAria = async (name) => {
   try {
-    const t = await page.locator('body').ariaSnapshot();
+    const pw = process.env.BOT1_PASSWORD || '\u0000';
+    const t = (await page.locator('body').ariaSnapshot()).split('\n')
+      // Sin valores de campos de texto ni nada que parezca un email o la contraseña (el informe es público).
+      .map((l) => (/textbox/.test(l) ? l.replace(/(textbox(?: "[^"]*")?):.*$/, '$1') : l))
+      .filter((l) => !/@/.test(l) && !l.includes(pw))
+      .join('\n');
     fs.writeFileSync(`ui-${name}.aria.txt`, t.slice(0, 20000));
   } catch (e) { fs.writeFileSync(`ui-${name}.aria.txt`, String(e)); }
 };
