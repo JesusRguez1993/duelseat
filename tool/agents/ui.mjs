@@ -46,9 +46,12 @@ const dumpAria = async (name) => {
     fs.writeFileSync(`ui-${name}.aria.txt`, t.slice(0, 20000));
   } catch (e) { fs.writeFileSync(`ui-${name}.aria.txt`, String(e)); }
 };
-const byText = (t) => page.getByRole('button', { name: t }).or(page.getByText(t, { exact: false })).first();
+const byText = (t) => page.getByRole('button', { name: t }).or(page.locator(`[aria-label*="${t}"]`)).or(page.getByText(t, { exact: false })).first();
 const tap = async (t, timeout = 15000) => { const el = byText(t); await el.waitFor({ timeout }); await el.click(); await page.waitForTimeout(900); };
-const see = async (t, timeout = 15000) => { await page.getByText(t, { exact: false }).first().waitFor({ timeout }); };
+// Flutter pone muchos textos como etiqueta (aria-label) y no como texto: se buscan de las dos formas.
+const see = async (t, timeout = 15000) => {
+  await page.locator(`[aria-label*="${t}"]`).or(page.getByText(t, { exact: false })).first().waitFor({ timeout });
+};
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'es-ES', permissions: [] });

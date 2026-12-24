@@ -354,10 +354,13 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
         ),
         Card(
           color: const Color(0xFFFFF6DC),
+          // Fondo amarillo claro también en modo oscuro: textos oscuros fijos para que se lean.
           child: ListTile(
+            textColor: AppColors.aubergine,
+            iconColor: AppColors.aubergine,
             leading: const Text('☀️', style: TextStyle(fontSize: 26)),
             title: const Text('Terrazas al sol', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Hasta qué hora da el sol en cada terraza'),
+            subtitle: const Text('Hasta qué hora da el sol en cada terraza', style: TextStyle(color: Color(0xFF6B5A73))),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.push(
               context,
