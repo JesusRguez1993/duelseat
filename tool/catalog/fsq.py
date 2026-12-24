@@ -24,15 +24,17 @@ ATTACH 'places' AS fsq (
   SECRET fsq,
   ENDPOINT 'https://catalog.h3-hub.foursquare.com/iceberg'
 )""")
-con.execute("""
+COUNTRIES = [c.strip().upper() for c in os.environ.get("COUNTRIES", "ES,PT,FR,DE,GB,IT,US").split(",") if c.strip()]
+COUNTRIES_SQL = ", ".join(f"'{c}'" for c in COUNTRIES)
+con.execute(f"""
 COPY (
   SELECT fsq_place_id AS id, name, CAST(latitude AS DOUBLE) AS lat, CAST(longitude AS DOUBLE) AS lon,
          address, locality, region, postcode, tel, website,
-         fsq_category_labels[1] AS label
+         fsq_category_labels[1] AS label, country AS cc
   FROM fsq.datasets.places_os
-  WHERE country = 'ES' AND date_closed IS NULL
+  WHERE country IN ({COUNTRIES_SQL}) AND date_closed IS NULL
     AND fsq_category_labels[1] LIKE 'Dining and Drinking%'
 ) TO 'fsq_es.parquet' (FORMAT parquet)
 """)
 n = con.execute("SELECT count(*) FROM read_parquet('fsq_es.parquet')").fetchone()[0]
-print(f"Foursquare: {n:,} sitios de hostelería en España")
+print(f"Foursquare: {n:,} sitios de hostelería en {', '.join(COUNTRIES)}")

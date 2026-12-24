@@ -302,9 +302,13 @@ if os.path.exists("fsq_es.parquet"):
         last = (label or "").split(">")[-1].strip().lower()
         return re.sub(r"[^a-z0-9]+", "_", last).strip("_")
 
-    for (pid, name, lat, lon, addr, loc, region, pc, tel, web, lab) in con.execute(
-            "SELECT id, name, CAST(lat AS DOUBLE), CAST(lon AS DOUBLE), address, locality, region, postcode, tel, website, label "
-            "FROM read_parquet('fsq_es.parquet') WHERE name IS NOT NULL AND lat IS NOT NULL").fetchall():
+    fsq_cols = [r[0] for r in con.execute("DESCRIBE SELECT * FROM read_parquet('fsq_es.parquet')").fetchall()]
+    cc_col = "cc" if "cc" in fsq_cols else "'ES'"
+    for (pid, name, lat, lon, addr, loc, region, pc, tel, web, lab, fcc) in con.execute(
+            "SELECT id, name, CAST(lat AS DOUBLE), CAST(lon AS DOUBLE), address, locality, region, postcode, tel, website, label, "
+            f"{cc_col} FROM read_parquet('fsq_es.parquet') WHERE name IS NOT NULL AND lat IS NOT NULL").fetchall():
+        if (fcc or "ES").upper() not in COUNTRIES:
+            continue
         cat = fsq_cat(lab)
         if "bakery" in cat or cat.endswith("_store") or cat.endswith("_shop") and cat not in SHOP_OK:
             continue
@@ -321,7 +325,7 @@ if os.path.exists("fsq_es.parquet"):
             "id": f"fsq:{pid}", "name": name.strip(), "lat": round(lat, 5), "lon": round(lon, 5),
             "c": cat_idx[lab_es], "k": kinds.index(kind(cat, None)),
             "a": ", ".join(x for x in [addr, pc, loc] if x), "z": loc or region or "",
-            "ph": tel or "", "w": web or "", "conf": 0.7, "n": n, "cc": "ES",
+            "ph": tel or "", "w": web or "", "conf": 0.7, "n": n, "cc": (fcc or "ES").upper(),
         })
         fsq_added += 1
     rep(f"\nFoursquare: {fsq_added:,} sitios añadidos")
