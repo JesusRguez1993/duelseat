@@ -12,6 +12,8 @@ on:
       - "tool/metrics/**"
       - "tool/michelin/**"
       - "tool/agents/**"
+      - "tool/migrate/**"
+      - ".github/workflows/migrate.yml"
       - ".github/workflows/agents.yml"
       - "**.md"
       - ".github/workflows/sun.yml"

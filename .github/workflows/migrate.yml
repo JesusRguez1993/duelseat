@@ -1,0 +1,38 @@
+name: Mudanza de prueba a definitiva
+
+# Copia las cuentas elegidas (secreto MIGRATE_EMAILS) y sus datos de duelseat-dev a duelseat-prod.
+# Por defecto solo ENSAYA (cuenta y no escribe). Para copiar de verdad, elige "copiar".
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "ensayo = solo contar; copiar = escribir en la app definitiva"
+        type: choice
+        options: [ensayo, copiar]
+        default: ensayo
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - working-directory: tool/migrate
+        run: npm install --no-audit --no-fund --silent
+      - name: Mudanza
+        working-directory: tool/migrate
+        env:
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+          MIGRATE_EMAILS: ${{ secrets.MIGRATE_EMAILS }}
+          DRY_RUN: ${{ inputs.modo != 'copiar' }}
+        run: |
+          printf '%s' "$SA_DEV" > "$RUNNER_TEMP/dev.json"; printf '%s' "$SA_PROD" > "$RUNNER_TEMP/prod.json"
+          SA_DEV_FILE="$RUNNER_TEMP/dev.json" SA_PROD_FILE="$RUNNER_TEMP/prod.json" node migrate.mjs | tee out.txt
+          echo "::notice::$(tail -1 out.txt)"
