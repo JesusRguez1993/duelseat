@@ -47,3 +47,16 @@ jobs:
             --project duelseat-dev --non-interactive > out.txt 2>&1 || { cat out.txt; exit 1; }
           cat out.txt
           grep -oE "https://[a-z0-9-]+--[a-z0-9-]+\.web\.app" out.txt | head -1 | sed 's/^/::notice::Vista previa: /'
+      - name: Permitir entrar con Google en la vista previa
+        continue-on-error: true
+        run: |
+          URL=$(grep -oE "https://[a-z0-9-]+--[a-z0-9-]+\.web\.app" out.txt | head -1); DOM=${URL#https://}
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet >/dev/null 2>&1
+          TOKEN=$(gcloud auth print-access-token)
+          API=https://identitytoolkit.googleapis.com/admin/v2/projects/duelseat-dev/config
+          CUR=$(curl -s -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: duelseat-dev" "$API" | jq -c '.authorizedDomains // []')
+          if echo "$CUR" | jq -e --arg d "$DOM" 'index($d)' >/dev/null; then echo "::notice::$DOM ya estaba autorizado"; exit 0; fi
+          NEW=$(echo "$CUR" | jq -c --arg d "$DOM" '. + [$d]')
+          CODE=$(curl -s -o res.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: duelseat-dev" \
+            -H "Content-Type: application/json" "$API?updateMask=authorizedDomains" -d "{\"authorizedDomains\": $NEW}")
+          [ "$CODE" = 200 ] && echo "::notice::Autorizado $DOM para entrar con Google" || echo "::warning::No se pudo autorizar $DOM ($CODE): $(head -c 300 res.json)"
