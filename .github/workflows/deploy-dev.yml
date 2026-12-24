@@ -11,6 +11,8 @@ on:
       - "tool/catalog/**"
       - "tool/metrics/**"
       - "tool/michelin/**"
+      - "tool/agents/**"
+      - ".github/workflows/agents.yml"
       - "**.md"
       - ".github/workflows/sun.yml"
       - ".github/workflows/catalog.yml"

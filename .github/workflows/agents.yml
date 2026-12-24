@@ -1,0 +1,70 @@
+name: Agentes de prueba
+
+# Cinco cuentas de prueba usan la app de PRUEBA entre ellas (amigos, duelo, lista, privacidad)
+# y una prueba de humo carga la web. El informe se guarda en la rama "agents-report".
+# A mano, o después de cada publicación en DEV.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy DEV"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agents
+  cancel-in-progress: true
+
+jobs:
+  run:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Dependencias
+        working-directory: tool/agents
+        run: |
+          npm install --no-audit --no-fund --silent
+          npx playwright install --with-deps chromium > /dev/null
+      - name: Ocultar el email en el registro
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+        run: |
+          for e in $(echo "$ADMIN_EMAILS" | tr ',' ' '); do
+            echo "::add-mask::$e"; l="${e%@*}"; d="${e#*@}"
+            for i in 1 2 3 4 5; do echo "::add-mask::$l+bot$i@$d"; done
+          done
+      - name: Agentes (datos y reglas)
+        working-directory: tool/agents
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+          BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+          BOT2_PASSWORD: ${{ secrets.BOT2_PASSWORD }}
+          BOT3_PASSWORD: ${{ secrets.BOT3_PASSWORD }}
+          BOT4_PASSWORD: ${{ secrets.BOT4_PASSWORD }}
+          BOT5_PASSWORD: ${{ secrets.BOT5_PASSWORD }}
+        run: |
+          node scenario.mjs | tee run.txt
+          echo "::notice::$(tail -1 run.txt)"
+      - name: Web (prueba de humo)
+        working-directory: tool/agents
+        run: node smoke.mjs || echo "::warning::La prueba de humo falló"
+      - name: Guardar informe
+        working-directory: tool/agents
+        run: |
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p /tmp/rep && cp report.md results.json smoke-*.png /tmp/rep/ 2>/dev/null || true
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "duelseat-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch -q origin agents-report && git checkout -q agents-report || git checkout -q --orphan agents-report
+          git rm -rq --cached . > /dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/rep/* .
+          git add -A
+          git commit -qm "Informe de agentes $(date -u +%F\ %H:%M)" && git push -q origin agents-report
