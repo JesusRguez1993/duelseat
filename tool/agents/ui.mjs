@@ -30,16 +30,14 @@ async function step(name, fn, { noShot = false } = {}) {
 }
 const shot = async (name) => { const f = `ui-${name}.png`; await page.screenshot({ path: f }); shots.push(f); };
 const enableA11y = async () => {
-  // Flutter pinta en un lienzo; este botón oculto activa el árbol de accesibilidad.
-  for (let i = 0; i < 10; i++) {
-    const done = await page.evaluate(() => {
-      if (document.querySelector('flt-semantics, flt-semantics-host flt-semantics')) return true;
-      const el = document.querySelector('flt-semantics-placeholder');
-      if (el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); el.click?.(); }
-      return false;
-    });
-    if (done) return;
-    await page.waitForTimeout(700);
+  // Flutter pinta en un lienzo; su botón oculto "Enable accessibility" activa el árbol de
+  // accesibilidad (hace falta un clic de verdad, no uno simulado por script).
+  for (let i = 0; i < 6; i++) {
+    if (await page.locator('flt-semantics').count() > 3) return;
+    const btn = page.getByRole('button', { name: 'Enable accessibility' });
+    if (await btn.count()) await btn.first().click({ force: true }).catch(() => {});
+    else await page.locator('flt-semantics-placeholder').click({ force: true }).catch(() => {});
+    await page.waitForTimeout(900);
   }
 };
 // Para depurar: qué ve el lector de pantalla (sin datos personales: se toma antes de escribir).
@@ -66,6 +64,7 @@ const okLoad = await step('Abrir la app', async () => {
   await enableA11y();
   await shot('arranque');
   await dumpAria('arranque');
+  if (await page.locator('flt-semantics').count() <= 3) throw new Error('No se pudo activar la accesibilidad de Flutter');
 });
 let logged = false;
 if (okLoad && local && process.env.BOT1_PASSWORD) {
