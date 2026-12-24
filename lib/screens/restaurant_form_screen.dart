@@ -63,7 +63,6 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   List<PlaceResult>? _results;
   bool _showDetails = false;
 
-  @override
   // "Buscar en <país>": se deduce de tu ubicación si la compartes; se puede cambiar.
   Map<String, String> _countries = const {'ES': 'España'};
   static bool _countryChosen = false;
@@ -104,6 +103,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     });
   }
 
+  @override
   void initState() {
     super.initState();
     final r = widget.initial;

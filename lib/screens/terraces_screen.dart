@@ -10,7 +10,6 @@ import '../services/metrics.dart';
 import '../services/sun_service.dart';
 import '../theme.dart';
 import '../widgets/place_picker.dart';
-import '../widgets/common.dart';
 import 'explore_screen.dart' show showPlaceSheet;
 import 'my_restaurant_actions.dart' show addPlaceWantToGo;
 

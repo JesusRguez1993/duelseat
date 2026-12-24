@@ -5,7 +5,12 @@ import '../logic/stats.dart';
 DateTime? tsToDate(Object? v) => v is Timestamp ? v.toDate() : null;
 
 String _s(Object? v) => (v ?? '').toString();
-double? _d(Object? v) => v is num ? v.toDouble() : null;
+/// Número desde Firestore. Acepta también texto ("37.25"), que dejaban algunas importaciones,
+/// y descarta 0 (coordenada vacía).
+double? _d(Object? v) {
+  final n = v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim().replaceAll(',', '.')) : null);
+  return n == null || n == 0 || n.isNaN ? null : n;
+}
 
 /// Restaurante: en tus listas personales, en una lista compartida o propuesto en un duelo.
 class Restaurant {

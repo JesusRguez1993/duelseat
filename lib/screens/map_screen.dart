@@ -39,11 +39,44 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
+  /// Lista de los sitios sin ubicación, para abrirlos y corregirlos.
+  void _showNoLocation(List<Restaurant> list) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text('Sin ubicación', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('Ábrelo → Editar → busca el sitio para que se guarde su ubicación.'),
+              ),
+              for (final r in list)
+                ListTile(
+                  title: Text(r.name),
+                  subtitle: Text([if (r.address.isNotEmpty) r.address, if (r.zone.isNotEmpty) r.zone].join(' · ')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showMyRestaurantSheet(context, r);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   bool _visible(Restaurant r) => switch (_show) {
         _Show.all => r.wantToGo || r.visited,
         _Show.want => r.wantToGo,
         _Show.visited => r.visited,
-        _Show.favorite => r.favorite && r.visited,
+        _Show.favorite => r.favorite,
       };
 
   ({Color color, IconData icon}) _style(Restaurant r) {
@@ -79,9 +112,10 @@ class _MapScreenState extends State<MapScreen> {
         builder: (context, snap) {
           final all = (snap.data ?? const <Restaurant>[]).where((r) => r.hasLocation).toList();
           final places = all.where(_visible).toList();
-          final withoutLocation = (snap.data ?? const <Restaurant>[])
+          final noLoc = (snap.data ?? const <Restaurant>[])
               .where((r) => !r.hasLocation && (r.wantToGo || r.visited))
-              .length;
+              .toList();
+          final withoutLocation = noLoc.length;
           _fit(all);
           return Stack(
             children: [
@@ -180,12 +214,18 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                         ),
                         if (withoutLocation > 0)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                            child: Text(
-                              '$withoutLocation ${withoutLocation == 1 ? 'sitio no tiene' : 'sitios no tienen'} '
-                              'ubicación: edítalos y búscalos para verlos aquí.',
-                              style: TextStyle(fontSize: 12, color: AppColors.muted),
+                          InkWell(
+                            onTap: () => _showNoLocation(noLoc),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                              child: Text(
+                                '$withoutLocation ${withoutLocation == 1 ? 'sitio no tiene' : 'sitios no tienen'} '
+                                'ubicación · ver cuáles',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.aubergineSoft,
+                                    decoration: TextDecoration.underline),
+                              ),
                             ),
                           ),
                       ],
