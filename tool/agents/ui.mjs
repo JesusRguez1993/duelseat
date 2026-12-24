@@ -24,9 +24,20 @@ async function step(name, fn, { noShot = false } = {}) {
     // En el paso de entrar se tapan los campos de texto (ahí estaría el email).
     await page?.screenshot({ path: f, mask: noShot ? [page.getByRole('textbox')] : [] }).catch(() => {});
     shots.push(f);
+    if (!noShot) await dumpAria(`fallo-${shots.length}`);
+    await back();
     return false;
   }
 }
+// Volver atrás con la flecha de la barra de arriba (Flutter no usa el historial del navegador).
+const back = async () => {
+  for (let i = 0; i < 3; i++) {
+    const b = page.getByRole('button', { name: /^(Atrás|Back|Cerrar|Close)$/ });
+    if (!(await b.count())) return;
+    await b.first().click().catch(() => {});
+    await page.waitForTimeout(900);
+  }
+};
 const shot = async (name) => { const f = `ui-${name}.png`; await page.screenshot({ path: f }); shots.push(f); };
 const enableA11y = async () => {
   // Flutter pinta en un lienzo; su botón oculto "Enable accessibility" activa el árbol de
@@ -91,14 +102,15 @@ if (logged) {
   await step('Inicio: saludo, buscador y resumen', async () => { await see('Busca un restaurante'); await see('¿Dónde comemos hoy?'); await shot('inicio'); });
   await step('Buscar un restaurante sin más (Inicio → Buscar)', async () => {
     await tap('Busca un restaurante');
-    await see('Explorar');
-    await page.getByRole('textbox').first().click();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(1200);
+    await enableA11y();
+    await dumpAria('buscar');
+    // El campo de búsqueda ya tiene el foco al abrir: basta con teclear.
     await page.keyboard.type('Casa Lucio Madrid', { delay: 15 });
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(4000);
+    await page.waitForTimeout(5000);
     await shot('buscar');
-    await page.goBack().catch(() => {}); await page.waitForTimeout(1200);
+    await back();
   });
   for (const tab of ['Duelos', 'Mis sitios', 'Amigos', 'Mis stats', 'Inicio']) {
     await step(`Pestaña ${tab}`, async () => { await tap(tab); await page.waitForTimeout(1500); await shot(`tab-${tab.replace(/\s/g, '-').toLowerCase()}`); });
@@ -111,11 +123,11 @@ if (logged) {
     const bell = page.getByRole('button', { name: /aviso/i }).first();
     await bell.click(); await page.waitForTimeout(1500);
     await see('Avisos'); await shot('avisos');
-    await page.goBack().catch(() => {}); await page.waitForTimeout(1000);
+    await back();
   });
   await step('Terrazas al sol', async () => {
     await tap('Terrazas al sol'); await page.waitForTimeout(3000); await shot('terrazas');
-    await page.goBack().catch(() => {}); await page.waitForTimeout(1000);
+    await back();
   });
 }
 await browser.close();
