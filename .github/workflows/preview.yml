@@ -1,0 +1,49 @@
+name: Vista previa de una rama
+
+# Publica una rama en una dirección aparte de la app de prueba (canal de vista previa de
+# Firebase Hosting, caduca en 30 días). No toca la app de prueba ni las reglas.
+on:
+  workflow_dispatch:
+    inputs:
+      rama:
+        description: "Rama a publicar"
+        required: true
+        default: i18n
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ inputs.rama }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.rama }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build web
+        run: |
+          flutter build web --release --dart-define=ENV=dev --dart-define=BUILD=${GITHUB_SHA::7} --dart-define=VAPID_KEY=${{ vars.VAPID_KEY }}
+          cp tool/kill_service_worker.js build/web/flutter_service_worker.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Publicar en un canal aparte
+        env:
+          SA: ${{ secrets.FIREBASE_SA_DEV }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          CH=$(echo "${{ inputs.rama }}" | tr -c 'a-z0-9\n' '-' | cut -c1-20)
+          npx -y firebase-tools@latest hosting:channel:deploy "$CH" --only app --expires 30d \
+            --project duelseat-dev --non-interactive > out.txt 2>&1 || { cat out.txt; exit 1; }
+          cat out.txt
+          grep -oE "https://[a-z0-9-]+--[a-z0-9-]+\.web\.app" out.txt | head -1 | sed 's/^/::notice::Vista previa: /'
