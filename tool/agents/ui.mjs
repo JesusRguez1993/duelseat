@@ -110,7 +110,8 @@ if (logged) {
     await page.waitForTimeout(1200);
     await enableA11y();
     await dumpAria('buscar');
-    // El campo de búsqueda ya tiene el foco al abrir: basta con teclear.
+    await page.getByRole('textbox').first().click();
+    await page.waitForTimeout(400);
     await page.keyboard.type('Casa Lucio Madrid', { delay: 15 });
     await page.keyboard.press('Enter');
     await page.waitForTimeout(5000);
@@ -121,7 +122,10 @@ if (logged) {
     await step(`Pestaña ${tab}`, async () => { await tap(tab); await page.waitForTimeout(1500); await shot(`tab-${tab.replace(/\s/g, '-').toLowerCase()}`); });
   }
   await step('Mis sitios: orden "Cerca" y agrupar', async () => {
-    await tap('Mis sitios'); await see('Agrupar'); await tap('Ciudad'); await shot('mis-sitios-agrupado');
+    await tap('Mis sitios');
+    // Bot1 empieza sin sitios: si está vacío, no hay botones de orden (es lo esperado).
+    if (await page.locator('[aria-label*="Nada en"]').or(page.getByText('Nada en', { exact: false })).count()) return 'sin sitios: no hay nada que ordenar';
+    await see('Agrupar'); await tap('Ciudad'); await shot('mis-sitios-agrupado');
   });
   await step('Campana: avisos y "Avisos en el móvil"', async () => {
     await tap('Inicio');

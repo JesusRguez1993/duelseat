@@ -163,13 +163,17 @@ ThemeData buildTheme({bool dark = false}) {
         if (states.contains(WidgetState.selected)) return AppColors.aubergineSoft;
         return AppColors.surface;
       }),
-      labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
-            fontFamily: font,
-            color: states.contains(WidgetState.selected)
-                ? (dark ? AppColors.aubergine : Colors.white)
-                : AppColors.ink,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-          )),
+      // Color por estado dentro del TextStyle (así lo resuelven los chips de Material 3;
+      // con WidgetStateTextStyle el texto de los no marcados salía casi invisible en oscuro).
+      labelStyle: TextStyle(
+        fontFamily: font,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return dark ? AppColors.aubergine : Colors.white;
+          if (states.contains(WidgetState.disabled)) return AppColors.muted;
+          return AppColors.ink;
+        }),
+      ),
       iconTheme: IconThemeData(color: AppColors.aubergineSoft, size: 18),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
