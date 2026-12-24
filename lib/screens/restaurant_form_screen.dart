@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/terrace_info.dart';
+import '../l10n/i18n.dart';
 
 /// Formulario de restaurante con buscador (OpenStreetMap).
 /// Devuelve un [RestaurantDraft] con Navigator.pop.
@@ -84,7 +85,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Buscar en', style: TextStyle(fontWeight: FontWeight.w800))),
+            ListTile(title: Text(tr('Buscar en'), style: TextStyle(fontWeight: FontWeight.w800))),
             for (final e in _countries.entries)
               ListTile(
                 leading: Icon(e.key == CatalogService.country ? Icons.check_rounded : Icons.public_rounded),
@@ -155,7 +156,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         await LocationService.current(ask: true);
         if (LocationService.last == null && mounted) {
           setState(() => _area = SearchArea.spain);
-          showSnack(context, 'Sin ubicación: busco en toda España.');
+          showSnack(context, tr('Sin ubicación: busco en toda España.'));
         }
       }
       var res = await PlacesService.search(q, area: _area);
@@ -233,7 +234,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      showSnack(context, 'Busca el restaurante o escribe su nombre.');
+      showSnack(context, tr('Busca el restaurante o escribe su nombre.'));
       setState(() => _showDetails = true);
       return;
     }
@@ -280,9 +281,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       autofocus: widget.initial == null,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _search(),
-                      decoration: const InputDecoration(
-                        labelText: 'Buscar restaurante',
-                        hintText: 'Nombre del sitio, p. ej. "Sala de Despiece"',
+                      decoration: InputDecoration(
+                        labelText: tr('Buscar restaurante'),
+                        hintText: tr('Nombre del sitio, p. ej. "Sala de Despiece"'),
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
@@ -297,7 +298,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Buscar'),
+                          : Text(tr('Buscar')),
                     ),
                   ),
                 ],
@@ -310,7 +311,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 children: [
                   ChoiceChip(
                     avatar: const Icon(Icons.near_me_outlined, size: 18),
-                    label: const Text('Cerca de mí'),
+                    label: Text(tr('Cerca de mí')),
                     selected: _area == SearchArea.nearMe,
                     onSelected: (_) => setState(() => _area = SearchArea.nearMe),
                   ),
@@ -329,8 +330,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text(
-                    'Datos: catálogo DuelsEat (Overture Maps Foundation) y OpenStreetMap. '
-                    'Si hay varios con el mismo nombre, añade la ciudad. Si no aparece, rellénalo a mano.',
+                    tr('Datos: catálogo DuelsEat (Overture Maps Foundation) y OpenStreetMap. '
+                    'Si hay varios con el mismo nombre, añade la ciudad. Si no aparece, rellénalo a mano.'),
                     style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ),
               if (_searchError != null)
@@ -342,10 +343,10 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               if (_results != null) ...[
                 const SizedBox(height: 10),
                 if (_results!.isEmpty)
-                  const Card(
+                  Card(
                     child: ListTile(
-                      title: Text('Sin resultados'),
-                      subtitle: Text('Prueba con otro nombre o añade la ciudad.'),
+                      title: Text(tr('Sin resultados')),
+                      subtitle: Text(tr('Prueba con otro nombre o añade la ciudad.')),
                     ),
                   ),
                 for (final p in _results!)
@@ -389,7 +390,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       Expanded(
                         child: Text(
                           _fetchingDetails
-                              ? 'Buscando teléfono y web…'
+                              ? tr('Buscando teléfono y web…')
                               : (_address.text.isEmpty ? 'Ubicación guardada' : _address.text),
                           style: TextStyle(color: AppColors.mintInk),
                         ),
@@ -400,7 +401,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                           _lng = null;
                           _osmId = '';
                         }),
-                        child: const Text('Quitar'),
+                        child: Text(tr('Quitar')),
                       ),
                     ],
                   ),
@@ -419,14 +420,14 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 OutlinedButton.icon(
                   onPressed: () => setState(() => _showDetails = true),
                   icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Rellenar a mano'),
+                  label: Text(tr('Rellenar a mano')),
                 )
               else ...[
-                const SectionTitle('Datos del restaurante'),
+                SectionTitle(tr('Datos del restaurante')),
                 TextField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre *'),
+                  decoration: InputDecoration(labelText: tr('Nombre *')),
                 ),
                 const SizedBox(height: 12),
                 // "Zona" ya no se pide: sale sola del sitio elegido (barrio o ciudad).
@@ -435,10 +436,10 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   focusNode: _cuisineFocus,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
-                    labelText: 'Cocina',
+                    labelText: tr('Cocina'),
                     prefixIcon: const Icon(Icons.restaurant_menu_rounded),
                     suffixIcon: PopupMenuButton<String>(
-                      tooltip: 'Elegir cocina',
+                      tooltip: tr('Elegir cocina'),
                       icon: const Icon(Icons.arrow_drop_down_rounded),
                       onSelected: (v) {
                         if (v == '__otra') {
@@ -451,7 +452,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       itemBuilder: (_) => [
                         for (final c in kCuisineOptions) PopupMenuItem(value: c, child: Text(c)),
                         const PopupMenuDivider(),
-                        const PopupMenuItem(value: '__otra', child: Text('Otra… (escríbela)')),
+                        PopupMenuItem(value: '__otra', child: Text(tr('Otra… (escríbela)'))),
                       ],
                     ),
                   ),
@@ -459,8 +460,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _address,
-                  decoration: const InputDecoration(
-                    labelText: 'Dirección',
+                  decoration: InputDecoration(
+                    labelText: tr('Dirección'),
                     prefixIcon: Icon(Icons.place_outlined),
                   ),
                 ),
@@ -469,17 +470,17 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
-                    labelText: 'Teléfono',
+                    labelText: tr('Teléfono'),
                     prefixIcon: const Icon(Icons.phone_outlined),
-                    helperText: 'Si no pones prefijo, se añade ${phonePrefix(CatalogService.country)}',
+                    helperText: trf('Si no pones prefijo, se añade {0}', [phonePrefix(CatalogService.country)]),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _website,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'Web o reservas',
+                  decoration: InputDecoration(
+                    labelText: tr('Web o reservas'),
                     prefixIcon: Icon(Icons.language_rounded),
                   ),
                 ),
@@ -487,8 +488,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
+                  decoration: InputDecoration(
+                    labelText: tr('Email'),
                     prefixIcon: Icon(Icons.mail_outline_rounded),
                   ),
                 ),
@@ -497,9 +498,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   controller: _notes,
                   maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Notas',
-                    hintText: 'Pedir la tarta de queso, reservar con antelación…',
+                  decoration: InputDecoration(
+                    labelText: tr('Notas'),
+                    hintText: tr('Pedir la tarta de queso, reservar con antelación…'),
                   ),
                 ),
               ],
@@ -508,7 +509,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.event_rounded),
-                    title: const Text('Fecha de la visita'),
+                    title: Text(tr('Fecha de la visita')),
                     subtitle: Text(fmtDate(_date)),
                     trailing: const Icon(Icons.edit_calendar_outlined),
                     onTap: _pickDate,
@@ -517,14 +518,14 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               ],
               if (widget.askPlan) ...[
                 const SizedBox(height: 16),
-                const Text('¿En qué punto está?',
+                Text(tr('¿En qué punto está?'),
                     style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'idea', label: Text('Propuesta'), icon: Icon(Icons.lightbulb_outline_rounded)),
-                    ButtonSegment(value: 'booked', label: Text('Reservado'), icon: Icon(Icons.event_available_rounded)),
-                    ButtonSegment(value: 'visited', label: Text('Ya fuimos'), icon: Icon(Icons.check_circle_outline_rounded)),
+                  segments: [
+                    ButtonSegment(value: 'idea', label: Text(tr('Propuesta')), icon: Icon(Icons.lightbulb_outline_rounded)),
+                    ButtonSegment(value: 'booked', label: Text(tr('Reservado')), icon: Icon(Icons.event_available_rounded)),
+                    ButtonSegment(value: 'visited', label: Text(tr('Ya fuimos')), icon: Icon(Icons.check_circle_outline_rounded)),
                   ],
                   selected: {_plan},
                   onSelectionChanged: (v) => setState(() {
@@ -534,17 +535,17 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 ),
                 const SizedBox(height: 6),
                 if (_plan == 'idea')
-                  const Text('Sin fecha: ya lo reservaréis o lo marcaréis cuando vayáis.')
+                  Text(tr('Sin fecha: ya lo reservaréis o lo marcaréis cuando vayáis.'))
                 else
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.event_rounded),
-                      title: Text(_plan == 'booked' ? 'Fecha de la reserva' : 'Fecha de la visita'),
-                      subtitle: Text(_planDate == null ? 'Opcional · sin fecha' : fmtDate(_planDate)),
+                      title: Text(_plan == 'booked' ? tr('Fecha de la reserva') : tr('Fecha de la visita')),
+                      subtitle: Text(_planDate == null ? tr('Opcional · sin fecha') : fmtDate(_planDate)),
                       trailing: _planDate == null
                           ? const Icon(Icons.edit_calendar_outlined)
                           : IconButton(
-                              tooltip: 'Quitar fecha',
+                              tooltip: tr('Quitar fecha'),
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () => setState(() => _planDate = null),
                             ),

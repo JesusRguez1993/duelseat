@@ -5,14 +5,15 @@ import '../services/metrics.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
 import 'shared_list_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Pide un código de invitación, se une y abre el duelo o la lista.
 Future<void> joinWithCodeFlow(BuildContext context) async {
   final code = await textDialog(
     context,
-    title: 'Unirme con código',
-    label: 'Código de invitación',
-    confirm: 'Unirme',
+    title: tr('Unirme con código'),
+    label: tr('Código de invitación'),
+    confirm: tr('Unirme'),
     uppercase: true,
   );
   if (code == null || !context.mounted) return;
@@ -31,6 +32,6 @@ Future<void> joinWithCodeFlow(BuildContext context) async {
   } on JoinError catch (e) {
     if (context.mounted) showSnack(context, e.message);
   } catch (e) {
-    if (context.mounted) showSnack(context, 'No ha sido posible unirse: $e');
+    if (context.mounted) showSnack(context, trf('No ha sido posible unirse: {0}', [e]));
   }
 }

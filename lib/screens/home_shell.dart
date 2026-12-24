@@ -8,6 +8,7 @@ import 'friends_screen.dart';
 import 'home_screen.dart';
 import 'my_restaurants_screen.dart';
 import 'stats_screen.dart';
+import '../l10n/i18n.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -116,7 +117,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return Semantics(
       selected: selected,
       button: true,
-      label: item.label,
+      label: tr(item.label),
       child: Material(
         color: selected ? AppColors.lavender : Colors.transparent,
         borderRadius: BorderRadius.circular(18),
@@ -137,7 +138,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 if (selected) ...[
                   const SizedBox(width: 6),
                   Text(
-                    item.label,
+                    tr(item.label),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: AppColors.aubergineSoft,

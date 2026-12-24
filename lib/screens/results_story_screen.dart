@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../utils/download.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../l10n/i18n.dart';
 
 /// Imagen de los resultados en formato historia (1080 × 1920) para compartir.
 class ResultsStoryScreen extends StatefulWidget {
@@ -39,18 +40,18 @@ class _ResultsStoryScreenState extends State<ResultsStoryScreen> {
       try {
         await SharePlus.instance.share(ShareParams(
           files: [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
-          text: '¿Quién elige mejor dónde comer? Resultados de "${widget.duel.name}" en DuelsEat',
+          text: trf('¿Quién elige mejor dónde comer? Resultados de "{0}" en DuelsEat', [widget.duel.name]),
         ));
       } catch (_) {
         final ok = await downloadBytes(bytes, name, 'image/png');
         if (mounted) {
           showSnack(context, ok
-              ? 'Imagen descargada: súbela a tu historia desde la galería.'
-              : 'No se pudo compartir la imagen.');
+              ? tr('Imagen descargada: súbela a tu historia desde la galería.')
+              : tr('No se pudo compartir la imagen.'));
         }
       }
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo crear la imagen: $e');
+      if (mounted) showSnack(context, trf('No se pudo crear la imagen: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -59,7 +60,7 @@ class _ResultsStoryScreenState extends State<ResultsStoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Compartir resultados')),
+      appBar: AppBar(title: Text(tr('Compartir resultados'))),
       body: Column(
         children: [
           Expanded(
@@ -98,7 +99,7 @@ class _ResultsStoryScreenState extends State<ResultsStoryScreen> {
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.ios_share_rounded),
-                  label: const Text('Compartir imagen'),
+                  label: Text(tr('Compartir imagen')),
                 ),
               ),
             ),
@@ -171,8 +172,8 @@ class _StoryCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text.rich(
                       TextSpan(children: [
-                        TextSpan(text: 'Duels', style: t(18, w: FontWeight.w800)),
-                        TextSpan(text: 'Eat', style: t(18, color: AppColors.peach, w: FontWeight.w800)),
+                        TextSpan(text: tr('Duels'), style: t(18, w: FontWeight.w800)),
+                        TextSpan(text: tr('Eat'), style: t(18, color: AppColors.peach, w: FontWeight.w800)),
                       ]),
                     ),
                   ],
@@ -187,7 +188,7 @@ class _StoryCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.emoji_events_rounded, color: AppColors.peach, size: 30),
                     const SizedBox(width: 6),
-                    Text(winners.length == 1 ? 'Gana' : 'Resultado', style: t(20, color: const Color(0xCCFFFFFF))),
+                    Text(winners.length == 1 ? tr('Gana') : tr('Resultado'), style: t(20, color: const Color(0xCCFFFFFF))),
                   ],
                 ),
                 Text(title,
@@ -195,7 +196,7 @@ class _StoryCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: t(46, color: AppColors.peach, w: FontWeight.w800, h: 1.05)),
                 if (top != null)
-                  Text('${fmtScore(top)} de 5 estrellas', style: t(16, color: const Color(0xCCFFFFFF))),
+                  Text(trf('{0} de 5 estrellas', [fmtScore(top)]), style: t(16, color: const Color(0xCCFFFFFF))),
                 const SizedBox(height: 22),
                 for (var i = 0; i < ranking.length; i++)
                   Padding(
@@ -248,11 +249,11 @@ class _StoryCard extends StatelessWidget {
                 if (d.prize.isNotEmpty && winners.length == 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('Se lleva: ${d.prize}',
+                    child: Text(trf('Se lleva: {0}', [d.prize]),
                         maxLines: 2, overflow: TextOverflow.ellipsis, style: t(15, color: AppColors.mint, w: FontWeight.w700)),
                   ),
                 const SizedBox(height: 14),
-                Text('¿Quién elige mejor dónde comer? Retad a los vuestros en DuelsEat',
+                Text(tr('¿Quién elige mejor dónde comer? Retad a los vuestros en DuelsEat'),
                     style: t(12, color: const Color(0x99FFFFFF), w: FontWeight.w500, h: 1.3)),
               ],
             ),

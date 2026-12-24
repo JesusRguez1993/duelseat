@@ -21,6 +21,7 @@ import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
 import '../widgets/community_score.dart';
+import '../l10n/i18n.dart';
 
 /// Datos que necesitan las recomendaciones: tu perfil, tus sitios y los ocultos.
 class _TasteData {
@@ -95,8 +96,8 @@ Future<void> _hide(BuildContext context, PlaceResult p) async {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: const Text('No te lo volveremos a recomendar.'),
-      action: SnackBarAction(label: 'Deshacer', onPressed: () => Db.unhidePlace(p.osmId)),
+      content: Text(tr('No te lo volveremos a recomendar.')),
+      action: SnackBarAction(label: tr('Deshacer'), onPressed: () => Db.unhidePlace(p.osmId)),
     ));
 }
 
@@ -141,7 +142,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('☀️ Terraza · ${sunSummary(terrace.intervals(DateTime.now()), DateTime.now()).$1}',
+                    Text(trf('☀️ Terraza · {0}', [sunSummary(terrace.intervals(DateTime.now()), DateTime.now()).$1]),
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     SunBar(terrace.intervals(DateTime.now()), DateTime.now(), showHours: true),
@@ -162,7 +163,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                         addPlaceAsVisited(context, draft);
                       },
                       icon: const Icon(Icons.check_circle_outline_rounded),
-                      label: const Text('He ido'),
+                      label: Text(tr('He ido')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -174,7 +175,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                         addPlaceWantToGo(context, draft);
                       },
                       icon: const Icon(Icons.bookmark_add_outlined),
-                      label: const Text('Quiero ir'),
+                      label: Text(tr('Quiero ir')),
                     ),
                   ),
                 ],
@@ -188,12 +189,12 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                     Navigator.pop(ctx);
                     _hide(context, p);
                   },
-                  child: const Text('No me interesa'),
+                  child: Text(tr('No me interesa')),
                 ),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Text('Datos: ${CatalogService.attribution}',
+              child: Text(trf('Datos: {0}', [CatalogService.attribution]),
                   style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.outline)),
             ),
           ],
@@ -280,7 +281,7 @@ class _RecoCard extends StatelessWidget {
                     Text([if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · ')),
                     if (terrace != null)
                       Text(
-                        '☀️ Terraza · ${sunSummary(terrace!.intervals(DateTime.now()), DateTime.now()).$1}',
+                        trf('☀️ Terraza · {0}', [sunSummary(terrace!.intervals(DateTime.now()), DateTime.now()).$1]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -295,7 +296,7 @@ class _RecoCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Quiero ir',
+                tooltip: tr('Quiero ir'),
                 icon: const Icon(Icons.bookmark_add_outlined),
                 onPressed: () => addPlaceWantToGo(context, RestaurantDraft.fromPlace(p)),
               ),
@@ -341,7 +342,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          'Para ti, cerca',
+          tr('Para ti, cerca'),
           trailing: here == null
               ? null
               : TextButton(
@@ -349,15 +350,15 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                     context,
                     MaterialPageRoute(builder: (_) => ExploreScreen(here: here)),
                   ),
-                  child: const Text('Explorar'),
+                  child: Text(tr('Explorar')),
                 ),
         ),
         Card(
           color: const Color(0xFFFFF6DC),
           child: ListTile(
             leading: const Text('☀️', style: TextStyle(fontSize: 26)),
-            title: const Text('Terrazas al sol', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Hasta qué hora da el sol en cada terraza'),
+            title: Text(tr('Terrazas al sol'), style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(tr('Hasta qué hora da el sol en cada terraza')),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.push(
               context,
@@ -369,8 +370,8 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
           Card(
             child: ListTile(
               leading: const Icon(Icons.explore_outlined),
-              title: const Text('Descubre sitios cerca de ti'),
-              subtitle: const Text('Activa la ubicación y te recomendamos según tus gustos.'),
+              title: Text(tr('Descubre sitios cerca de ti')),
+              subtitle: Text(tr('Activa la ubicación y te recomendamos según tus gustos.')),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: widget.onLocate,
             ),
@@ -398,10 +399,10 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   limit: 3,
                 );
                 if (list.isEmpty && wantNear(t.mine, here.lat, here.lng, 1.5).isEmpty) {
-                  return const Card(
+                  return Card(
                     child: ListTile(
                       leading: Icon(Icons.explore_off_outlined),
-                      title: Text('Aún no tenemos recomendaciones por aquí'),
+                      title: Text(tr('Aún no tenemos recomendaciones por aquí')),
                     ),
                   );
                 }
@@ -415,7 +416,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          'Consejo: elige tus cocinas favoritas en tu perfil para afinar.',
+                          tr('Consejo: elige tus cocinas favoritas en tu perfil para afinar.'),
                           style: TextStyle(
                               fontSize: 13, color: Theme.of(context).colorScheme.outline),
                         ),
@@ -483,7 +484,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Explorar'),
+        title: Text(tr('Explorar')),
         actions: [
           TextButton.icon(
             onPressed: () => Navigator.push(
@@ -491,7 +492,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
               MaterialPageRoute(builder: (_) => TerracesScreen(here: _center, label: _label)),
             ),
             icon: const Text('☀️'),
-            label: const Text('Terrazas'),
+            label: Text(tr('Terrazas')),
           ),
         ],
       ),
@@ -503,10 +504,10 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
               return const Center(child: CircularProgressIndicator());
             }
             if (cand.data == null) {
-              return const Center(
+              return Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('No se pudo cargar el catálogo. Revisa la conexión.'),
+                  child: Text(tr('No se pudo cargar el catálogo. Revisa la conexión.')),
                 ),
               );
             }
@@ -547,7 +548,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                   alignment: Alignment.centerLeft,
                   child: ActionChip(
                     avatar: const Icon(Icons.place_rounded, size: 18),
-                    label: Text('$_label · cambiar'),
+                    label: Text(trf('{0} · cambiar', [_label])),
                     onPressed: _changePlace,
                   ),
                 ),
@@ -596,7 +597,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            label: const Text('☀️ Con sol ahora'),
+                            label: Text(tr('☀️ Con sol ahora')),
                             selected: _sunOnly,
                             onSelected: (v) => setState(() => _sunOnly = v),
                           ),
@@ -605,7 +606,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           avatar: const Icon(Icons.auto_awesome_rounded, size: 18),
-                          label: const Text('Para ti'),
+                          label: Text(tr('Para ti')),
                           selected: _cuisine == null,
                           onSelected: (_) => setState(() => _cuisine = null),
                         ),
@@ -628,20 +629,20 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                     color: AppColors.peachSoft,
                     child: ListTile(
                       leading: Icon(Icons.tips_and_updates_outlined),
-                      title: Text('Cuéntanos qué te gusta'),
+                      title: Text(tr('Cuéntanos qué te gusta')),
                       subtitle: Text(
-                          'Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.'),
+                          tr('Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.')),
                     ),
                   ),
                 if (_cuisine == null && !_sunOnly)
                   for (final (r, km) in wantNear(t.mine, _center.lat, _center.lng, _maxKm))
                     _WantCard(r, km, terrace: _sunMap[r.osmId]),
-                Text('${list.length} sitios que aún no tienes guardados',
+                Text(trf('{0} sitios que aún no tienes guardados', [list.length]),
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 const SizedBox(height: 6),
                 for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
                 const SizedBox(height: 12),
-                Text('Datos: ${CatalogService.attribution}',
+                Text(trf('Datos: {0}', [CatalogService.attribution]),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
               ],

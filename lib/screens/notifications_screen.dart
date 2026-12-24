@@ -10,6 +10,7 @@ import '../utils/nav.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
 import 'visit_inbox_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Campana de avisos.
 class NotificationsScreen extends StatefulWidget {
@@ -60,10 +61,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           return Card(
             child: SwitchListTile(
               secondary: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Avisos en el móvil', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(tr('Avisos en el móvil'), style: TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(on
-                  ? 'Activados en este dispositivo. Llegan en unos minutos (como mucho 2 horas).'
-                  : 'Te avisamos aunque tengas la app cerrada: retos, resultados, reservas…'),
+                  ? tr('Activados en este dispositivo. Llegan en unos minutos (como mucho 2 horas).')
+                  : tr('Te avisamos aunque tengas la app cerrada: retos, resultados, reservas…')),
               value: on,
               onChanged: (v) async {
                 final messenger = ScaffoldMessenger.of(context);
@@ -84,11 +85,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos'),
+        title: Text(tr('Avisos')),
         actions: [
           TextButton(
             onPressed: () => Notify.markAllRead().catchError((_) {}),
-            child: const Text('Marcar leídos', style: TextStyle(color: Colors.white)),
+            child: Text(tr('Marcar leídos'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -101,9 +102,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 if (Push.available) _pushCard(),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('No tienes avisos. Aquí verás retos, propuestas, resultados y amigos.',
+                  child: Text(tr('No tienes avisos. Aquí verás retos, propuestas, resultados y amigos.'),
                       textAlign: TextAlign.center),
                 ),
               ],
@@ -130,7 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                 ),
               const SizedBox(height: 8),
-              const SectionTitle('Desliza un aviso para borrarlo'),
+              SectionTitle(tr('Desliza un aviso para borrarlo')),
             ],
           );
         },

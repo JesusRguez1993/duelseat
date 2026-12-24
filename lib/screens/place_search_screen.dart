@@ -6,6 +6,7 @@ import '../services/places_service.dart';
 import '../theme.dart';
 import '../widgets/place_picker.dart';
 import 'explore_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Buscar un restaurante "sin más": ver su ficha, su Media DuelsEat y, desde ahí,
 /// guardarlo en Quiero ir, marcar que has ido, etc. También lleva a Explorar.
@@ -70,7 +71,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Buscar en', style: TextStyle(fontWeight: FontWeight.w800))),
+            ListTile(title: Text(tr('Buscar en'), style: TextStyle(fontWeight: FontWeight.w800))),
             for (final e in _countries.entries)
               ListTile(
                 leading: Icon(e.key == CatalogService.country ? Icons.check_rounded : Icons.public_rounded),
@@ -106,7 +107,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
   Widget build(BuildContext context) {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar')),
+      appBar: AppBar(title: Text(tr('Buscar'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -116,7 +117,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              labelText: 'Nombre del restaurante (y la ciudad si quieres)',
+              labelText: tr('Nombre del restaurante (y la ciudad si quieres)'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _loading
                   ? const Padding(
@@ -124,7 +125,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
                       child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                     )
                   : IconButton(
-                      tooltip: 'Buscar',
+                      tooltip: tr('Buscar'),
                       icon: const Icon(Icons.arrow_forward_rounded),
                       onPressed: _search,
                     ),
@@ -137,7 +138,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
             children: [
               ChoiceChip(
                 avatar: const Icon(Icons.near_me_outlined, size: 18),
-                label: const Text('Cerca de mí'),
+                label: Text(tr('Cerca de mí')),
                 selected: _area == SearchArea.nearMe,
                 onSelected: (_) {
                   setState(() => _area = SearchArea.nearMe);
@@ -165,8 +166,8 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
             color: AppColors.lavender,
             child: ListTile(
               leading: Icon(Icons.explore_rounded, color: AppColors.aubergineSoft),
-              title: const Text('Explorar', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Lo que hay cerca o en el lugar que elijas, según tus gustos'),
+              title: Text(tr('Explorar'), style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(tr('Lo que hay cerca o en el lugar que elijas, según tus gustos')),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _explore,
             ),
@@ -179,7 +180,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
           if (_results != null && _results!.isEmpty && !_loading)
             Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text('No encuentro ese sitio. Prueba añadiendo la ciudad.',
+              child: Text(tr('No encuentro ese sitio. Prueba añadiendo la ciudad.'),
                   style: TextStyle(color: outline)),
             ),
           for (final p in _results ?? const <PlaceResult>[])

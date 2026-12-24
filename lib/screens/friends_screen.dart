@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'duel_create_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Pestaña Amigos: solicitudes recibidas, enviadas y lista de amigos.
 class FriendsScreen extends StatefulWidget {
@@ -23,17 +24,17 @@ class _FriendsScreenState extends State<FriendsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Amigos')),
+      appBar: AppBar(title: Text(tr('Amigos'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-friends',
         onPressed: () => openFriendSearch(context),
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Añadir amigo'),
+        label: Text(tr('Añadir amigo')),
       ),
       body: StreamBuilder<List<Friendship>>(
         stream: _stream,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+          if (snap.hasError) return Center(child: Text(trf('Error: {0}', [snap.error])));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final all = snap.data!;
           final incoming = all.where((f) => f.isPending && f.incoming).toList();
@@ -42,13 +43,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
           if (all.isEmpty) {
             return EmptyState(
               emoji: '👋',
-              title: 'Aún no tienes amigos aquí',
-              message: 'Búscalos por su alias o por su email para retaros a duelos '
-                  'y compartir listas.',
+              title: tr('Aún no tienes amigos aquí'),
+              message: tr('Búscalos por su alias o por su email para retaros a duelos '
+                  'y compartir listas.'),
               action: FilledButton.icon(
                 onPressed: () => openFriendSearch(context),
                 icon: const Icon(Icons.search_rounded),
-                label: const Text('Buscar amigos'),
+                label: Text(tr('Buscar amigos')),
               ),
             );
           }
@@ -59,30 +60,30 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
                 children: [
                   if (incoming.isNotEmpty) ...[
-                    SectionTitle('Solicitudes recibidas (${incoming.length})'),
+                    SectionTitle(trf('Solicitudes recibidas ({0})', [incoming.length])),
                     for (final f in incoming)
                       _PersonTile(
                         uid: f.otherUid,
-                        subtitle: 'Quiere ser tu amigo',
+                        subtitle: tr('Quiere ser tu amigo'),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: 'Rechazar',
+                              tooltip: tr('Rechazar'),
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () => Db.removeFriendship(f.id),
                             ),
                             FilledButton(
                               onPressed: () => Db.acceptFriend(f.id),
                               style: FilledButton.styleFrom(minimumSize: const Size(48, 40)),
-                              child: const Text('Aceptar'),
+                              child: Text(tr('Aceptar')),
                             ),
                           ],
                         ),
                       ),
                   ],
                   if (friends.isNotEmpty) ...[
-                    SectionTitle('Mis amigos (${friends.length})'),
+                    SectionTitle(trf('Mis amigos ({0})', [friends.length])),
                     for (final f in friends)
                       _PersonTile(
                         uid: f.otherUid,
@@ -90,14 +91,14 @@ class _FriendsScreenState extends State<FriendsScreen> {
                       ),
                   ],
                   if (outgoing.isNotEmpty) ...[
-                    SectionTitle('Enviadas (${outgoing.length})'),
+                    SectionTitle(trf('Enviadas ({0})', [outgoing.length])),
                     for (final f in outgoing)
                       _PersonTile(
                         uid: f.otherUid,
-                        subtitle: 'Pendiente de que acepte',
+                        subtitle: tr('Pendiente de que acepte'),
                         trailing: TextButton(
                           onPressed: () => Db.removeFriendship(f.id),
-                          child: const Text('Cancelar'),
+                          child: Text(tr('Cancelar')),
                         ),
                       ),
                   ],
@@ -188,21 +189,21 @@ void showFriendSheet(BuildContext context, Friendship f) {
                     );
                   },
                   icon: const Icon(Icons.sports_mma_rounded),
-                  label: Text('Retar a $name'),
+                  label: Text(trf('Retar a {0}', [name])),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
                     Navigator.pop(ctx);
                     final ok = await confirmDialog(context,
-                        title: 'Eliminar amigo',
-                        message: '¿Quitar a $name de tus amigos?',
-                        confirm: 'Eliminar',
+                        title: tr('Eliminar amigo'),
+                        message: trf('¿Quitar a {0} de tus amigos?', [name]),
+                        confirm: tr('Eliminar'),
                         destructive: true);
                     if (ok) await Db.removeFriendship(f.id);
                   },
                   icon: const Icon(Icons.person_remove_outlined),
-                  label: const Text('Eliminar de amigos'),
+                  label: Text(tr('Eliminar de amigos')),
                 ),
               ],
             ),
@@ -276,7 +277,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Añadir amigo')),
+      appBar: AppBar(title: Text(tr('Añadir amigo'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
@@ -294,8 +295,8 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                     onSubmitted: _search,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      labelText: 'Alias exacto o email completo',
-                      hintText: 'p. ej. evagm o eva@gmail.com',
+                      labelText: tr('Alias exacto o email completo'),
+                      hintText: tr('p. ej. evagm o eva@gmail.com'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _loading
                           ? const Padding(
@@ -306,7 +307,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2)),
                             )
                           : IconButton(
-                              tooltip: 'Buscar',
+                              tooltip: tr('Buscar'),
                               icon: const Icon(Icons.arrow_forward_rounded),
                               onPressed: () => _search(_q.text),
                             ),
@@ -315,8 +316,8 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                     child: Text(
-                      'Por privacidad no hay sugerencias: escribe su alias exacto o su email completo '
-                      'y pulsa Buscar. Los emails nunca se muestran.',
+                      tr('Por privacidad no hay sugerencias: escribe su alias exacto o su email completo '
+                      'y pulsa Buscar. Los emails nunca se muestran.'),
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ),
@@ -328,10 +329,10 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                     ),
                   const SizedBox(height: 12),
                   if (_results != null && _results!.isEmpty)
-                    const Card(
+                    Card(
                       child: ListTile(
-                        title: Text('Nadie con ese alias o email'),
-                        subtitle: Text('Revisa que el alias sea exacto o pídele su email.'),
+                        title: Text(tr('Nadie con ese alias o email')),
+                        subtitle: Text(tr('Revisa que el alias sea exacto o pídele su email.')),
                       ),
                     ),
                   for (final p in _results ?? const <UserProfile>[])
@@ -359,24 +360,24 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         onPressed: () async {
           try {
             await Db.sendFriendRequest(p.uid);
-            if (mounted) showSnack(context, 'Solicitud enviada a ${p.alias}');
+            if (mounted) showSnack(context, trf('Solicitud enviada a {0}', [p.alias]));
           } catch (e) {
-            if (mounted) showSnack(context, 'No se pudo enviar: $e');
+            if (mounted) showSnack(context, trf('No se pudo enviar: {0}', [e]));
           }
         },
-        child: const Text('Añadir'),
+        child: Text(tr('Añadir')),
       );
     }
     if (f.isAccepted) {
-      return Text('Amigos ✓', style: TextStyle(color: AppColors.mintInk, fontWeight: FontWeight.w600));
+      return Text(tr('Amigos ✓'), style: TextStyle(color: AppColors.mintInk, fontWeight: FontWeight.w600));
     }
     if (f.incoming) {
       return FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size(48, 40)),
         onPressed: () => Db.acceptFriend(f.id),
-        child: const Text('Aceptar'),
+        child: Text(tr('Aceptar')),
       );
     }
-    return Text('Enviada', style: TextStyle(color: AppColors.muted));
+    return Text(tr('Enviada'), style: TextStyle(color: AppColors.muted));
   }
 }

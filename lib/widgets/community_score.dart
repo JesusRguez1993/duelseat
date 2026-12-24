@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import 'common.dart';
 import 'star_rating.dart';
+import '../l10n/i18n.dart';
 
 /// "Media DuelsEat": media anónima de todos los usuarios para un restaurante.
 /// Solo existe si lo han valorado al menos 5 personas (lo calcula el proceso diario).
@@ -43,8 +44,8 @@ class CommunityScore extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
-                    child: Text('Media DuelsEat',
+                  Expanded(
+                    child: Text(tr('Media DuelsEat'),
                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   ),
                   ScoreBadge(overall),

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../firebase_options.dart';
 import '../logic/sun.dart' as sun;
+import '../l10n/i18n.dart';
 
 /// Terraza del censo con su horizonte (alturas de los edificios de alrededor).
 class Terrace {
@@ -78,19 +79,19 @@ class Terrace {
 
   /// Etiquetas legibles del equipamiento.
   List<String> get equipmentLabels => [
-        if (equipment.contains('S')) '⛱️ Sombrillas',
-        if (equipment.contains('T')) '🎪 Toldo',
-        if (equipment.contains('C')) '🏠 Cerramiento',
-        if (equipment.contains('E')) '🔥 Estufas',
-        if (equipment.contains('N')) '💦 Nebulizadores',
-        if (hasTrees) '🌳 Árboles cerca',
-        if (isCorner) '↱ Esquina',
+        if (equipment.contains('S')) tr('⛱️ Sombrillas'),
+        if (equipment.contains('T')) tr('🎪 Toldo'),
+        if (equipment.contains('C')) tr('🏠 Cerramiento'),
+        if (equipment.contains('E')) tr('🔥 Estufas'),
+        if (equipment.contains('N')) tr('💦 Nebulizadores'),
+        if (hasTrees) tr('🌳 Árboles cerca'),
+        if (isCorner) tr('↱ Esquina'),
       ];
 
   /// Nombre para mostrar (algunas terrazas no tienen rótulo en el censo).
   String get displayName => name.trim().isNotEmpty
       ? name
-      : (address.trim().isNotEmpty ? 'Terraza en $address' : 'Terraza sin nombre');
+      : (address.trim().isNotEmpty ? 'Terraza en $address' : tr('Terraza sin nombre'));
 
   /// Las terrazas sin nombre ni dirección no se enseñan (no sabrías cuál es).
   bool get showable => name.trim().isNotEmpty || address.trim().isNotEmpty;

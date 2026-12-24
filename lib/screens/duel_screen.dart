@@ -16,6 +16,7 @@ import '../widgets/invite_card.dart';
 import 'duel_results_screen.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
+import '../l10n/i18n.dart';
 
 class DuelScreen extends StatefulWidget {
   final String listId;
@@ -94,16 +95,15 @@ class _DuelScreenState extends State<DuelScreen> {
   Future<void> _start(FoodList l) async {
     final ok = await confirmDialog(
       context,
-      title: '¡Que empiece el duelo!',
-      message: 'Sois ${l.memberIds.length}. Una vez empezado no podrá unirse '
-          'nadie más ni cambiar las condiciones.',
-      confirm: 'Empezar',
+      title: tr('¡Que empiece el duelo!'),
+      message: trf('Sois {0}. Una vez empezado no podrá unirse nadie más ni cambiar las condiciones.', [l.memberIds.length]),
+      confirm: tr('Empezar'),
     );
     if (!ok) return;
     try {
       await Db.startDuel(l);
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo empezar: $e');
+      if (mounted) showSnack(context, trf('No se pudo empezar: {0}', [e]));
     }
   }
 
@@ -111,37 +111,37 @@ class _DuelScreenState extends State<DuelScreen> {
     final draft = await Navigator.push<RestaurantDraft>(
       context,
       MaterialPageRoute(
-        builder: (_) => const RestaurantFormScreen(
-          title: 'Proponer restaurante',
+        builder: (_) => RestaurantFormScreen(
+          title: tr('Proponer restaurante'),
           askPlan: true,
-          submitLabel: 'Proponer',
+          submitLabel: tr('Proponer'),
         ),
       ),
     );
     if (draft == null) return;
     final same = await Db.findInList(l.id, draft);
     if (same != null) {
-      if (mounted) showSnack(context, '"${same.name}" ya está propuesto en este duelo.');
+      if (mounted) showSnack(context, trf('"{0}" ya está propuesto en este duelo.', [same.name]));
       return;
     }
     try {
       final id = await Db.addListRestaurant(l.id, draft, visited: false);
       if (!mounted) return;
       if (draft.plan != 'visited') {
-        showSnack(context, 'Propuesto 👌 Podréis puntuarlo cuando vayáis.');
+        showSnack(context, tr('Propuesto 👌 Podréis puntuarlo cuando vayáis.'));
         return;
       }
       final rateNow = await confirmDialog(
         context,
-        title: 'Propuesto 👌',
-        message: '¿Quieres puntuarlo ya? Tu nota es secreta hasta el final.',
-        confirm: 'Puntuar',
+        title: tr('Propuesto 👌'),
+        message: tr('¿Quieres puntuarlo ya? Tu nota es secreta hasta el final.'),
+        confirm: tr('Puntuar'),
       );
       if (rateNow && mounted) {
         await _rate(l, Restaurant(id: id, name: draft.name, proposedBy: Db.uid), null);
       }
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo proponer: $e');
+      if (mounted) showSnack(context, trf('No se pudo proponer: {0}', [e]));
     }
   }
 
@@ -160,9 +160,9 @@ class _DuelScreenState extends State<DuelScreen> {
     if (scores == null) return;
     try {
       await Db.saveListRating(l.id, r, scores);
-      if (mounted) showSnack(context, 'Nota guardada 🤫');
+      if (mounted) showSnack(context, tr('Nota guardada 🤫'));
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar (¿ha terminado el duelo?): $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar (¿ha terminado el duelo?): {0}', [e]));
     }
   }
 
@@ -180,37 +180,37 @@ class _DuelScreenState extends State<DuelScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.star_outline_rounded),
-              title: Text(mine == null ? 'Puntuar' : 'Cambiar mi nota'),
+              title: Text(mine == null ? tr('Puntuar') : tr('Cambiar mi nota')),
               onTap: () => Navigator.pop(ctx, 'rate'),
             ),
             if (r.plan != 'booked')
               ListTile(
                 leading: const Icon(Icons.event_available_rounded),
-                title: const Text('Ya está reservado'),
-                subtitle: const Text('Con o sin fecha'),
+                title: Text(tr('Ya está reservado')),
+                subtitle: Text(tr('Con o sin fecha')),
                 onTap: () => Navigator.pop(ctx, 'booked'),
               ),
             if (r.plan != 'visited')
               ListTile(
                 leading: const Icon(Icons.check_circle_outline_rounded),
-                title: const Text('Ya hemos ido'),
+                title: Text(tr('Ya hemos ido')),
                 onTap: () => Navigator.pop(ctx, 'visited'),
               ),
             if (r.plan != 'idea')
               ListTile(
                 leading: const Icon(Icons.lightbulb_outline_rounded),
-                title: const Text('Volver a "propuesta"'),
+                title: Text(tr('Volver a "propuesta"')),
                 onTap: () => Navigator.pop(ctx, 'idea'),
               ),
             if (isMine) ...[
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Editar propuesta'),
+                title: Text(tr('Editar propuesta')),
                 onTap: () => Navigator.pop(ctx, 'edit'),
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Retirar propuesta'),
+                title: Text(tr('Retirar propuesta')),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
             ],
@@ -231,10 +231,10 @@ class _DuelScreenState extends State<DuelScreen> {
         final booked = action == 'booked';
         final addDate = await confirmDialog(
           context,
-          title: booked ? '¿Apuntáis la fecha?' : '¿Apuntáis cuándo fuisteis?',
-          message: 'Es opcional.',
-          confirm: 'Elegir fecha',
-          cancel: 'Sin fecha',
+          title: booked ? tr('¿Apuntáis la fecha?') : tr('¿Apuntáis cuándo fuisteis?'),
+          message: tr('Es opcional.'),
+          confirm: tr('Elegir fecha'),
+          cancel: tr('Sin fecha'),
         );
         DateTime? date;
         if (addDate && mounted) {
@@ -248,12 +248,12 @@ class _DuelScreenState extends State<DuelScreen> {
         try {
           await Db.setListPlan(l.id, r.id, action, date: date);
         } catch (e) {
-          if (mounted) showSnack(context, 'No se pudo guardar: $e');
+          if (mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
           return;
         }
         if (!booked && mine == null && mounted) {
           final rateNow = await confirmDialog(context,
-              title: '¿Puntuáis ya?', message: 'Tu nota es secreta hasta el final.', confirm: 'Puntuar');
+              title: tr('¿Puntuáis ya?'), message: tr('Tu nota es secreta hasta el final.'), confirm: tr('Puntuar'));
           if (rateNow && mounted) await _rate(l, r, null);
         }
     }
@@ -265,15 +265,15 @@ class _DuelScreenState extends State<DuelScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => RestaurantFormScreen(
-              title: 'Editar propuesta', initial: r, askPlan: true),
+              title: tr('Editar propuesta'), initial: r, askPlan: true),
         ),
       );
       if (draft != null) await Db.updateListRestaurant(l.id, r.id, draft.toMap());
     } else if (action == 'delete') {
       final ok = await confirmDialog(context,
-          title: 'Retirar propuesta',
-          message: 'Se borrará "${r.name}" y todas sus notas.',
-          confirm: 'Retirar',
+          title: tr('Retirar propuesta'),
+          message: trf('Se borrará "{0}" y todas sus notas.', [r.name]),
+          confirm: tr('Retirar'),
           destructive: true);
       if (ok) await Db.deleteListRestaurant(l, r.id);
     }
@@ -283,9 +283,9 @@ class _DuelScreenState extends State<DuelScreen> {
     switch (action) {
       case 'leave':
         final ok = await confirmDialog(context,
-            title: 'Salir del duelo',
-            message: 'Dejarás de participar en "${l.name}".',
-            confirm: 'Salir',
+            title: tr('Salir del duelo'),
+            message: trf('Dejarás de participar en "{0}".', [l.name]),
+            confirm: tr('Salir'),
             destructive: true);
         if (!ok) return;
         await Db.leaveList(l.id);
@@ -293,9 +293,9 @@ class _DuelScreenState extends State<DuelScreen> {
         break;
       case 'delete':
         final ok = await confirmDialog(context,
-            title: 'Eliminar duelo',
-            message: 'Se borrará "${l.name}" con todas sus propuestas y notas, para todos.',
-            confirm: 'Eliminar',
+            title: tr('Eliminar duelo'),
+            message: trf('Se borrará "{0}" con todas sus propuestas y notas, para todos.', [l.name]),
+            confirm: tr('Eliminar'),
             destructive: true);
         if (!ok) return;
         if (mounted) Navigator.pop(context);
@@ -318,15 +318,15 @@ class _DuelScreenState extends State<DuelScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Reglas de este duelo',
+              Text(tr('Reglas de este duelo'),
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
               Text('• ${_endText(l)}'),
               Text('• Gana ${l.winBy == 'all' ? 'la mejor nota total (incluida la propia)' : 'la mejor nota puesta por los demás'}.'),
-              const Text('• Hay que ir todos juntos a cada restaurante.'),
-              const Text('• Cada uno puntúa en secreto. Al terminar solo se ven las medias, nunca las notas de cada uno.'),
+              Text(tr('• Hay que ir todos juntos a cada restaurante.')),
+              Text(tr('• Cada uno puntúa en secreto. Al terminar solo se ven las medias, nunca las notas de cada uno.')),
               Text('• Apartados: ${l.categories.map((c) => c.name).join(', ')}.'),
-              if (l.prize.isNotEmpty) Text('• Premio: ${l.prize}.'),
+              if (l.prize.isNotEmpty) Text(trf('• Premio: {0}.', [l.prize])),
             ],
           ),
         ),
@@ -373,11 +373,11 @@ class _DuelScreenState extends State<DuelScreen> {
                   PopupMenuButton<String>(
                     onSelected: (a) => _menu(l, a),
                     itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'help', child: Text('Ver reglas')),
+                      PopupMenuItem(value: 'help', child: Text(tr('Ver reglas'))),
                       if (l.ownerId != me && l.isLobby)
-                        const PopupMenuItem(value: 'leave', child: Text('Salir del duelo')),
+                        PopupMenuItem(value: 'leave', child: Text(tr('Salir del duelo'))),
                       if (l.ownerId == me)
-                        const PopupMenuItem(value: 'delete', child: Text('Eliminar duelo')),
+                        PopupMenuItem(value: 'delete', child: Text(tr('Eliminar duelo'))),
                     ],
                   ),
                 ],
@@ -387,7 +387,7 @@ class _DuelScreenState extends State<DuelScreen> {
                       heroTag: 'fab-duel',
                       onPressed: () => _propose(l),
                       icon: const Icon(Icons.add_location_alt_outlined),
-                      label: const Text('Proponer'),
+                      label: Text(tr('Proponer')),
                     )
                   : null,
               body: StreamBuilder<List<Rating>>(
@@ -407,14 +407,14 @@ class _DuelScreenState extends State<DuelScreen> {
                           if (l.isActive) ..._progress(l, restaurants),
                           if (l.isFinished) _finishedCard(l),
                           if (!l.isLobby) ...[
-                            SectionTitle('Restaurantes (${restaurants.length})'),
+                            SectionTitle(trf('Restaurantes ({0})', [restaurants.length])),
                             if (restaurants.isEmpty)
                               EmptyState(
                                 emoji: '🍽️',
-                                title: 'Aún no hay propuestas',
+                                title: tr('Aún no hay propuestas'),
                                 message: l.isActive
-                                    ? 'Pulsa "Proponer" cuando hayáis ido a uno de tus sitios.'
-                                    : 'No se propuso ningún restaurante.',
+                                    ? tr('Pulsa "Proponer" cuando hayáis ido a uno de tus sitios.')
+                                    : tr('No se propuso ningún restaurante.'),
                                 inList: true,
                               ),
                             for (final r in _sorted(restaurants))
@@ -457,7 +457,7 @@ class _DuelScreenState extends State<DuelScreen> {
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             if (l.prize.isNotEmpty)
-              Text('🏆 Premio: ${l.prize}',
+              Text(trf('🏆 Premio: {0}', [l.prize]),
                   style: const TextStyle(fontWeight: FontWeight.w600)),
             Text('⏱️ ${_endText(l)}'),
             Text('⚖️ Gana ${l.winBy == 'all' ? 'la mejor nota total' : 'la mejor nota de los demás'}'),
@@ -485,19 +485,19 @@ class _DuelScreenState extends State<DuelScreen> {
     return [
       InviteCard(
         code: l.inviteCode,
-        text: 'Compártelo para que se unan (máximo 10).',
+        text: tr('Compártelo para que se unan (máximo 10).'),
       ),
-      SectionTitle('Participantes (${l.memberIds.length}/10)'),
+      SectionTitle(trf('Participantes ({0}/10)', [l.memberIds.length])),
       for (final uid in l.memberIds)
         Card(
           child: ListTile(
             leading: UserAvatar(uid: uid, name: l.alias(uid)),
             title: Text(l.alias(uid)),
-            trailing: uid == l.ownerId ? const Text('Creador') : null,
+            trailing: uid == l.ownerId ? Text(tr('Creador')) : null,
           ),
         ),
       if (l.invitedIds.isNotEmpty) ...[
-        SectionTitle('Retados, sin responder (${l.invitedIds.length})'),
+        SectionTitle(trf('Retados, sin responder ({0})', [l.invitedIds.length])),
         for (final uid in l.invitedIds)
           Card(
             child: FutureBuilder<UserProfile?>(
@@ -505,7 +505,7 @@ class _DuelScreenState extends State<DuelScreen> {
               builder: (context, snap) => ListTile(
                 leading: ProfileAvatar(profile: snap.data, name: snap.data?.alias ?? '?'),
                 title: Text(snap.data?.alias ?? '…'),
-                trailing: const Text('Pendiente'),
+                trailing: Text(tr('Pendiente')),
               ),
             ),
           ),
@@ -520,7 +520,7 @@ class _DuelScreenState extends State<DuelScreen> {
                 .update({'categories': cats.map((c) => c.toMap()).toList()});
           },
           icon: const Icon(Icons.checklist_rounded),
-          label: Text('Cambiar apartados (${l.categories.length})'),
+          label: Text(trf('Cambiar apartados ({0})', [l.categories.length])),
         ),
       const SizedBox(height: 16),
       if (isOwner)
@@ -529,12 +529,12 @@ class _DuelScreenState extends State<DuelScreen> {
           onPressed: l.memberIds.length >= 2 ? () => _start(l) : null,
           icon: const Icon(Icons.play_arrow_rounded),
           label: Text(l.memberIds.length >= 2
-              ? 'Empezar el duelo'
-              : 'Necesitas al menos un rival'),
+              ? tr('Empezar el duelo')
+              : tr('Necesitas al menos un rival')),
         )
       else
         Text(
-          'Esperando a que ${l.alias(l.ownerId)} empiece el duelo…',
+          trf('Esperando a que {0} empiece el duelo…', [l.alias(l.ownerId)]),
           textAlign: TextAlign.center,
         ),
     ];
@@ -542,7 +542,7 @@ class _DuelScreenState extends State<DuelScreen> {
 
   List<Widget> _progress(FoodList l, List<Restaurant> rs) {
     return [
-      const SectionTitle('Marcador de progreso'),
+      SectionTitle(tr('Marcador de progreso')),
       Card(
         child: Column(
           children: [
@@ -577,7 +577,7 @@ class _DuelScreenState extends State<DuelScreen> {
           children: [
             const Text('🏁', style: TextStyle(fontSize: 48)),
             const SizedBox(height: 8),
-            Text('¡Duelo terminado!',
+            Text(tr('¡Duelo terminado!'),
                 style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
@@ -589,7 +589,7 @@ class _DuelScreenState extends State<DuelScreen> {
                 MaterialPageRoute(builder: (_) => DuelResultsScreen(duel: l)),
               ),
               icon: const Icon(Icons.emoji_events),
-              label: const Text('Ver resultados'),
+              label: Text(tr('Ver resultados')),
             ),
           ],
         ),
@@ -620,12 +620,12 @@ class _DuelScreenState extends State<DuelScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 ScoreBadge(mine.average),
-                Text('Tu nota', style: TextStyle(fontSize: 11, color: scheme.outline)),
+                Text(tr('Tu nota'), style: TextStyle(fontSize: 11, color: scheme.outline)),
               ],
             )
           : FilledButton.tonal(
               onPressed: () => _rate(l, r, null),
-              child: const Text('Puntuar'),
+              child: Text(tr('Puntuar')),
             );
     } else {
       trailing = ScoreBadge(mine?.average);
@@ -635,7 +635,7 @@ class _DuelScreenState extends State<DuelScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('$plan\n$sub\n$status'),
+        subtitle: Text(trf('{0}\n{1}\n{2}', [plan, sub, status])),
         isThreeLine: true,
         onTap: l.isActive ? () => _proposalSheet(l, r, mine, isMine) : null,
         onLongPress: isMine && l.isActive
@@ -649,12 +649,12 @@ class _DuelScreenState extends State<DuelScreen> {
                       children: [
                         ListTile(
                           leading: const Icon(Icons.edit_outlined),
-                          title: const Text('Editar propuesta'),
+                          title: Text(tr('Editar propuesta')),
                           onTap: () => Navigator.pop(ctx, 'edit'),
                         ),
                         ListTile(
                           leading: const Icon(Icons.delete_outline),
-                          title: const Text('Retirar propuesta'),
+                          title: Text(tr('Retirar propuesta')),
                           onTap: () => Navigator.pop(ctx, 'delete'),
                         ),
                       ],

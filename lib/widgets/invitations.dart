@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../screens/duel_screen.dart';
 import 'avatar.dart';
 import 'common.dart';
+import '../l10n/i18n.dart';
 
 /// "Te han retado": duelos a los que te han invitado, con aceptar o rechazar.
 class InvitationsSection extends StatefulWidget {
@@ -36,8 +37,8 @@ class _InvitationsSectionState extends State<InvitationsSection> {
     } catch (e) {
       if (mounted) {
         showSnack(context, accept
-            ? 'No se pudo aceptar: puede que el duelo ya haya empezado o esté completo.'
-            : 'No se pudo rechazar: $e');
+            ? tr('No se pudo aceptar: puede que el duelo ya haya empezado o esté completo.')
+            : trf('No se pudo rechazar: {0}', [e]));
       }
     } finally {
       if (mounted) setState(() => _busy.remove(l.id));
@@ -56,7 +57,7 @@ class _InvitationsSectionState extends State<InvitationsSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionTitle('Te han retado'),
+              SectionTitle(tr('Te han retado')),
               for (final l in list)
                 Card(
                   color: AppColors.peachSoft,
@@ -101,14 +102,14 @@ class _InvitationsSectionState extends State<InvitationsSection> {
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: _busy.contains(l.id) ? null : () => _answer(l, false),
-                                child: const Text('Ahora no'),
+                                child: Text(tr('Ahora no')),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: FilledButton(
                                 onPressed: _busy.contains(l.id) ? null : () => _answer(l, true),
-                                child: const Text('¡Acepto!'),
+                                child: Text(tr('¡Acepto!')),
                               ),
                             ),
                           ],

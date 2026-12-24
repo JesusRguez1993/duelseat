@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../l10n/i18n.dart';
 
 /// Pantalla de carga: el nombre como protagonista y un tenedor y una cuchara
 /// chocando en bucle (igual que la carga inicial de la web).
@@ -32,14 +33,14 @@ class _BrandSplashState extends State<BrandSplash>
       backgroundColor: AppColors.aubergine,
       body: Center(
         child: Semantics(
-          label: 'Cargando DuelsEat',
+          label: tr('Cargando DuelsEat'),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text.rich(
-                const TextSpan(children: [
-                  TextSpan(text: 'Duels', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Eat', style: TextStyle(color: AppColors.peach)),
+                TextSpan(children: [
+                  TextSpan(text: tr('Duels'), style: TextStyle(color: Colors.white)),
+                  TextSpan(text: tr('Eat'), style: TextStyle(color: AppColors.peach)),
                 ]),
                 style: Theme.of(context).textTheme.displayMedium?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -48,8 +49,8 @@ class _BrandSplashState extends State<BrandSplash>
                     ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                '¿Quién elige mejor dónde comer?',
+              Text(
+                tr('¿Quién elige mejor dónde comer?'),
                 style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 15),
               ),
               const SizedBox(height: 28),

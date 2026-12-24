@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/restaurant.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../l10n/i18n.dart';
 
 /// Diferencia entre la primera y la última nota (null si no hay dos notas).
 double? ratingDelta(Restaurant r) {
@@ -41,7 +42,7 @@ class RatingProgress extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Tu evolución', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(tr('Tu evolución'), style: TextStyle(fontWeight: FontWeight.w800)),
           if (deltaText != null)
             Text(deltaText, style: TextStyle(color: deltaColor, fontWeight: FontWeight.w600)),
           if (points.length >= 2) ...[
@@ -65,7 +66,7 @@ class RatingProgress extends StatelessWidget {
             ],
           ),
           if (points.length < 2)
-            Text('Valora en tus próximas visitas para ver cómo cambia.',
+            Text(tr('Valora en tus próximas visitas para ver cómo cambia.'),
                 style: TextStyle(color: outline, fontSize: 13)),
         ],
       ),

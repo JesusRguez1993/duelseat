@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
+import '../l10n/i18n.dart';
 
 const _days = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const _months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -29,7 +30,7 @@ Future<void> addReservation(BuildContext context, {RestaurantDraft? place}) asyn
   place ??= await Navigator.push<RestaurantDraft>(
     context,
     MaterialPageRoute(
-      builder: (_) => const RestaurantFormScreen(title: 'Nueva reserva', submitLabel: 'Siguiente'),
+      builder: (_) => RestaurantFormScreen(title: tr('Nueva reserva'), submitLabel: tr('Siguiente')),
     ),
   );
   if (place == null || !context.mounted) return;
@@ -45,10 +46,10 @@ Future<void> addReservation(BuildContext context, {RestaurantDraft? place}) asyn
   try {
     await Reservations.save(r);
     if (context.mounted) {
-      showSnack(context, 'Reserva guardada 📅 Te avisaremos para valorarla después.');
+      showSnack(context, tr('Reserva guardada 📅 Te avisaremos para valorarla después.'));
     }
   } catch (e) {
-    if (context.mounted) showSnack(context, 'No se pudo guardar: $e');
+    if (context.mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
   }
 }
 
@@ -75,7 +76,7 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event_rounded),
               title: Text(fmtReservation(at).split(' · ').first),
-              subtitle: const Text('Día'),
+              subtitle: Text(tr('Día')),
               onTap: () async {
                 final now = DateTime.now();
                 final d = await showDatePicker(
@@ -92,7 +93,7 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule_rounded),
               title: Text('${_two(at.hour)}:${_two(at.minute)}'),
-              subtitle: const Text('Hora'),
+              subtitle: Text(tr('Hora')),
               onTap: () async {
                 final t = await showTimePicker(
                   context: ctx,
@@ -108,12 +109,12 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
                 const SizedBox(width: 16),
                 Expanded(child: Text('$people ${people == 1 ? 'persona' : 'personas'}')),
                 IconButton(
-                  tooltip: 'Menos',
+                  tooltip: tr('Menos'),
                   onPressed: people > 1 ? () => setS(() => people--) : null,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
                 IconButton(
-                  tooltip: 'Más',
+                  tooltip: tr('Más'),
                   onPressed: people < 30 ? () => setS(() => people++) : null,
                   icon: const Icon(Icons.add_circle_outline),
                 ),
@@ -122,15 +123,15 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
             TextField(
               controller: notes,
               maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Notas (opcional)', hintText: 'Terraza, a nombre de…'),
+              decoration: InputDecoration(labelText: tr('Notas (opcional)'), hintText: tr('Terraza, a nombre de…')),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, r.copyWith(at: at, people: people, notes: notes.text.trim())),
-            child: const Text('Guardar'),
+            child: Text(tr('Guardar')),
           ),
         ],
       ),
@@ -147,23 +148,23 @@ Future<void> answerReservation(BuildContext context, Reservation r) async {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            title: Text('¿Fuiste a ${r.name}?', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            subtitle: Text('Tenías reserva el ${reservationLine(r)}'),
+            title: Text(trf('¿Fuiste a {0}?', [r.name]), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            subtitle: Text(trf('Tenías reserva el {0}', [reservationLine(r)])),
           ),
           ListTile(
             leading: const Icon(Icons.star_rounded),
-            title: const Text('Sí, fui: valorar'),
-            subtitle: const Text('Se suma la visita con la fecha de la reserva'),
+            title: Text(tr('Sí, fui: valorar')),
+            subtitle: Text(tr('Se suma la visita con la fecha de la reserva')),
             onTap: () => Navigator.pop(ctx, 'went'),
           ),
           ListTile(
             leading: const Icon(Icons.close_rounded),
-            title: const Text('No fui'),
+            title: Text(tr('No fui')),
             onTap: () => Navigator.pop(ctx, 'noshow'),
           ),
           ListTile(
             leading: const Icon(Icons.edit_calendar_outlined),
-            title: const Text('La cambié de día'),
+            title: Text(tr('La cambié de día')),
             onTap: () => Navigator.pop(ctx, 'move'),
           ),
         ],
@@ -186,23 +187,23 @@ Future<void> answerReservation(BuildContext context, Reservation r) async {
         );
         if (scores == null) return; // sin valoración no cambia nada
         await Reservations.went(r, scores);
-        if (context.mounted) showSnack(context, '"${r.name}" guardado en Visitados ✅');
+        if (context.mounted) showSnack(context, trf('"{0}" guardado en Visitados ✅', [r.name]));
       case 'noshow':
         final keep = await confirmDialog(
           context,
-          title: 'No fuiste',
-          message: '¿Lo dejo en tu lista "Quiero ir" para otra ocasión?',
-          confirm: 'Sí, dejarlo',
-          cancel: 'No, quitarlo',
+          title: tr('No fuiste'),
+          message: tr('¿Lo dejo en tu lista "Quiero ir" para otra ocasión?'),
+          confirm: tr('Sí, dejarlo'),
+          cancel: tr('No, quitarlo'),
         );
         await Reservations.noShow(r, keepWantToGo: keep);
-        if (context.mounted) showSnack(context, 'Anotado: no fuiste.');
+        if (context.mounted) showSnack(context, tr('Anotado: no fuiste.'));
       case 'move':
         final moved = await _editWhen(context, r);
         if (moved != null) await Reservations.save(moved);
     }
   } catch (e) {
-    if (context.mounted) showSnack(context, 'No se pudo guardar: $e');
+    if (context.mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
   }
 }
 
@@ -228,14 +229,14 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
       showSnack(
         context,
         r.added + r.updated == 0
-            ? 'No he encontrado reservas en ese archivo.'
+            ? tr('No he encontrado reservas en ese archivo.')
             : [
                 if (r.added > 0) '${r.added} ${r.added == 1 ? 'reserva nueva' : 'reservas nuevas'}',
                 if (r.updated > 0) '${r.updated} ya estaban (actualizadas)',
               ].join(' · '),
       );
     } catch (e) {
-      if (mounted) showSnack(context, 'No pude leer el archivo: $e');
+      if (mounted) showSnack(context, trf('No pude leer el archivo: {0}', [e]));
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -250,10 +251,10 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
         if (moved != null) await Reservations.save(moved);
       case 'cancel':
         await Reservations.setStatus(r, 'cancelled');
-        if (mounted) showSnack(context, 'Reserva cancelada. El sitio sigue en "Quiero ir".');
+        if (mounted) showSnack(context, tr('Reserva cancelada. El sitio sigue en "Quiero ir".'));
       case 'delete':
         final ok = await confirmDialog(context,
-            title: 'Borrar reserva', message: 'Se borra solo la reserva, no el sitio.', confirm: 'Borrar');
+            title: tr('Borrar reserva'), message: tr('Se borra solo la reserva, no el sitio.'), confirm: tr('Borrar'));
         if (ok) await Reservations.delete(r);
       case 'answer':
         await answerReservation(context, r);
@@ -285,14 +286,14 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                 PopupMenuButton<String>(
                   onSelected: (a) => _menu(r, a),
                   itemBuilder: (_) => [
-                    if (r.status == 'upcoming' && !r.due) ...const [
-                      PopupMenuItem(value: 'calendar', child: Text('Añadir a Google Calendar')),
-                      PopupMenuItem(value: 'edit', child: Text('Cambiar día u hora')),
-                      PopupMenuItem(value: 'cancel', child: Text('La he cancelado')),
+                    if (r.status == 'upcoming' && !r.due) ...[
+                      PopupMenuItem(value: 'calendar', child: Text(tr('Añadir a Google Calendar'))),
+                      PopupMenuItem(value: 'edit', child: Text(tr('Cambiar día u hora'))),
+                      PopupMenuItem(value: 'cancel', child: Text(tr('La he cancelado'))),
                     ],
                     if (r.status != 'upcoming' || r.due)
-                      const PopupMenuItem(value: 'answer', child: Text('Cambiar respuesta')),
-                    const PopupMenuItem(value: 'delete', child: Text('Borrar')),
+                      PopupMenuItem(value: 'answer', child: Text(tr('Cambiar respuesta'))),
+                    PopupMenuItem(value: 'delete', child: Text(tr('Borrar'))),
                   ],
                 ),
               ],
@@ -310,7 +311,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                   child: FilledButton.icon(
                     onPressed: () => answerReservation(context, r),
                     icon: const Icon(Icons.rate_review_outlined, size: 18),
-                    label: const Text('¿Fuiste? Contesta'),
+                    label: Text(tr('¿Fuiste? Contesta')),
                   ),
                 ),
               ),
@@ -325,10 +326,10 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reservas'),
+        title: Text(tr('Reservas')),
         actions: [
           IconButton(
-            tooltip: 'Importar (.ics o .json)',
+            tooltip: tr('Importar (.ics o .json)'),
             onPressed: _importing ? null : _import,
             icon: _importing
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -339,7 +340,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => addReservation(context),
         icon: const Icon(Icons.add),
-        label: const Text('Nueva reserva'),
+        label: Text(tr('Nueva reserva')),
       ),
       body: StreamBuilder<List<Reservation>>(
         stream: _items,
@@ -363,13 +364,13 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     children: [
                       const Text('📅', style: TextStyle(fontSize: 48)),
                       const SizedBox(height: 8),
-                      const Text('Aún no tienes reservas',
+                      Text(tr('Aún no tienes reservas'),
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                       const SizedBox(height: 6),
                       Text(
-                        'Añádela a mano con "Nueva reserva" o importa el archivo de calendario (.ics) '
+                        tr('Añádela a mano con "Nueva reserva" o importa el archivo de calendario (.ics) '
                         'que traen los correos de confirmación ("Añadir al calendario"). '
-                        'Cuando pase la hora, te preguntaremos si fuiste para valorarlo.',
+                        'Cuando pase la hora, te preguntaremos si fuiste para valorarlo.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: outline),
                       ),
@@ -411,8 +412,8 @@ class ReservationsHomeCard extends StatelessWidget {
                 color: AppColors.peachSoft,
                 child: ListTile(
                   leading: Icon(Icons.rate_review_outlined, color: AppColors.peachInk),
-                  title: Text('¿Qué tal en ${r.name}?', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text('Tenías reserva el ${fmtReservation(r.at)}. ¿Fuiste?'),
+                  title: Text(trf('¿Qué tal en {0}?', [r.name]), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(trf('Tenías reserva el {0}. ¿Fuiste?', [fmtReservation(r.at)])),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => answerReservation(context, r),
                 ),
@@ -422,7 +423,7 @@ class ReservationsHomeCard extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 12),
                 child: ListTile(
                   leading: Icon(Icons.event_available_rounded, color: AppColors.aubergineSoft),
-                  title: Text('Próxima reserva: ${next.first.name}',
+                  title: Text(trf('Próxima reserva: {0}', [next.first.name]),
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Text([
                     reservationLine(next.first),

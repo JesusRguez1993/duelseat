@@ -11,6 +11,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'rate_screen.dart';
 import '../services/reservations.dart';
+import '../l10n/i18n.dart';
 
 /// Precarga de visitas (solo usuarios autorizados): sitios sacados de tus reservas y de tu
 /// cronología de Google Maps. Nada pasa a tu app hasta que lo revisas: si fuiste, lo valoras;
@@ -40,7 +41,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
         if (list.length > (_shown[key] ?? 30))
           TextButton(
             onPressed: () => setState(() => _shown[key] = (_shown[key] ?? 30) + 50),
-            child: Text('Ver más (${list.length - (_shown[key] ?? 30)} restantes)'),
+            child: Text(trf('Ver más ({0} restantes)', [list.length - (_shown[key] ?? 30)])),
           ),
       ];
 
@@ -94,7 +95,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
             'Importado (${r.kind}): ${r.added} nuevas${r.skipped > 0 ? ', ${r.skipped} ya estaban' : ''}.');
       }
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo leer el archivo: $e');
+      if (mounted) showSnack(context, trf('No se pudo leer el archivo: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -168,9 +169,9 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       }
       await Db.saveMyRating(r, scores, date: dates.last);
       await VisitImport.setStatus(s.id, 'accepted');
-      if (mounted) showSnack(context, '"${s.name}" guardado en Visitados ✅');
+      if (mounted) showSnack(context, trf('"{0}" guardado en Visitados ✅', [s.name]));
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
     }
   }
 
@@ -185,7 +186,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Tipo de cocina · ${s.name}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(trf('Tipo de cocina · {0}', [s.name]), maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -194,7 +195,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 controller: c,
                 autofocus: true,
                 maxLength: 40,
-                decoration: const InputDecoration(labelText: 'Cocina'),
+                decoration: InputDecoration(labelText: tr('Cocina')),
                 onSubmitted: (t) => Navigator.pop(ctx, t.trim()),
               ),
               Wrap(
@@ -213,8 +214,8 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Guardar')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('Guardar'))),
         ],
       ),
     );
@@ -222,7 +223,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     try {
       await VisitImport.setCuisine(s.id, v);
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo cambiar: $e');
+      if (mounted) showSnack(context, trf('No se pudo cambiar: {0}', [e]));
     }
   }
 
@@ -238,9 +239,9 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
         phone: s.phone, website: s.website, placeId: s.placeId, lat: s.lat, lng: s.lng, source: 'preload',
       ));
       await VisitImport.setStatus(s.id, 'accepted');
-      if (mounted) showSnack(context, '"${s.name}" guardado en Reservas 📅');
+      if (mounted) showSnack(context, trf('"{0}" guardado en Reservas 📅', [s.name]));
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
     }
   }
 
@@ -253,9 +254,9 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
         await Db.addMyRestaurant(s.toDraft(), visited: false);
       }
       await VisitImport.setStatus(s.id, 'wantToGo');
-      if (mounted) showSnack(context, '"${s.name}" guardado en Quiero ir 🔖');
+      if (mounted) showSnack(context, trf('"{0}" guardado en Quiero ir 🔖', [s.name]));
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
     }
   }
 
@@ -264,10 +265,10 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Precarga de visitas'),
+        title: Text(tr('Precarga de visitas')),
         actions: [
           IconButton(
-            tooltip: _byCity ? 'Ver en una lista' : 'Agrupar por ciudad',
+            tooltip: _byCity ? tr('Ver en una lista') : tr('Agrupar por ciudad'),
             icon: Icon(_byCity ? Icons.view_list_rounded : Icons.location_city_rounded),
             onPressed: () => setState(() => _byCity = !_byCity),
           ),
@@ -276,7 +277,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _busy == null ? _import : null,
         icon: const Icon(Icons.upload_file_rounded),
-        label: const Text('Importar archivo'),
+        label: Text(tr('Importar archivo')),
       ),
       body: StreamBuilder<List<Restaurant>>(
         stream: _mine,
@@ -309,11 +310,11 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                     padding: const EdgeInsets.all(14),
                     child: Text(
                       items.isEmpty
-                          ? 'Importa el archivo de reservas que te preparó Claude o tu cronología de '
+                          ? tr('Importa el archivo de reservas que te preparó Claude o tu cronología de '
                               'Google Maps (Android: Ajustes → Ubicación → Servicios de ubicación → '
-                              'Cronología → Exportar). La cronología se procesa en tu móvil.'
-                          : 'Nada pasa a tu app hasta que lo revisas. Si fuiste, lo valoras y se guarda '
-                              'en Visitados con su fecha; si no, descártalo o guárdalo en Quiero ir.',
+                              'Cronología → Exportar). La cronología se procesa en tu móvil.')
+                          : tr('Nada pasa a tu app hasta que lo revisas. Si fuiste, lo valoras y se guarda '
+                              'en Visitados con su fecha; si no, descártalo o guárdalo en Quiero ir.'),
                     ),
                   ),
                 ),
@@ -328,7 +329,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 if (items.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Solo tú ves esta sección.',
+                    child: Text(tr('Solo tú ves esta sección.'),
                         textAlign: TextAlign.center, style: TextStyle(color: outline, fontSize: 12)),
                   ),
               ],
@@ -369,7 +370,7 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
               child: ActionChip(
                 visualDensity: VisualDensity.compact,
                 avatar: const Icon(Icons.edit_outlined, size: 16),
-                label: Text(s.cuisine.isEmpty ? 'Añadir tipo de cocina' : 'Cocina: ${s.cuisine}',
+                label: Text(s.cuisine.isEmpty ? tr('Añadir tipo de cocina') : trf('Cocina: {0}', [s.cuisine]),
                     style: const TextStyle(fontSize: 12)),
                 onPressed: () => _editCuisine(s),
               ),
@@ -378,11 +379,11 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
                 style: TextStyle(color: AppColors.aubergineSoft, fontSize: 13, fontWeight: FontWeight.w600)),
             if (s.note.isNotEmpty) Text(s.note, style: TextStyle(color: outline, fontSize: 13)),
             if (already)
-              Text('Ya lo tienes en tus sitios: se sumará la visita.',
+              Text(tr('Ya lo tienes en tus sitios: se sumará la visita.'),
                   style: TextStyle(color: outline, fontSize: 12)),
             if (s.alternatives.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('¿O era otro de al lado?', style: TextStyle(color: outline, fontSize: 12)),
+              Text(tr('¿O era otro de al lado?'), style: TextStyle(color: outline, fontSize: 12)),
               Wrap(
                 spacing: 6,
                 children: [
@@ -400,24 +401,24 @@ class _VisitInboxScreenState extends State<VisitInboxScreen> {
               children: [
                 TextButton(
                   onPressed: () => VisitImport.setStatus(s.id, 'rejected'),
-                  child: Text(s.kind == 'fui' || s.kind == 'ubicacion' ? 'No fui' : 'Descartar'),
+                  child: Text(s.kind == 'fui' || s.kind == 'ubicacion' ? tr('No fui') : tr('Descartar')),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _wantToGo(s, mine),
                   icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('Quiero ir'),
+                  label: Text(tr('Quiero ir')),
                 ),
                 if (s.kind == 'proxima')
                   FilledButton.icon(
                     onPressed: () => _reserve(s),
                     icon: const Icon(Icons.event_available_rounded, size: 18),
-                    label: const Text('Guardar reserva'),
+                    label: Text(tr('Guardar reserva')),
                   ),
                 if (s.kind != 'proxima')
                   FilledButton.icon(
                     onPressed: () => _went(s, mine),
                     icon: const Icon(Icons.star_rounded, size: 18),
-                    label: const Text('Fui: valorar'),
+                    label: Text(tr('Fui: valorar')),
                   ),
               ],
             ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../services/metrics.dart';
 import 'common.dart';
+import '../l10n/i18n.dart';
 
 /// Tarjeta con el código de invitación y botón para copiarlo.
 class InviteCard extends StatelessWidget {
@@ -24,7 +25,7 @@ class InviteCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Código de invitación',
+                  Text(tr('Código de invitación'),
                       style: TextStyle(color: scheme.onSecondaryContainer)),
                   const SizedBox(height: 4),
                   SelectableText(
@@ -44,13 +45,13 @@ class InviteCard extends StatelessWidget {
               ),
             ),
             IconButton.filledTonal(
-              tooltip: 'Copiar',
+              tooltip: tr('Copiar'),
               icon: const Icon(Icons.copy),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(
-                    text: '¡Únete en DuelsEat con el código $code!'));
+                    text: trf('¡Únete en DuelsEat con el código {0}!', [code])));
                 Metrics.log(Ev.inviteCopy);
-                if (context.mounted) showSnack(context, 'Copiado. Pégalo por WhatsApp 😉');
+                if (context.mounted) showSnack(context, tr('Copiado. Pégalo por WhatsApp 😉'));
               },
             ),
           ],

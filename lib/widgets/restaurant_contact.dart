@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/restaurant.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
+import '../l10n/i18n.dart';
 
 Future<void> _open(Uri uri) async {
   try {
@@ -55,7 +56,7 @@ class RestaurantContact extends StatelessWidget {
             _open(_bookingUri);
           },
           icon: const Icon(Icons.event_available_rounded),
-          label: Text(r.website.isNotEmpty ? 'Reservar' : 'Buscar dónde reservar'),
+          label: Text(r.website.isNotEmpty ? tr('Reservar') : tr('Buscar dónde reservar')),
         ),
       ),
     ];

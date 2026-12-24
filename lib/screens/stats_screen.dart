@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/rating_progress.dart';
 import '../widgets/star_rating.dart';
 import 'my_restaurant_actions.dart';
+import '../l10n/i18n.dart';
 
 /// Mis stats: los restaurantes ya visitados, con sus notas y estadísticas.
 class StatsScreen extends StatefulWidget {
@@ -25,25 +26,25 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mis stats')),
+      appBar: AppBar(title: Text(tr('Mis stats'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-stats',
         onPressed: () => addMyRestaurant(context, visited: true),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Añadir visitado'),
+        label: Text(tr('Añadir visitado')),
       ),
       body: StreamBuilder<List<Restaurant>>(
         stream: _stream,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+          if (snap.hasError) return Center(child: Text(trf('Error: {0}', [snap.error])));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final visited = snap.data!.where((r) => r.visited).toList();
           if (visited.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               emoji: '📊',
-              title: 'Aún sin estadísticas',
-              message: 'Cuando valores los sitios a los que vas, aquí verás tus notas, '
-                  'tus favoritos y tus medias por apartado.',
+              title: tr('Aún sin estadísticas'),
+              message: tr('Cuando valores los sitios a los que vas, aquí verás tus notas, '
+                  'tus favoritos y tus medias por apartado.'),
             );
           }
           final now = DateTime.now();
@@ -101,7 +102,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ],
                   ),
                   if (top.isNotEmpty) ...[
-                    const SectionTitle('Tu podio'),
+                    SectionTitle(tr('Tu podio')),
                     Card(
                       child: Column(
                         children: [
@@ -120,7 +121,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ],
                   if (cats.isNotEmpty) ...[
-                    const SectionTitle('Tus medias por apartado'),
+                    SectionTitle(tr('Tus medias por apartado')),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -149,7 +150,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ],
                   if (repeated.isNotEmpty) ...[
-                    const SectionTitle('Los que más repites'),
+                    SectionTitle(tr('Los que más repites')),
                     Card(
                       child: Column(
                         children: [
@@ -167,7 +168,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ],
                   if (changed.isNotEmpty) ...[
-                    const SectionTitle('Cómo cambian tus notas'),
+                    SectionTitle(tr('Cómo cambian tus notas')),
                     Card(
                       child: Column(
                         children: [
@@ -176,8 +177,7 @@ class _StatsScreenState extends State<StatsScreen> {
                               title: Text(r.name,
                                   style: const TextStyle(fontWeight: FontWeight.w700)),
                               subtitle: Text(
-                                  '${fmtScore(r.timeline.firstWhere((e) => e.average != null).average)}'
-                                  ' → ${fmtScore(r.average)} en ${r.visitCount} visitas'),
+                                  trf('{0} → {1} en {2} visitas', [fmtScore(r.timeline.firstWhere((e) => e.average != null).average), fmtScore(r.average), r.visitCount])),
                               trailing: Text(
                                 '${d >= 0 ? '▲' : '▼'} ${fmtScore(d.abs())}',
                                 style: TextStyle(
@@ -192,7 +192,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ],
                   if (topCuisine != null) ...[
-                    const SectionTitle('Tus cocinas'),
+                    SectionTitle(tr('Tus cocinas')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,

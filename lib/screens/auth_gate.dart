@@ -9,6 +9,7 @@ import 'login_screen.dart';
 import 'profile_edit_screen.dart';
 import '../utils/nav.dart';
 import '../widgets/brand_splash.dart';
+import '../l10n/i18n.dart';
 
 /// Login -> (primera vez) crear perfil -> app.
 class AuthGate extends StatelessWidget {
@@ -61,12 +62,12 @@ class _ProfileGateState extends State<_ProfileGate> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('No se pudo cargar tu perfil.\n${snap.error}',
+                    Text(trf('No se pudo cargar tu perfil.\n{0}', [snap.error]),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     OutlinedButton(
                       onPressed: AuthService.signOut,
-                      child: const Text('Cerrar sesión'),
+                      child: Text(tr('Cerrar sesión')),
                     ),
                   ],
                 ),

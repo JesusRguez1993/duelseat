@@ -31,6 +31,7 @@ import 'friends_screen.dart';
 import 'my_restaurant_actions.dart';
 import 'profile_screen.dart';
 import 'shared_list_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Vista inicial: resumen, 3 sitios cercanos de tus listas y duelos pendientes.
 class HomeScreen extends StatefulWidget {
@@ -154,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               leading: Icon(Icons.fact_check_outlined, color: AppColors.mintInk),
                               title: Text('Tienes $n sitio${n == 1 ? '' : 's'} por revisar',
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
-                              subtitle: const Text('Precarga: tus reservas y tu cronología'),
+                              subtitle: Text(tr('Precarga: tus reservas y tu cronología')),
                               trailing: const Icon(Icons.chevron_right_rounded),
                               onTap: () async {
                                 await Navigator.push(
@@ -168,11 +169,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
                       SectionTitle(
-                        'Cerca de ti',
+                        tr('Cerca de ti'),
                         trailing: _here == null
                             ? null
                             : IconButton(
-                                tooltip: 'Actualizar ubicación',
+                                tooltip: tr('Actualizar ubicación'),
                                 icon: const Icon(Icons.my_location_rounded, size: 20),
                                 onPressed: _locating ? null : () => _locate(),
                               ),
@@ -183,10 +184,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       RecommendationsSection(here: _here, onLocate: () => _locate()),
                       SectionTitle(
-                        'Duelos pendientes',
+                        tr('Duelos pendientes'),
                         trailing: TextButton(
                           onPressed: () => homeTab.value = Tabs.duels,
-                          child: const Text('Ver todos'),
+                          child: Text(tr('Ver todos')),
                         ),
                       ),
                       StreamBuilder<List<FoodList>>(
@@ -246,18 +247,18 @@ class _HomeScreenState extends State<HomeScreen> {
       return _InfoCard(
         icon: Icons.near_me_outlined,
         title: _askedLocation && !_locating
-            ? 'No tenemos tu ubicación'
-            : '¿Qué tienes cerca?',
+            ? tr('No tenemos tu ubicación')
+            : tr('¿Qué tienes cerca?'),
         text: _askedLocation && !_locating
-            ? 'Permite la ubicación en el navegador para ver tus sitios cercanos.'
-            : 'Te propondremos 3 sitios de tus listas que te pillen cerca.',
+            ? tr('Permite la ubicación en el navegador para ver tus sitios cercanos.')
+            : tr('Te propondremos 3 sitios de tus listas que te pillen cerca.'),
         action: FilledButton.icon(
           onPressed: _locating ? null : () => _locate(),
           icon: _locating
               ? const SizedBox(
                   width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.my_location_rounded),
-          label: const Text('Usar mi ubicación'),
+          label: Text(tr('Usar mi ubicación')),
         ),
       );
     }
@@ -285,15 +286,15 @@ class _HomeScreenState extends State<HomeScreen> {
           final n = wanted.length;
           return _InfoCard(
             icon: Icons.bookmark_add_outlined,
-            title: n == 0 ? 'Nada en "Quiero ir"' : 'Tus sitios no tienen ubicación',
+            title: n == 0 ? tr('Nada en "Quiero ir"') : tr('Tus sitios no tienen ubicación'),
             text: n == 0
-                ? 'Guarda sitios con el buscador y aquí te propondremos los más cercanos.'
+                ? tr('Guarda sitios con el buscador y aquí te propondremos los más cercanos.')
                 : 'Tienes $n ${n == 1 ? 'sitio' : 'sitios'} en "Quiero ir", pero sin ubicación. '
                     'Ábrelos, pulsa "Editar datos" y búscalos para añadirla.',
             action: FilledButton.icon(
               onPressed: () => addMyRestaurant(context, visited: false),
               icon: const Icon(Icons.search_rounded),
-              label: const Text('Buscar y guardar'),
+              label: Text(tr('Buscar y guardar')),
             ),
           );
         }
@@ -338,15 +339,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (duels.isEmpty) {
       return _InfoCard(
         icon: Icons.emoji_events_outlined,
-        title: 'Ningún duelo en marcha',
-        text: 'Reta a tus amigos o a tu pareja: ¿quién elige mejor dónde comer?',
+        title: tr('Ningún duelo en marcha'),
+        text: tr('Reta a tus amigos o a tu pareja: ¿quién elige mejor dónde comer?'),
         action: FilledButton.icon(
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const DuelCreateScreen()),
           ),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Crear duelo'),
+          label: Text(tr('Crear duelo')),
         ),
       );
     }
@@ -375,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         d.members.values.join(' vs '),
                         if (d.endMode == 'date' && d.endsAt != null) fmtTimeLeft(d.endsAt!),
                       ].join(' · ')
-                    : 'Esperando rivales · ${d.memberIds.length} de 10',
+                    : trf('Esperando rivales · {0} de 10', [d.memberIds.length]),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -418,7 +419,7 @@ class _Header extends StatelessWidget {
                   _TopButtons(profile: profile, friendRequests: friendRequests),
                   const SizedBox(height: 20),
                   Text(
-                    alias.isEmpty ? 'Hola' : 'Hola, $alias',
+                    alias.isEmpty ? tr('Hola') : trf('Hola, {0}', [alias]),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 30,
@@ -427,7 +428,7 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text('¿Dónde comemos hoy?',
+                  Text(tr('¿Dónde comemos hoy?'),
                       style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 16)),
                   const SizedBox(height: 14),
                   // Buscar cualquier sitio "sin más": ver su ficha y su Media DuelsEat.
@@ -438,14 +439,14 @@ class _Header extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                       onTap: () => Navigator.push(
                           context, MaterialPageRoute(builder: (_) => const PlaceSearchScreen())),
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                         child: Row(
                           children: [
                             Icon(Icons.search_rounded, color: AppColors.aubergine),
                             SizedBox(width: 10),
                             Expanded(
-                              child: Text('Busca un restaurante',
+                              child: Text(tr('Busca un restaurante'),
                                   style: TextStyle(color: Color(0xFF6B5A73), fontSize: 16)),
                             ),
                           ],
@@ -475,7 +476,7 @@ class _TopButtons extends StatelessWidget {
     return Row(
                     children: [
                       Tooltip(
-                        message: 'Mi perfil',
+                        message: tr('Mi perfil'),
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: () => Navigator.push(
@@ -503,7 +504,7 @@ class _TopButtons extends StatelessWidget {
                             backgroundColor: AppColors.peach,
                             textColor: AppColors.aubergine,
                             child: IconButton(
-                              tooltip: n > 0 ? 'Tienes $n solicitudes' : 'Añadir amigo',
+                              tooltip: n > 0 ? trf('Tienes {0} solicitudes', [n]) : tr('Añadir amigo'),
                               onPressed: () => n > 0
                                   ? homeTab.value = Tabs.friends
                                   : openFriendSearch(context),
@@ -552,13 +553,13 @@ class _SummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('Tu resumen',
+              Expanded(
+                child: Text(tr('Tu resumen'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               TextButton(
                 onPressed: () => homeTab.value = Tabs.stats,
-                child: const Text('Mis stats'),
+                child: Text(tr('Mis stats')),
               ),
             ],
           ),
@@ -587,7 +588,7 @@ class _SummaryCard extends StatelessWidget {
                       child: Text.rich(
                         TextSpan(children: [
                           TextSpan(
-                              text: 'Último: ', style: TextStyle(color: AppColors.muted)),
+                              text: tr('Último: '), style: TextStyle(color: AppColors.muted)),
                           TextSpan(
                               text: last.name,
                               style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -607,7 +608,7 @@ class _SummaryCard extends StatelessWidget {
             ),
           ] else if (restaurants != null) ...[
             const SizedBox(height: 12),
-            Text('Cuando valores tu primer restaurante, aquí verás tu resumen.',
+            Text(tr('Cuando valores tu primer restaurante, aquí verás tu resumen.'),
                 style: TextStyle(color: AppColors.muted)),
           ],
         ],
@@ -744,7 +745,7 @@ class _BellState extends State<_Bell> {
             backgroundColor: AppColors.peach,
             textColor: AppColors.aubergine,
             child: IconButton(
-              tooltip: 'Avisos',
+              tooltip: tr('Avisos'),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const NotificationsScreen()),

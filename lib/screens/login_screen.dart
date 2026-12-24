@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../utils/legal.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../l10n/i18n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -65,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     await _run(() => AuthService.resetPassword(email));
     if (mounted && _error == null) {
-      showSnack(context, 'Te hemos enviado un email para cambiar la contraseña.');
+      showSnack(context, tr('Te hemos enviado un email para cambiar la contraseña.'));
     }
   }
 
@@ -95,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text('DuelsEat',
+                Text(tr('DuelsEat'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: 40,
@@ -103,9 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.white,
                         letterSpacing: -0.5)),
                 const SizedBox(height: 8),
-                const Text(
-                  'Apunta restaurantes, valóralos y reta a los tuyos: '
-                  '¿quién elige mejor dónde comer?',
+                Text(
+                  tr('Apunta restaurantes, valóralos y reta a los tuyos: '
+                  '¿quién elige mejor dónde comer?'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, color: Color(0xCCFFFFFF), height: 1.4),
                 ),
@@ -122,14 +123,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       FilledButton.icon(
                         onPressed: _busy ? null : () => _run(AuthService.signInWithGoogle),
                         icon: const Icon(Icons.account_circle_outlined),
-                        label: const Text('Continuar con Google'),
+                        label: Text(tr('Continuar con Google')),
                       ),
                       const SizedBox(height: 18),
                       Row(children: [
                         Expanded(child: Divider()),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('o con tu email',
+                          child: Text(tr('o con tu email'),
                               style: TextStyle(color: AppColors.muted, fontSize: 13)),
                         ),
                         Expanded(child: Divider()),
@@ -139,8 +140,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
-                        decoration: const InputDecoration(
-                            labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
+                        decoration: InputDecoration(
+                            labelText: tr('Email'), prefixIcon: Icon(Icons.mail_outline_rounded)),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -148,8 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         obscureText: true,
                         autofillHints: const [AutofillHints.password],
                         onSubmitted: (_) => _submitEmail(),
-                        decoration: const InputDecoration(
-                            labelText: 'Contraseña',
+                        decoration: InputDecoration(
+                            labelText: tr('Contraseña'),
                             prefixIcon: Icon(Icons.lock_outline_rounded)),
                       ),
                       if (_error != null) ...[
@@ -168,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 20,
                                 width: 20,
                                 child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(_register ? 'Crear cuenta' : 'Entrar'),
+                            : Text(_register ? tr('Crear cuenta') : tr('Entrar')),
                       ),
                       const SizedBox(height: 6),
                       TextButton(
@@ -179,13 +180,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   _error = null;
                                 }),
                         child: Text(_register
-                            ? '¿Ya tienes cuenta? Entra'
-                            : '¿No tienes cuenta? Créala'),
+                            ? tr('¿Ya tienes cuenta? Entra')
+                            : tr('¿No tienes cuenta? Créala')),
                       ),
                       if (!_register)
                         TextButton(
                           onPressed: _busy ? null : _forgot,
-                          child: const Text('He olvidado mi contraseña'),
+                          child: Text(tr('He olvidado mi contraseña')),
                         ),
                     ],
                   ),
@@ -197,21 +198,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton(
                       onPressed: () => openLegal('privacidad'),
                       style: TextButton.styleFrom(foregroundColor: const Color(0xCCFFFFFF)),
-                      child: const Text('Privacidad'),
+                      child: Text(tr('Privacidad')),
                     ),
                     const Text('·', style: TextStyle(color: Color(0x80FFFFFF))),
                     TextButton(
                       onPressed: () => openLegal('terminos'),
                       style: TextButton.styleFrom(foregroundColor: const Color(0xCCFFFFFF)),
-                      child: const Text('Condiciones'),
+                      child: Text(tr('Condiciones')),
                     ),
                   ],
                 ),
-                const Text('Al entrar aceptas las condiciones y la política de privacidad.',
+                Text(tr('Al entrar aceptas las condiciones y la política de privacidad.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0x99FFFFFF), fontSize: 12)),
                 const SizedBox(height: 6),
-                const Text('Versión $kBuild',
+                Text(trf('Versión {0}', [kBuild]),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0x80FFFFFF), fontSize: 12)),
               ],

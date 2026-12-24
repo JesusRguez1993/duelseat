@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/db.dart';
 import 'common.dart';
+import '../l10n/i18n.dart';
 
 /// Aviso de cierre de un sitio y botón "¿Ha cerrado?".
 /// Reglas: un aviso por persona; con 2 personas distintas se muestra "Puede que haya cerrado";
@@ -44,20 +45,20 @@ class _ClosureInfoState extends State<ClosureInfo> {
     }
     final ok = await confirmDialog(
       context,
-      title: '¿${widget.name} ha cerrado?',
-      message: 'Cuando 3 personas distintas avisen, lo marcaremos como cerrado. '
-          'Si alguien registra una visita después, se anula.',
-      confirm: 'Sí, ha cerrado',
+      title: trf('¿{0} ha cerrado?', [widget.name]),
+      message: tr('Cuando 3 personas distintas avisen, lo marcaremos como cerrado. '
+          'Si alguien registra una visita después, se anula.'),
+      confirm: tr('Sí, ha cerrado'),
     );
     if (!ok) return;
     try {
       await Db.reportClosed(widget.placeId, widget.name);
       if (mounted) {
         setState(() => _mine = true);
-        showSnack(context, 'Gracias por avisar.');
+        showSnack(context, tr('Gracias por avisar.'));
       }
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar el aviso: $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar el aviso: {0}', [e]));
     }
   }
 
@@ -73,8 +74,8 @@ class _ClosureInfoState extends State<ClosureInfo> {
             color: Theme.of(context).colorScheme.errorContainer,
             child: ListTile(
               leading: const Icon(Icons.storefront_outlined),
-              title: Text(_status == 'closed' ? 'Cerrado según la comunidad' : 'Puede que haya cerrado'),
-              subtitle: const Text('Varias personas han avisado de que ya no está abierto.'),
+              title: Text(_status == 'closed' ? tr('Cerrado según la comunidad') : tr('Puede que haya cerrado')),
+              subtitle: Text(tr('Varias personas han avisado de que ya no está abierto.')),
             ),
           ),
         Align(
@@ -82,7 +83,7 @@ class _ClosureInfoState extends State<ClosureInfo> {
           child: TextButton.icon(
             onPressed: _report,
             icon: Icon(_mine ? Icons.undo_rounded : Icons.store_mall_directory_outlined, size: 18),
-            label: Text(_mine ? 'Ya avisaste de que ha cerrado (deshacer)' : '¿Ha cerrado? Avisar',
+            label: Text(_mine ? tr('Ya avisaste de que ha cerrado (deshacer)') : tr('¿Ha cerrado? Avisar'),
                 style: TextStyle(color: outline)),
           ),
         ),

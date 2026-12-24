@@ -5,6 +5,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../l10n/i18n.dart';
 
 /// Métricas agregadas (las calcula cada día GitHub Actions en stats/latest).
 /// Solo visible para administradores.
@@ -27,23 +28,23 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Métricas')),
+      appBar: AppBar(title: Text(tr('Métricas'))),
       body: StreamBuilder<Map<String, dynamic>?>(
         stream: _stream,
         builder: (context, snap) {
           if (snap.hasError) {
-            return Center(child: Text('Sin acceso o error: ${snap.error}'));
+            return Center(child: Text(trf('Sin acceso o error: {0}', [snap.error])));
           }
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           final s = snap.data;
           if (s == null) {
-            return const EmptyState(
+            return EmptyState(
               emoji: '📈',
-              title: 'Aún no hay métricas',
-              message: 'Se calculan una vez al día. También puedes lanzarlas a mano '
-                  'en GitHub: Actions → Métricas diarias → Run workflow.',
+              title: tr('Aún no hay métricas'),
+              message: tr('Se calculan una vez al día. También puedes lanzarlas a mano '
+                  'en GitHub: Actions → Métricas diarias → Run workflow.'),
             );
           }
           final gen = s['generatedAt'] is Timestamp
@@ -72,7 +73,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                     'Actualizado: ${gen == null ? '—' : '${fmtDate(gen)} ${gen.hour.toString().padLeft(2, '0')}:${gen.minute.toString().padLeft(2, '0')}'}',
                     style: TextStyle(color: AppColors.muted),
                   ),
-                  const SectionTitle('Usuarios'),
+                  SectionTitle(tr('Usuarios')),
                   _grid([
                     ('Registrados', '${_n(u, 'total')}'),
                     ('Nuevos 7 días', '${_n(u, 'new7')}'),
@@ -89,7 +90,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Activos por día (30 días)',
+                            Text(tr('Activos por día (30 días)'),
                                 style: TextStyle(fontWeight: FontWeight.w700)),
                             const SizedBox(height: 10),
                             SizedBox(
@@ -104,13 +105,13 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                       ),
                     ),
                   ],
-                  const SectionTitle('Retención'),
+                  SectionTitle(tr('Retención')),
                   _grid([
                     ('Día 1', _pct(r?['d1'] as num?)),
                     ('Día 7', _pct(r?['d7'] as num?)),
                     ('Día 30', _pct(r?['d30'] as num?)),
                   ]),
-                  const SectionTitle('Duelos (30 días)'),
+                  SectionTitle(tr('Duelos (30 días)')),
                   _grid([
                     ('Creados', '${_n(d, 'created30')}'),
                     ('Empezados', '${_n(d, 'started30')}'),
@@ -119,7 +120,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                     ('Participantes medios', fmtScore((d?['avgParticipants'] as num?)?.toDouble())),
                     ('En marcha ahora', '${_n(d, 'active')}'),
                   ]),
-                  const SectionTitle('Restaurantes'),
+                  SectionTitle(tr('Restaurantes')),
                   _grid([
                     ('Guardados', '${_n(rs, 'saved')}'),
                     ('Visitados', '${_n(rs, 'visited')}'),
@@ -127,14 +128,14 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                     ('Con ubicación', _pct(rs?['withLocationPct'] as num?)),
                     ('Con Media DuelsEat', '${_n(rs, 'withCommunityScore')}'),
                   ]),
-                  const SectionTitle('Social'),
+                  SectionTitle(tr('Social')),
                   _grid([
                     ('Amistades', '${_n(so, 'friendships')}'),
                     ('Con algún amigo', _pct(so?['withFriendsPct'] as num?)),
                     ('Uniones por código (30 d)', '${_n(so, 'joins30')}'),
                     ('Listas compartidas', '${_n(so, 'sharedLists')}'),
                   ]),
-                  const SectionTitle('Monetización (30 días)'),
+                  SectionTitle(tr('Monetización (30 días)')),
                   _grid([
                     ('Clics en Reservar', '${_n(mo, 'bookingClicks30')}'),
                     ('Interés en bono: sí', '${_n(mo, 'voucherYes30')}'),
@@ -145,8 +146,8 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> {
                     Card(
                       child: Column(
                         children: [
-                          const ListTile(
-                            title: Text('Más clics en Reservar',
+                          ListTile(
+                            title: Text(tr('Más clics en Reservar'),
                                 style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           for (final t in top)
