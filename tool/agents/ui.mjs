@@ -110,12 +110,13 @@ if (logged) {
     await page.waitForTimeout(1200);
     await enableA11y();
     await dumpAria('buscar');
-    await page.getByRole('textbox').first().click();
+    await page.getByRole('textbox', { name: /Nombre del restaurante/ }).click();
     await page.waitForTimeout(400);
     await page.keyboard.type('Casa Lucio Madrid', { delay: 15 });
     await page.keyboard.press('Enter');
     await page.waitForTimeout(5000);
     await shot('buscar');
+    await see('Casa Lucio', 15000);
     await back();
   });
   for (const tab of ['Duelos', 'Mis sitios', 'Amigos', 'Mis stats', 'Inicio']) {
