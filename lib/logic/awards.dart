@@ -34,7 +34,7 @@ Award awardFor(RatingCategory c) {
   }
 }
 
-const generousAward =
+Award get generousAward =>
     Award('😇', tr('Corazón de oro'), tr('Quien puso las notas más generosas'));
-const harshAward =
+Award get harshAward =>
     Award('🧐', tr('Crítico implacable'), tr('Quien puso las notas más duras'));
