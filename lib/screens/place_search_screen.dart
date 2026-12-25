@@ -188,7 +188,7 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
               child: ListTile(
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(
-                  [if (p.cuisine.isNotEmpty) p.cuisine, p.address, p.zone]
+                  [if (p.cuisine.isNotEmpty) tr(p.cuisine), p.address, p.zone]
                       .where((t) => t.isNotEmpty)
                       .join(' · '),
                   maxLines: 2,

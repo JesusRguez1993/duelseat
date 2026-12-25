@@ -108,7 +108,7 @@ class _RateScreenState extends State<RateScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(c.name,
+                  child: Text(c.label,
                       style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 Text(
@@ -117,8 +117,8 @@ class _RateScreenState extends State<RateScreen> {
                 ),
               ],
             ),
-            if (c.hint != null)
-              Text(c.hint!,
+            if (c.hintLabel != null)
+              Text(c.hintLabel!,
                   style: t.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 6),

@@ -1,3 +1,5 @@
+import '../l10n/i18n.dart';
+
 /// Apartado que se puntúa de 0 a 5 estrellas (o "No aplica").
 class RatingCategory {
   final String id;
@@ -5,6 +7,10 @@ class RatingCategory {
   final String? hint;
 
   const RatingCategory(this.id, this.name, [this.hint]);
+
+  /// Para mostrar: traducido si es un apartado de los de serie (el guardado sigue en español).
+  String get label => tr(name);
+  String? get hintLabel => hint == null ? null : tr(hint!);
 
   Map<String, dynamic> toMap() => {
         'id': id,

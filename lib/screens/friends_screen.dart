@@ -173,7 +173,7 @@ void showFriendSheet(BuildContext context, Friendship f) {
                     runSpacing: 6,
                     children: [
                       if (p.budget.isNotEmpty) Chip(label: Text(p.budget)),
-                      for (final c in p.cuisines) Chip(label: Text(c)),
+                      for (final c in p.cuisines) Chip(label: Text(tr(c))),
                     ],
                   ),
                 ],

@@ -450,7 +450,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                         }
                       },
                       itemBuilder: (_) => [
-                        for (final c in kCuisineOptions) PopupMenuItem(value: c, child: Text(c)),
+                        for (final c in kCuisineOptions) PopupMenuItem(value: c, child: Text(tr(c))),
                         const PopupMenuDivider(),
                         PopupMenuItem(value: '__otra', child: Text(tr('Otra… (escríbela)'))),
                       ],

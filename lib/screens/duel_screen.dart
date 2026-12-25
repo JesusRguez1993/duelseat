@@ -325,7 +325,7 @@ class _DuelScreenState extends State<DuelScreen> {
               Text('• Gana ${l.winBy == 'all' ? 'la mejor nota total (incluida la propia)' : 'la mejor nota puesta por los demás'}.'),
               Text(tr('• Hay que ir todos juntos a cada restaurante.')),
               Text(tr('• Cada uno puntúa en secreto. Al terminar solo se ven las medias, nunca las notas de cada uno.')),
-              Text('• Apartados: ${l.categories.map((c) => c.name).join(', ')}.'),
+              Text('• Apartados: ${l.categories.map((c) => c.label).join(', ')}.'),
               if (l.prize.isNotEmpty) Text(trf('• Premio: {0}.', [l.prize])),
             ],
           ),
@@ -468,7 +468,7 @@ class _DuelScreenState extends State<DuelScreen> {
               children: [
                 for (final c in l.categories)
                   Chip(
-                    label: Text(c.name, style: const TextStyle(fontSize: 12)),
+                    label: Text(c.label, style: const TextStyle(fontSize: 12)),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),

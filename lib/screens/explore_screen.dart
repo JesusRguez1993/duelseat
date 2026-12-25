@@ -128,7 +128,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
               title: Text(p.name,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
               subtitle: Text([
-                [if (p.cuisine.isNotEmpty) p.cuisine, if (km != null) fmtKm(km)].join(' · '),
+                [if (p.cuisine.isNotEmpty) tr(p.cuisine), if (km != null) fmtKm(km)].join(' · '),
                 if (p.address.isNotEmpty) p.address,
                 if (reason.isNotEmpty) reason,
               ].where((t) => t.isNotEmpty).join('\n')),
@@ -231,7 +231,7 @@ class _WantCard extends StatelessWidget {
         leading: Icon(Icons.bookmark_rounded, color: AppColors.mintInk),
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text([
-          [if (r.cuisine.isNotEmpty) r.cuisine, fmtKm(km)].join(' · '),
+          [if (r.cuisine.isNotEmpty) tr(r.cuisine), fmtKm(km)].join(' · '),
           if (terrace != null) '☀️ Terraza · ${sunSummary(terrace!.intervals(now), now).$1}',
           'Quiero ir · cerca de ti',
         ].join('\n')),
@@ -278,7 +278,7 @@ class _RecoCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                    Text([if (p.cuisine.isNotEmpty) p.cuisine, fmtKm(rec.km)].join(' · ')),
+                    Text([if (p.cuisine.isNotEmpty) tr(p.cuisine), fmtKm(rec.km)].join(' · ')),
                     if (terrace != null)
                       Text(
                         trf('☀️ Terraza · {0}', [sunSummary(terrace!.intervals(DateTime.now()), DateTime.now()).$1]),

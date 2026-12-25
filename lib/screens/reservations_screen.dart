@@ -300,7 +300,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
             ),
             Text(reservationLine(r), style: const TextStyle(fontWeight: FontWeight.w600)),
             if (r.cuisine.isNotEmpty || r.address.isNotEmpty)
-              Text([r.cuisine, r.address].where((v) => v.isNotEmpty).join(' · '),
+              Text([tr(r.cuisine), r.address].where((v) => v.isNotEmpty).join(' · '),
                   style: TextStyle(color: outline, fontSize: 13)),
             if (r.notes.isNotEmpty) Text(r.notes, style: TextStyle(color: outline, fontSize: 13)),
             if (r.due)

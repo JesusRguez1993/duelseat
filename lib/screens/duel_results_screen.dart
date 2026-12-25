@@ -293,7 +293,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
       if (winners.isEmpty) continue;
       final a = awardFor(c);
       tiles.add(_awardTile(a,
-          trf('{0} · {1} en {2}', [joinNames(_names(winners)), fmtScore(res.scores[winners.first]?.category(c.id, d.winBy)), c.name])));
+          trf('{0} · {1} en {2}', [joinNames(_names(winners)), fmtScore(res.scores[winners.first]?.category(c.id, d.winBy)), c.label])));
     }
     final generous = res.mostGenerous();
     final harsh = res.harshest();
@@ -345,7 +345,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
           rows: [
             for (final c in d.categories)
               DataRow(cells: [
-                DataCell(Text(c.name)),
+                DataCell(Text(c.label)),
                 for (final uid in members)
                   cell(res.scores[uid]?.category(c.id, _view),
                       res.categoryWinners(c.id, _view), uid),

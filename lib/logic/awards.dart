@@ -1,4 +1,5 @@
 import '../models/category.dart';
+import '../l10n/i18n.dart';
 
 class Award {
   final String emoji;
@@ -11,29 +12,29 @@ class Award {
 Award awardFor(RatingCategory c) {
   switch (c.id) {
     case 'precio':
-      return const Award('🪙', 'El más agarrado', 'Propuso los sitios más baratos');
+      return Award('🪙', tr('El más agarrado'), tr('Propuso los sitios más baratos'));
     case 'calidad_precio':
-      return const Award('📈', 'El Lobo de Wall Street', 'Mejor calidad-precio');
+      return Award('📈', tr('El Lobo de Wall Street'), tr('Mejor calidad-precio'));
     case 'comida':
-      return const Award('👨‍🍳', 'MasterChef', 'La mejor comida');
+      return Award('👨‍🍳', tr('MasterChef'), tr('La mejor comida'));
     case 'bebida':
-      return const Award('🍷', 'Sumiller de barra', 'Lo mejor para beber');
+      return Award('🍷', tr('Sumiller de barra'), tr('Lo mejor para beber'));
     case 'atencion':
-      return const Award('🤵', 'Trato VIP', 'Donde mejor os atendieron');
+      return Award('🤵', tr('Trato VIP'), tr('Donde mejor os atendieron'));
     case 'ambiente':
-      return const Award('🕯️', 'Interiorista', 'El mejor ambiente');
+      return Award('🕯️', tr('Interiorista'), tr('El mejor ambiente'));
     case 'recomendaciones':
-      return const Award('🔮', 'El Oráculo', 'Las mejores recomendaciones');
+      return Award('🔮', tr('El Oráculo'), tr('Las mejores recomendaciones'));
     case 'postres':
-      return const Award('🍰', 'Goloso oficial', 'Los mejores postres');
+      return Award('🍰', tr('Goloso oficial'), tr('Los mejores postres'));
     case 'espera':
-      return const Award('⚡', 'Speedy González', 'Donde menos esperasteis');
+      return Award('⚡', tr('Speedy González'), tr('Donde menos esperasteis'));
     default:
-      return Award('🏅', 'Campeón de ${c.name}', 'Mejor nota en ${c.name}');
+      return Award('🏅', trf('Campeón de {0}', [c.label]), trf('Mejor nota en {0}', [c.label]));
   }
 }
 
 const generousAward =
-    Award('😇', 'Corazón de oro', 'Quien puso las notas más generosas');
+    Award('😇', tr('Corazón de oro'), tr('Quien puso las notas más generosas'));
 const harshAward =
-    Award('🧐', 'Crítico implacable', 'Quien puso las notas más duras');
+    Award('🧐', tr('Crítico implacable'), tr('Quien puso las notas más duras'));

@@ -105,7 +105,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
       final ok = await confirmDialog(
         context,
         title: 'Solo ${cats.length} apartado${cats.length == 1 ? '' : 's'}',
-        message: 'Se puntuará únicamente: ${cats.map((c) => c.name).join(', ')}. '
+        message: 'Se puntuará únicamente: ${cats.map((c) => c.label).join(', ')}. '
             '¿Seguro que no quieres más?',
         confirm: tr('Sí, crear'),
       );
@@ -255,7 +255,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                       CheckboxListTile(
                         dense: true,
                         value: _selected.contains(c.id),
-                        title: Text(c.name,
+                        title: Text(c.label,
                             style: TextStyle(
                                 fontWeight: _selected.contains(c.id)
                                     ? FontWeight.w700
@@ -263,7 +263,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                                 color: _selected.contains(c.id)
                                     ? null
                                     : Theme.of(context).colorScheme.outline)),
-                        subtitle: c.hint == null ? null : Text(c.hint!),
+                        subtitle: c.hintLabel == null ? null : Text(c.hintLabel!),
                         controlAffinity: ListTileControlAffinity.leading,
                         onChanged: (v) => setState(() {
                           if (v == true) {
@@ -277,7 +277,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                       CheckboxListTile(
                         dense: true,
                         value: true,
-                        title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(tr('Apartado propio')),
                         controlAffinity: ListTileControlAffinity.leading,
                         secondary: IconButton(

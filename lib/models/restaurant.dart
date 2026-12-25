@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../logic/stats.dart';
+import '../l10n/i18n.dart';
 
 DateTime? tsToDate(Object? v) => v is Timestamp ? v.toDate() : null;
 
@@ -124,7 +125,7 @@ class Restaurant {
   double? get average => averageOf(scores.values);
 
   String get subtitle =>
-      [zone, cuisine].where((s) => s.trim().isNotEmpty).join(' · ');
+      [zone, tr(cuisine)].where((s) => s.trim().isNotEmpty).join(' · ');
 
   factory Restaurant.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? const <String, dynamic>{};

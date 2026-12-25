@@ -192,7 +192,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 children: [
                   for (final c in kCuisineOptions)
                     FilterChip(
-                      label: Text(c),
+                      label: Text(tr(c)),
                       selected: _cuisines.contains(c),
                       onSelected: (s) => setState(() => s ? _cuisines.add(c) : _cuisines.remove(c)),
                     ),
