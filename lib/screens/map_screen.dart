@@ -8,6 +8,7 @@ import '../services/db.dart';
 import '../services/location_service.dart' hide LatLng;
 import '../theme.dart';
 import 'my_restaurant_actions.dart';
+import '../l10n/i18n.dart';
 
 /// Mapa con tus sitios: quiero ir, visitados y favoritos.
 class MapScreen extends StatefulWidget {
@@ -51,9 +52,9 @@ class _MapScreenState extends State<MapScreen> {
           child: ListView(
             shrinkWrap: true,
             children: [
-              const ListTile(
-                title: Text('Sin ubicación', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('Ábrelo → Editar → busca el sitio para que se guarde su ubicación.'),
+              ListTile(
+                title: Text(tr('Sin ubicación'), style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(tr('Ábrelo → Editar → busca el sitio para que se guarde su ubicación.')),
               ),
               for (final r in list)
                 ListTile(
@@ -106,7 +107,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mapa de mis sitios')),
+      appBar: AppBar(title: Text(tr('Mapa de mis sitios'))),
       body: StreamBuilder<List<Restaurant>>(
         stream: _stream,
         builder: (context, snap) {
@@ -174,7 +175,7 @@ class _MapScreenState extends State<MapScreen> {
                   RichAttributionWidget(
                     attributions: [
                       TextSourceAttribution(
-                        '© colaboradores de OpenStreetMap',
+                        tr('© colaboradores de OpenStreetMap'),
                         onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'),
                             mode: LaunchMode.externalApplication),
                       ),
@@ -239,7 +240,7 @@ class _MapScreenState extends State<MapScreen> {
                   bottom: 40,
                   child: FloatingActionButton.small(
                     heroTag: 'map-here',
-                    tooltip: 'Ir a mi ubicación',
+                    tooltip: tr('Ir a mi ubicación'),
                     onPressed: () => _map.move(_here!, 15),
                     child: const Icon(Icons.my_location_rounded),
                   ),

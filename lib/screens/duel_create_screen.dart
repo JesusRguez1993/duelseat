@@ -7,6 +7,7 @@ import '../widgets/avatar.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
+import '../l10n/i18n.dart';
 
 class DuelCreateScreen extends StatefulWidget {
   /// Amigos ya elegidos (p. ej. al retar desde la ficha de un amigo).
@@ -75,7 +76,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
     final name = _custom.text.trim();
     if (name.isEmpty) return;
     if (_customCats.length + _selected.length >= 15) {
-      showSnack(context, 'Máximo 15 apartados.');
+      showSnack(context, tr('Máximo 15 apartados.'));
       return;
     }
     setState(() {
@@ -93,11 +94,11 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
     final name = _name.text.trim();
     final cats = _categories;
     if (name.isEmpty) {
-      showSnack(context, 'Ponle un nombre al duelo.');
+      showSnack(context, tr('Ponle un nombre al duelo.'));
       return;
     }
     if (cats.isEmpty) {
-      showSnack(context, 'Elige al menos un apartado para puntuar.');
+      showSnack(context, tr('Elige al menos un apartado para puntuar.'));
       return;
     }
     if (cats.length < 3) {
@@ -106,7 +107,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
         title: 'Solo ${cats.length} apartado${cats.length == 1 ? '' : 's'}',
         message: 'Se puntuará únicamente: ${cats.map((c) => c.name).join(', ')}. '
             '¿Seguro que no quieres más?',
-        confirm: 'Sí, crear',
+        confirm: tr('Sí, crear'),
       );
       if (!ok || !mounted) return;
     }
@@ -129,7 +130,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
       );
     } catch (e) {
       if (mounted) {
-        showSnack(context, 'No se pudo crear: $e');
+        showSnack(context, trf('No se pudo crear: {0}', [e]));
         setState(() => _busy = false);
       }
     }
@@ -143,7 +144,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
         .bodySmall
         ?.copyWith(color: scheme.onSurfaceVariant);
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo duelo')),
+      appBar: AppBar(title: Text(tr('Nuevo duelo'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
@@ -154,18 +155,18 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 controller: _name,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del duelo',
-                  hintText: 'Duelo de otoño, Batalla de las hamburguesas…',
+                decoration: InputDecoration(
+                  labelText: tr('Nombre del duelo'),
+                  hintText: tr('Duelo de otoño, Batalla de las hamburguesas…'),
                 ),
               ),
 
-              const SectionTitle('¿Cuándo termina?'),
+              SectionTitle(tr('¿Cuándo termina?')),
               SegmentedButton<String>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'date', label: Text('Por tiempo'), icon: Icon(Icons.timer_outlined)),
-                  ButtonSegment(value: 'count', label: Text('Por nº de sitios'), icon: Icon(Icons.restaurant)),
+                segments: [
+                  ButtonSegment(value: 'date', label: Text(tr('Por tiempo')), icon: Icon(Icons.timer_outlined)),
+                  ButtonSegment(value: 'count', label: Text(tr('Por nº de sitios')), icon: Icon(Icons.restaurant)),
                 ],
                 selected: {_endMode},
                 onSelectionChanged: (s) => setState(() => _endMode = s.first),
@@ -187,18 +188,18 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                       ),
                     ChoiceChip(
                       avatar: const Icon(Icons.event, size: 18),
-                      label: Text(_customEnd == null ? 'Otra fecha' : 'Hasta el ${fmtDate(_customEnd)}'),
+                      label: Text(_customEnd == null ? tr('Otra fecha') : trf('Hasta el {0}', [fmtDate(_customEnd)])),
                       selected: _customEnd != null,
                       onSelected: (_) => _pickEnd(),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('Durará $_days días desde que lo empecéis.', style: small),
+                Text(trf('Durará {0} días desde que lo empecéis.', [_days]), style: small),
               ] else ...[
                 Row(
                   children: [
-                    const Expanded(child: Text('Restaurantes que propone cada uno')),
+                    Expanded(child: Text(tr('Restaurantes que propone cada uno'))),
                     IconButton.outlined(
                       onPressed: _perPerson > 1 ? () => setState(() => _perPerson--) : null,
                       icon: const Icon(Icons.remove),
@@ -216,33 +217,33 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                   ],
                 ),
                 Text(
-                    'Termina cuando todos hayan propuesto los suyos y '
-                    'cada restaurante tenga la nota de todos.',
+                    tr('Termina cuando todos hayan propuesto los suyos y '
+                    'cada restaurante tenga la nota de todos.'),
                     style: small),
               ],
 
-              const SectionTitle('Apartados a puntuar'),
+              SectionTitle(tr('Apartados a puntuar')),
               Text(
-                  'Toca para marcar o desmarcar. Se puntúan de 0 a 5 estrellas y '
-                  'siempre se podrá poner "No aplica".',
+                  tr('Toca para marcar o desmarcar. Se puntúan de 0 a 5 estrellas y '
+                  'siempre se podrá poner "No aplica".'),
                   style: small),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      '${_categories.length} marcados',
+                      trf('{0} marcados', [_categories.length]),
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   TextButton(
                     onPressed: () => setState(
                         () => _selected.addAll(defaultCategories.map((c) => c.id))),
-                    child: const Text('Marcar todos'),
+                    child: Text(tr('Marcar todos')),
                   ),
                   TextButton(
                     onPressed: () => setState(_selected.clear),
-                    child: const Text('Quitar todos'),
+                    child: Text(tr('Quitar todos')),
                   ),
                 ],
               ),
@@ -277,10 +278,10 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                         dense: true,
                         value: true,
                         title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text('Apartado propio'),
+                        subtitle: Text(tr('Apartado propio')),
                         controlAffinity: ListTileControlAffinity.leading,
                         secondary: IconButton(
-                          tooltip: 'Quitar',
+                          tooltip: tr('Quitar'),
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => setState(() => _customCats.remove(c)),
                         ),
@@ -298,9 +299,9 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                       maxLength: 30,
                       textCapitalization: TextCapitalization.sentences,
                       onSubmitted: (_) => _addCustom(),
-                      decoration: const InputDecoration(
-                        labelText: 'Añadir apartado propio',
-                        hintText: 'Maridaje, Pan, Música…',
+                      decoration: InputDecoration(
+                        labelText: tr('Añadir apartado propio'),
+                        hintText: tr('Maridaje, Pan, Música…'),
                         counterText: '',
                       ),
                     ),
@@ -310,7 +311,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 ],
               ),
 
-              const SectionTitle('Rivales'),
+              SectionTitle(tr('Rivales')),
               FutureBuilder<List<UserProfile>>(
                 future: _friends,
                 builder: (context, snap) {
@@ -323,13 +324,13 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                   final friends = snap.data!;
                   if (friends.isEmpty) {
                     return Text(
-                        'Aún no tienes amigos en la app. Podrás invitar con un código al crear el duelo.',
+                        tr('Aún no tienes amigos en la app. Podrás invitar con un código al crear el duelo.'),
                         style: small);
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Les llegará el reto en su Inicio. También podrás compartir un código.',
+                      Text(tr('Les llegará el reto en su Inicio. También podrás compartir un código.'),
                           style: small),
                       const SizedBox(height: 8),
                       Wrap(
@@ -344,7 +345,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                               onSelected: (s) => setState(() {
                                 if (s) {
                                   if (_invites.length >= 9) {
-                                    showSnack(context, 'Máximo 10 personas por duelo.');
+                                    showSnack(context, tr('Máximo 10 personas por duelo.'));
                                     return;
                                   }
                                   _invites.add(f.uid);
@@ -360,13 +361,13 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 },
               ),
 
-              const SectionTitle('Premio para el ganador'),
+              SectionTitle(tr('Premio para el ganador')),
               TextField(
                 controller: _prize,
                 maxLength: 80,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: '¿Qué se lleva quien gane?',
+                decoration: InputDecoration(
+                  hintText: tr('¿Qué se lleva quien gane?'),
                   counterText: '',
                 ),
               ),
@@ -383,12 +384,12 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 ],
               ),
 
-              const SectionTitle('¿Qué nota decide el ganador?'),
+              SectionTitle(tr('¿Qué nota decide el ganador?')),
               SegmentedButton<String>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'others', label: Text('La de los demás')),
-                  ButtonSegment(value: 'all', label: Text('La total')),
+                segments: [
+                  ButtonSegment(value: 'others', label: Text(tr('La de los demás'))),
+                  ButtonSegment(value: 'all', label: Text(tr('La total'))),
                 ],
                 selected: {_winBy},
                 onSelectionChanged: (s) => setState(() => _winBy = s.first),
@@ -396,8 +397,8 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
               const SizedBox(height: 6),
               Text(
                 _winBy == 'others'
-                    ? 'Solo cuentan las notas que los demás ponen a tus restaurantes (las tuyas no).'
-                    : 'Cuentan todas las notas, incluida la que te pones a ti mismo.',
+                    ? tr('Solo cuentan las notas que los demás ponen a tus restaurantes (las tuyas no).')
+                    : tr('Cuentan todas las notas, incluida la que te pones a ti mismo.'),
                 style: small,
               ),
               const SizedBox(height: 28),
@@ -405,12 +406,12 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                 onPressed: _busy ? null : _create,
                 icon: const Icon(Icons.sports_mma),
-                label: const Text('Crear duelo'),
+                label: Text(tr('Crear duelo')),
               ),
               const SizedBox(height: 8),
               Text(
-                'Después compartirás un código para que se unan. '
-                'Las condiciones no se pueden cambiar una vez empezado.',
+                tr('Después compartirás un código para que se unan. '
+                'Las condiciones no se pueden cambiar una vez empezado.'),
                 textAlign: TextAlign.center,
                 style: small,
               ),

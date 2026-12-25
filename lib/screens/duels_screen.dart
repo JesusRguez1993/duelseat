@@ -9,6 +9,7 @@ import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
 import 'duel_screen.dart';
 import 'join_flow.dart';
+import '../l10n/i18n.dart';
 
 class DuelsScreen extends StatefulWidget {
   const DuelsScreen({super.key});
@@ -40,7 +41,7 @@ class _DuelsScreenState extends State<DuelsScreen> {
         heroTag: 'fab-duels',
         onPressed: _create,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuevo duelo'),
+        label: Text(tr('Nuevo duelo')),
       ),
       body: StreamBuilder<List<FoodList>>(
         stream: _stream,
@@ -82,7 +83,7 @@ class _DuelsScreenState extends State<DuelsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (snap.hasError)
-                            _WhiteBox(child: Text('Error: ${snap.error}'))
+                            _WhiteBox(child: Text(trf('Error: {0}', [snap.error])))
                           else if (loading)
                             const _WhiteBox(
                               child: Center(child: CircularProgressIndicator()),
@@ -163,9 +164,9 @@ class _Header extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Duelos',
+                          tr('Duelos'),
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 32,
@@ -176,13 +177,13 @@ class _Header extends StatelessWidget {
                       ),
                       _RoundIconButton(
                         icon: Icons.help_outline_rounded,
-                        tooltip: '¿Cómo funciona?',
+                        tooltip: tr('¿Cómo funciona?'),
                         onPressed: onHelp,
                       ),
                       const SizedBox(width: 8),
                       _RoundIconButton(
                         icon: Icons.group_add_outlined,
-                        tooltip: 'Unirme con código',
+                        tooltip: tr('Unirme con código'),
                         onPressed: onJoin,
                       ),
 
@@ -355,15 +356,15 @@ class _ActiveDuelCard extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 4),
-                Text(d.members.values.join(' vs '),
+                Text(d.members.values.join(tr(' vs ')),
                     style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
                       child: _InfoTile(
-                        label: 'Premio',
-                        value: d.prize.isEmpty ? 'La gloria' : d.prize,
+                        label: tr('Premio'),
+                        value: d.prize.isEmpty ? tr('La gloria') : d.prize,
                         background: AppColors.peachSoft,
                         labelColor: AppColors.peachInk,
                       ),
@@ -371,10 +372,10 @@ class _ActiveDuelCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _InfoTile(
-                        label: d.endMode == 'date' ? 'Termina' : 'Sitios',
+                        label: d.endMode == 'date' ? tr('Termina') : tr('Sitios'),
                         value: d.endMode == 'date'
                             ? fmtDate(d.endsAt)
-                            : '${d.perPerson} cada uno',
+                            : trf('{0} cada uno', [d.perPerson]),
                         background: AppColors.lavender,
                         labelColor: AppColors.lavenderInk,
                       ),
@@ -382,7 +383,7 @@ class _ActiveDuelCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                FilledButton(onPressed: onTap, child: const Text('Abrir duelo')),
+                FilledButton(onPressed: onTap, child: Text(tr('Abrir duelo'))),
               ],
             ),
           ),
@@ -474,8 +475,8 @@ class _CompactDuelTile extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       Text(
                         lobby
-                            ? 'Esperando · ${d.memberIds.length} de 10 · ${d.inviteCode}'
-                            : 'Terminado · ver resultados',
+                            ? trf('Esperando · {0} de 10 · {1}', [d.memberIds.length, d.inviteCode])
+                            : tr('Terminado · ver resultados'),
                         style: TextStyle(fontSize: 13, color: AppColors.muted),
                       ),
                     ],
@@ -514,18 +515,18 @@ class _EmptyDuels extends StatelessWidget {
                 size: 32, color: Color(0xFFB4532A)),
           ),
           const SizedBox(height: 16),
-          const Text('Aún no tienes duelos',
+          Text(tr('Aún no tienes duelos'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text(
-            'Reta a tu pareja o a tus amigos: cada uno propone restaurantes, '
-            'todos los puntuáis en secreto y al final se ve quién elige mejor.',
+            tr('Reta a tu pareja o a tus amigos: cada uno propone restaurantes, '
+            'todos los puntuáis en secreto y al final se ve quién elige mejor.'),
             style: TextStyle(color: AppColors.muted, height: 1.4),
           ),
           const SizedBox(height: 18),
-          FilledButton(onPressed: onCreate, child: const Text('Crear mi primer duelo')),
+          FilledButton(onPressed: onCreate, child: Text(tr('Crear mi primer duelo'))),
           const SizedBox(height: 10),
-          OutlinedButton(onPressed: onJoin, child: const Text('Tengo un código')),
+          OutlinedButton(onPressed: onJoin, child: Text(tr('Tengo un código'))),
         ],
       ),
     );
@@ -541,18 +542,18 @@ void showHowItWorks(BuildContext context) {
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text('¿Cómo funciona un duelo?',
+          children: [
+            Text(tr('¿Cómo funciona un duelo?'),
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             SizedBox(height: 12),
-            _Step('1', 'Crea el duelo',
-                'Elige cuándo termina (por tiempo o por nº de restaurantes por persona), qué apartados se puntúan y el premio para el ganador.'),
-            _Step('2', 'Invita',
-                'Comparte el código. Pueden jugar hasta 10 personas. Cuando estéis todos, quien lo creó lo empieza.'),
-            _Step('3', 'Proponed y id juntos',
-                'Cada uno propone sus restaurantes. Vais todos juntos y cada uno puntúa en secreto de 0 a 5 estrellas (con medias) o "No aplica".'),
-            _Step('4', 'Resultados',
-                'Al terminar se calcula la media por apartado y la total. Gana quien tenga mejor nota según la regla elegida, y hay premios de broma: el más agarrado, el Lobo de Wall Street…'),
+            _Step('1', tr('Crea el duelo'),
+                tr('Elige cuándo termina (por tiempo o por nº de restaurantes por persona), qué apartados se puntúan y el premio para el ganador.')),
+            _Step('2', tr('Invita'),
+                tr('Comparte el código. Pueden jugar hasta 10 personas. Cuando estéis todos, quien lo creó lo empieza.')),
+            _Step('3', tr('Proponed y id juntos'),
+                tr('Cada uno propone sus restaurantes. Vais todos juntos y cada uno puntúa en secreto de 0 a 5 estrellas (con medias) o "No aplica".')),
+            _Step('4', tr('Resultados'),
+                tr('Al terminar se calcula la media por apartado y la total. Gana quien tenga mejor nota según la regla elegida, y hay premios de broma: el más agarrado, el Lobo de Wall Street…')),
           ],
         ),
       ),

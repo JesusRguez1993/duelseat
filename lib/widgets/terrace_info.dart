@@ -5,6 +5,7 @@ import '../logic/sun.dart';
 import '../services/catalog_service.dart';
 import '../services/sun_service.dart';
 import '../screens/terraces_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Busca la terraza de un sitio: por su id del catálogo o, si no, por nombre y cercanía.
 Future<(Terrace?, bool)> findTerrace(String placeId, String name, double lat, double lng) async {
@@ -66,7 +67,7 @@ class _TerraceInfoState extends State<TerraceInfo> {
           if (!hasData) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text('Sin terraza registrada',
+            child: Text(tr('Sin terraza registrada'),
                 style: TextStyle(color: outline, fontSize: 13)),
           );
         }
@@ -92,12 +93,12 @@ class _TerraceInfoState extends State<TerraceInfo> {
                 SunBar(iv, now, showHours: true),
                 Text(
                   iv.isEmpty
-                      ? 'Hoy no le da el sol directo.'
+                      ? tr('Hoy no le da el sol directo.')
                       : 'Sol hoy: ${iv.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ')}',
                   style: TextStyle(color: outline, fontSize: 13),
                 ),
                 if (t.isCorner)
-                  Text('Hace esquina: hay sol si da en cualquiera de las dos fachadas. Toca para ver cada lado.',
+                  Text(tr('Hace esquina: hay sol si da en cualquiera de las dos fachadas. Toca para ver cada lado.'),
                       style: TextStyle(color: outline, fontSize: 12)),
               ],
             ),

@@ -1,3 +1,5 @@
+import '../l10n/i18n.dart';
+
 String _two(int n) => n.toString().padLeft(2, '0');
 
 String fmtDate(DateTime? d) =>
@@ -5,21 +7,21 @@ String fmtDate(DateTime? d) =>
 
 /// 4.5 -> "4,5"; null -> "—".
 String fmtScore(double? v) =>
-    v == null ? '—' : v.toStringAsFixed(1).replaceAll('.', ',');
+    v == null ? '—' : v.toStringAsFixed(1).replaceAll('.', I18n.lang == 'en' ? '.' : ',');
 
 String fmtTimeLeft(DateTime end) {
   final d = end.difference(DateTime.now());
-  if (d.isNegative) return 'fecha cumplida · esperando notas';
-  if (d.inDays >= 2) return 'quedan ${d.inDays} días';
-  if (d.inDays == 1) return 'queda 1 día';
-  if (d.inHours >= 1) return 'quedan ${d.inHours} h';
-  return 'quedan ${d.inMinutes} min';
+  if (d.isNegative) return tr('fecha cumplida · esperando notas');
+  if (d.inDays >= 2) return trf('quedan {0} días', [d.inDays]);
+  if (d.inDays == 1) return tr('queda 1 día');
+  if (d.inHours >= 1) return trf('quedan {0} h', [d.inHours]);
+  return trf('quedan {0} min', [d.inMinutes]);
 }
 
 String joinNames(List<String> names) {
   if (names.isEmpty) return '';
   if (names.length == 1) return names.first;
-  return '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+  return '${names.sublist(0, names.length - 1).join(', ')} ${tr('y')} ${names.last}';
 }
 
 /// Prefijo telefónico de cada país del catálogo.

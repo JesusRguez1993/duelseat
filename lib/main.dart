@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'firebase_options.dart';
+import 'l10n/i18n.dart';
 import 'screens/auth_gate.dart';
 import 'theme.dart';
 import 'utils/nav.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   // El tema elegido se recuerda en el dispositivo para no repintar toda la app al cargarlo.
   themeSetting.value = localGet('theme') ?? 'system';
   themeSetting.addListener(() => localSet('theme', themeSetting.value));
+  I18n.init();
   runApp(const DuelsEatApp());
 }
 
@@ -40,12 +42,14 @@ class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     themeSetting.addListener(_changed);
+    I18n.setting.addListener(_changed);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     themeSetting.removeListener(_changed);
+    I18n.setting.removeListener(_changed);
     super.dispose();
   }
 
@@ -61,14 +65,14 @@ class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
     final dark = themeSetting.value == 'dark' || (themeSetting.value == 'system' && platformDark);
     return MaterialApp(
       // Al cambiar de tema se reconstruye toda la app con los colores nuevos.
-      key: ValueKey(dark),
+      key: ValueKey('$dark-${I18n.lang}'),
       title: 'DuelsEat',
       navigatorKey: appNavigator,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(dark: dark),
       themeMode: ThemeMode.light,
-      locale: const Locale('es', 'ES'),
-      supportedLocales: const [Locale('es', 'ES')],
+      locale: I18n.locale,
+      supportedLocales: const [Locale('es', 'ES'), Locale('en', 'GB')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

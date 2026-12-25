@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/place_picker.dart';
 import 'explore_screen.dart' show showPlaceSheet;
 import 'my_restaurant_actions.dart' show addPlaceWantToGo;
+import '../l10n/i18n.dart';
 
 const _madridCentro = LatLng(40.4168, -3.7038);
 const _sunColor = Color(0xFFFFC34D);
@@ -62,7 +63,7 @@ class _SunBarPainter extends CustomPainter {
       final tp = TextPainter(textDirection: TextDirection.ltr);
       for (final h in [8, 11, 14, 17, 20]) {
         final hx = (h - _from) / (_to - _from) * size.width;
-        tp.text = TextSpan(text: '$h h', style: TextStyle(fontSize: 10, color: AppColors.muted));
+        tp.text = TextSpan(text: trf('{0} h', [h]), style: TextStyle(fontSize: 10, color: AppColors.muted));
         tp.layout();
         tp.paint(canvas, Offset((hx - tp.width / 2).clamp(0, size.width - tp.width), barH + 6));
       }
@@ -146,7 +147,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
   Widget build(BuildContext context) {
     final outline = Theme.of(context).colorScheme.outline;
     return Scaffold(
-      appBar: AppBar(title: const Text('Terrazas al sol')),
+      appBar: AppBar(title: Text(tr('Terrazas al sol'))),
       body: FutureBuilder<List<Terrace>?>(
         future: _data,
         builder: (context, snap) {
@@ -154,10 +155,10 @@ class _TerracesScreenState extends State<TerracesScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snap.data == null) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('No se pudieron cargar las terrazas. Revisa la conexión.'),
+                child: Text(tr('No se pudieron cargar las terrazas. Revisa la conexión.')),
               ),
             );
           }
@@ -210,7 +211,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
                 alignment: Alignment.centerLeft,
                 child: ActionChip(
                   avatar: const Icon(Icons.place_rounded, size: 18),
-                  label: Text('$_label · cambiar'),
+                  label: Text(trf('{0} · cambiar', [_label])),
                   onPressed: _changePlace,
                 ),
               ),
@@ -220,12 +221,12 @@ class _TerracesScreenState extends State<TerracesScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.location_city_rounded),
                     title: Text(_usingCentre
-                        ? 'Mostrando el centro de Madrid'
-                        : 'No tenemos terrazas con datos cerca de aquí'),
+                        ? tr('Mostrando el centro de Madrid')
+                        : tr('No tenemos terrazas con datos cerca de aquí')),
                     subtitle: Text(_usingCentre
-                        ? 'Pulsa "cambiar" para elegir tu ubicación u otro lugar.'
-                        : 'Aún no hay terrazas registradas en esta zona (o es País Vasco o '
-                            'Navarra, sin datos de edificios). Pulsa para ver el centro de Madrid.'),
+                        ? tr('Pulsa "cambiar" para elegir tu ubicación u otro lugar.')
+                        : tr('Aún no hay terrazas registradas en esta zona (o es País Vasco o '
+                            'Navarra, sin datos de edificios). Pulsa para ver el centro de Madrid.')),
                     onTap: _usingCentre ? null : _useCentre,
                   ),
                 ),
@@ -248,7 +249,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
                         _minutes = _nowMinutes();
                         _usedNow = true;
                       }),
-                      child: const Text('Ahora'),
+                      child: Text(tr('Ahora')),
                     ),
                 ],
               ),
@@ -272,25 +273,25 @@ class _TerracesScreenState extends State<TerracesScreen> {
                 ],
               ),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Busco sol'), icon: Text('☀️')),
-                  ButtonSegment(value: true, label: Text('Busco sombra'), icon: Text('🌳')),
+                segments: [
+                  ButtonSegment(value: false, label: Text(tr('Busco sol')), icon: Text('☀️')),
+                  ButtonSegment(value: true, label: Text(tr('Busco sombra')), icon: Text('🌳')),
                 ],
                 selected: {_shade},
                 onSelectionChanged: (v) => setState(() => _shade = v.first),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_shade ? 'Solo con sombra (o sombrillas/toldo)' : 'Solo las que tienen sol'),
+                title: Text(_shade ? tr('Solo con sombra (o sombrillas/toldo)') : tr('Solo las que tienen sol')),
                 value: _onlySun,
                 onChanged: (v) => setState(() => _onlySun = v),
               ),
               if (sunEl <= 0)
-                const Card(
+                Card(
                   child: ListTile(
                     leading: Icon(Icons.nightlight_round),
-                    title: Text('A esa hora ya no hay sol'),
-                    subtitle: Text('Mueve la hora o mira mañana.'),
+                    title: Text(tr('A esa hora ya no hay sol')),
+                    subtitle: Text(tr('Mueve la hora o mira mañana.')),
                   ),
                 ),
               Text(
@@ -301,9 +302,7 @@ class _TerracesScreenState extends State<TerracesScreen> {
               for (final r in rows.take(80)) _TerraceCard(r, at),
               const SizedBox(height: 12),
               Text(
-                'Cálculo aproximado con la altura de los edificios. Las sombrillas, toldos y estufas '
-                'salen del censo municipal. Los árboles (de OpenStreetMap) solo se indican, no entran en el cálculo.\n'
-                '${SunService.attribution}',
+                trf('Cálculo aproximado con la altura de los edificios. Las sombrillas, toldos y estufas salen del censo municipal. Los árboles (de OpenStreetMap) solo se indican, no entran en el cálculo.\n{0}', [SunService.attribution]),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: outline),
               ),
@@ -389,7 +388,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
             const SizedBox(height: 4),
             Text(
               iv.isEmpty
-                  ? 'Ese día no le da el sol directo.'
+                  ? tr('Ese día no le da el sol directo.')
                   : 'Sol: ${iv.map((e) => '${hhmm(e.$1)}–${hhmm(e.$2)}').join(', ')}',
             ),
             if (t.isCorner)
@@ -409,11 +408,11 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (t.tables > 0) Chip(label: Text('${t.tables} mesas')),
+                if (t.tables > 0) Chip(label: Text(trf('{0} mesas', [t.tables]))),
                 for (final e in t.equipmentLabels) Chip(label: Text(e)),
                 if (t.season.isNotEmpty) Chip(label: Text(t.season)),
                 if (t.closeWeek.isNotEmpty)
-                  Chip(label: Text('Cierra ${t.closeWeek} (fin de semana ${t.closeWeekend})')),
+                  Chip(label: Text(trf('Cierra {0} (fin de semana {1})', [t.closeWeek, t.closeWeekend]))),
               ],
             ),
             const SizedBox(height: 12),
@@ -426,7 +425,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                       mode: LaunchMode.externalApplication,
                     ),
                     icon: const Icon(Icons.directions_walk_rounded),
-                    label: const Text('Cómo llegar'),
+                    label: Text(tr('Cómo llegar')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -448,7 +447,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                       );
                     },
                     icon: const Icon(Icons.bookmark_add_outlined),
-                    label: const Text('Quiero ir'),
+                    label: Text(tr('Quiero ir')),
                   ),
                 ),
               ],
@@ -462,7 +461,7 @@ void showTerraceSheet(BuildContext context, Terrace t, DateTime at) {
                   if (p != null && context.mounted) showPlaceSheet(context, p, terrace: t);
                 },
                 icon: const Icon(Icons.storefront_outlined),
-                label: const Text('Ver ficha del restaurante'),
+                label: Text(tr('Ver ficha del restaurante')),
               ),
             const SizedBox(height: 8),
             Text(

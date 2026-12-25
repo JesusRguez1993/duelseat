@@ -14,6 +14,7 @@ import '../widgets/community_score.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
+import '../l10n/i18n.dart';
 
 class SharedListScreen extends StatefulWidget {
   final String listId;
@@ -49,7 +50,7 @@ class _SharedListScreenState extends State<SharedListScreen>
       context,
       MaterialPageRoute(
         builder: (_) => RestaurantFormScreen(
-          title: visited ? 'Restaurante visitado' : 'Restaurante pendiente',
+          title: visited ? tr('Restaurante visitado') : tr('Restaurante pendiente'),
           askDate: visited,
         ),
       ),
@@ -57,7 +58,7 @@ class _SharedListScreenState extends State<SharedListScreen>
     if (draft == null) return;
     final same = await Db.findInList(widget.listId, draft);
     if (same != null) {
-      if (mounted) showSnack(context, '"${same.name}" ya está en esta lista.');
+      if (mounted) showSnack(context, trf('"{0}" ya está en esta lista.', [same.name]));
       return;
     }
     await Db.addListRestaurant(widget.listId, draft, visited: visited);
@@ -71,7 +72,7 @@ class _SharedListScreenState extends State<SharedListScreen>
           restaurantName: r.name,
           categories: defaultCategories,
           initial: mine?.scores,
-          note: 'En las listas compartidas todos los miembros ven las notas.',
+          note: tr('En las listas compartidas todos los miembros ven las notas.'),
         ),
       ),
     );
@@ -126,7 +127,7 @@ class _SharedListScreenState extends State<SharedListScreen>
                 leading: const Icon(Icons.star_outline_rounded),
                 title: Text(mine == null
                     ? (r.visited ? 'Valorar' : 'Marcar como visitado y valorar')
-                    : 'Cambiar mi valoración'),
+                    : tr('Cambiar mi valoración')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _rate(r, mine);
@@ -134,14 +135,14 @@ class _SharedListScreenState extends State<SharedListScreen>
               ),
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Editar datos'),
+                title: Text(tr('Editar datos')),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final draft = await Navigator.push<RestaurantDraft>(
                     context,
                     MaterialPageRoute(
                       builder: (_) => RestaurantFormScreen(
-                          title: 'Editar restaurante', initial: r, askDate: r.visited),
+                          title: tr('Editar restaurante'), initial: r, askDate: r.visited),
                     ),
                   );
                   if (draft != null) {
@@ -152,7 +153,7 @@ class _SharedListScreenState extends State<SharedListScreen>
               if (r.visited)
                 ListTile(
                   leading: const Icon(Icons.undo),
-                  title: const Text('Volver a pendientes'),
+                  title: Text(tr('Volver a pendientes')),
                   onTap: () {
                     Navigator.pop(ctx);
                     Db.updateListRestaurant(widget.listId, r.id, {'status': 'pending'});
@@ -161,13 +162,13 @@ class _SharedListScreenState extends State<SharedListScreen>
               if (r.proposedBy == me || l.ownerId == me)
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
-                  title: const Text('Eliminar'),
+                  title: Text(tr('Eliminar')),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final ok = await confirmDialog(context,
-                        title: 'Eliminar restaurante',
-                        message: '¿Eliminar "${r.name}" de la lista?',
-                        confirm: 'Eliminar',
+                        title: tr('Eliminar restaurante'),
+                        message: trf('¿Eliminar "{0}" de la lista?', [r.name]),
+                        confirm: tr('Eliminar'),
                         destructive: true);
                     if (ok) await Db.deleteListRestaurant(l, r.id);
                   },
@@ -183,14 +184,14 @@ class _SharedListScreenState extends State<SharedListScreen>
     switch (action) {
       case 'rename':
         final name = await textDialog(context,
-            title: 'Renombrar lista', initial: l.name, confirm: 'Guardar');
+            title: tr('Renombrar lista'), initial: l.name, confirm: tr('Guardar'));
         if (name != null) await Db.renameList(l.id, name);
         break;
       case 'leave':
         final ok = await confirmDialog(context,
-            title: 'Salir de la lista',
-            message: 'Dejarás de ver "${l.name}".',
-            confirm: 'Salir',
+            title: tr('Salir de la lista'),
+            message: trf('Dejarás de ver "{0}".', [l.name]),
+            confirm: tr('Salir'),
             destructive: true);
         if (!ok) return;
         await Db.leaveList(l.id);
@@ -198,9 +199,9 @@ class _SharedListScreenState extends State<SharedListScreen>
         break;
       case 'delete':
         final ok = await confirmDialog(context,
-            title: 'Eliminar lista',
-            message: 'Se borrará "${l.name}" para todos los miembros.',
-            confirm: 'Eliminar',
+            title: tr('Eliminar lista'),
+            message: trf('Se borrará "{0}" para todos los miembros.', [l.name]),
+            confirm: tr('Eliminar'),
             destructive: true);
         if (!ok) return;
         if (mounted) Navigator.pop(context);
@@ -214,7 +215,7 @@ class _SharedListScreenState extends State<SharedListScreen>
     return StreamBuilder<FoodList?>(
       stream: _listStream,
       builder: (context, ls) {
-        if (ls.hasError) return const MessageScaffold('No tienes acceso a esta lista.');
+        if (ls.hasError) return MessageScaffold(tr('No tienes acceso a esta lista.'));
         if (ls.connectionState == ConnectionState.waiting) {
           return const LoadingScaffold();
         }
@@ -229,24 +230,24 @@ class _SharedListScreenState extends State<SharedListScreen>
                 onSelected: (a) => _menu(l, a),
                 itemBuilder: (_) => [
                   if (l.ownerId == me)
-                    const PopupMenuItem(value: 'rename', child: Text('Renombrar')),
+                    PopupMenuItem(value: 'rename', child: Text(tr('Renombrar'))),
                   if (l.ownerId != me)
-                    const PopupMenuItem(value: 'leave', child: Text('Salir de la lista')),
+                    PopupMenuItem(value: 'leave', child: Text(tr('Salir de la lista'))),
                   if (l.ownerId == me)
-                    const PopupMenuItem(value: 'delete', child: Text('Eliminar lista')),
+                    PopupMenuItem(value: 'delete', child: Text(tr('Eliminar lista'))),
                 ],
               ),
             ],
             bottom: TabBar(
               controller: _tabs,
-              tabs: const [Tab(text: 'Pendientes'), Tab(text: 'Visitados')],
+              tabs: [Tab(text: tr('Pendientes')), Tab(text: tr('Visitados'))],
             ),
           ),
           floatingActionButton: FloatingActionButton.extended(
             heroTag: 'fab-shared',
             onPressed: _add,
             icon: const Icon(Icons.add),
-            label: const Text('Añadir'),
+            label: Text(tr('Añadir')),
           ),
           body: StreamBuilder<List<Restaurant>>(
             stream: _restaurants,
@@ -289,7 +290,7 @@ class _SharedListScreenState extends State<SharedListScreen>
         if (header) ...[
           InviteCard(
             code: l.inviteCode,
-            text: 'Compártelo para que se unan a la lista.',
+            text: tr('Compártelo para que se unan a la lista.'),
           ),
           const SizedBox(height: 4),
           Wrap(
@@ -305,10 +306,10 @@ class _SharedListScreenState extends State<SharedListScreen>
           ),
         ],
         if (items.isEmpty)
-          const EmptyState(
+          EmptyState(
             emoji: '🍜',
-            title: 'Nada por aquí',
-            message: 'Añade restaurantes con el botón +',
+            title: tr('Nada por aquí'),
+            message: tr('Añade restaurantes con el botón +'),
             inList: true,
           ),
         for (final r in items) _tile(l, r, ratings, me),

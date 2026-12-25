@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../utils/legal.dart';
 import 'admin_metrics_screen.dart';
 import 'profile_edit_screen.dart';
+import '../l10n/i18n.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -28,17 +29,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _deleteAccount() async {
     final ok = await confirmDialog(
       context,
-      title: 'Eliminar cuenta',
-      message: 'Se borrarán tu perfil y tus restaurantes personales. '
-          'Esta acción no se puede deshacer.',
-      confirm: 'Eliminar',
+      title: tr('Eliminar cuenta'),
+      message: tr('Se borrarán tu perfil y tus restaurantes personales. '
+          'Esta acción no se puede deshacer.'),
+      confirm: tr('Eliminar'),
       destructive: true,
     );
     if (!ok || !mounted) return;
     String? password;
     if (!AuthService.usesGoogle) {
       password = await textDialog(context,
-          title: 'Confirma tu contraseña', label: 'Contraseña', confirm: 'Eliminar', obscure: true);
+          title: tr('Confirma tu contraseña'), label: tr('Contraseña'), confirm: tr('Eliminar'), obscure: true);
       if (password == null) return;
     }
     try {
@@ -53,12 +54,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final email = AuthService.user?.email ?? '';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mi perfil'),
+        title: Text(tr('Mi perfil')),
         actions: [
           StreamBuilder<UserProfile?>(
             stream: _barStream,
             builder: (context, snap) => IconButton(
-              tooltip: 'Editar perfil',
+              tooltip: tr('Editar perfil'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: snap.data == null
                   ? null
@@ -118,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         ListTile(
                           leading: const Icon(Icons.edit_outlined),
-                          title: const Text('Editar perfil'),
+                          title: Text(tr('Editar perfil')),
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -127,13 +128,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         ListTile(
                           leading: const Icon(Icons.logout),
-                          title: const Text('Cerrar sesión'),
+                          title: Text(tr('Cerrar sesión')),
                           onTap: AuthService.signOut,
                         ),
                         ListTile(
                           leading: Icon(Icons.delete_forever_outlined,
                               color: Theme.of(context).colorScheme.error),
-                          title: Text('Eliminar cuenta',
+                          title: Text(tr('Eliminar cuenta'),
                               style: TextStyle(
                                   color: Theme.of(context).colorScheme.error)),
                           onTap: _deleteAccount,
@@ -141,17 +142,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
-                  const SectionTitle('Apariencia'),
+                  SectionTitle(tr('Apariencia')),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: ValueListenableBuilder<String>(
                         valueListenable: themeSetting,
                         builder: (context, v, _) => SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(value: 'light', label: Text('Claro'), icon: Icon(Icons.light_mode_outlined)),
-                            ButtonSegment(value: 'dark', label: Text('Oscuro'), icon: Icon(Icons.dark_mode_outlined)),
-                            ButtonSegment(value: 'system', label: Text('Auto'), icon: Icon(Icons.brightness_auto_outlined)),
+                          segments: [
+                            ButtonSegment(value: 'light', label: Text(tr('Claro')), icon: Icon(Icons.light_mode_outlined)),
+                            ButtonSegment(value: 'dark', label: Text(tr('Oscuro')), icon: Icon(Icons.dark_mode_outlined)),
+                            ButtonSegment(value: 'system', label: Text(tr('Auto')), icon: Icon(Icons.brightness_auto_outlined)),
                           ],
                           selected: {v},
                           onSelectionChanged: (s) {
@@ -162,7 +163,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
-                  const SectionTitle('Privacidad'),
+                  SectionTitle(tr('Idioma')),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: I18n.setting,
+                        builder: (context, v, _) => SegmentedButton<String>(
+                          segments: [
+                            for (final e in I18n.names.entries)
+                              ButtonSegment(value: e.key, label: Text(e.key == 'auto' ? tr(e.value) : e.value)),
+                          ],
+                          selected: {v},
+                          onSelectionChanged: (s) => I18n.setting.value = s.first,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SectionTitle(tr('Privacidad')),
                   Card(
                     child: Column(
                       children: [
@@ -170,10 +188,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           stream: _optOut,
                           builder: (context, s) => SwitchListTile(
                             secondary: const Icon(Icons.insights_outlined),
-                            title: const Text('Contribuir a las medias anónimas'),
-                            subtitle: const Text(
-                                'Tus notas cuentan en la "Media DuelsEat" de cada restaurante, '
-                                'siempre mezcladas con las de al menos 5 personas.'),
+                            title: Text(tr('Contribuir a las medias anónimas')),
+                            subtitle: Text(
+                                tr('Tus notas cuentan en la "Media DuelsEat" de cada restaurante, '
+                                'siempre mezcladas con las de al menos 5 personas.')),
                             value: !(s.data ?? false),
                             onChanged: s.hasData
                                 ? (v) => Db.setStatsOptOut(!v)
@@ -182,13 +200,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         ListTile(
                           leading: const Icon(Icons.privacy_tip_outlined),
-                          title: const Text('Política de privacidad'),
+                          title: Text(tr('Política de privacidad')),
                           trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                           onTap: () => openLegal('privacidad'),
                         ),
                         ListTile(
                           leading: const Icon(Icons.description_outlined),
-                          title: const Text('Condiciones de uso'),
+                          title: Text(tr('Condiciones de uso')),
                           trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                           onTap: () => openLegal('terminos'),
                         ),
@@ -205,9 +223,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: ListTile(
                                 leading: const Icon(Icons.query_stats_rounded,
                                     color: AppColors.aubergine),
-                                title: const Text('Métricas (admin)',
+                                title: Text(tr('Métricas (admin)'),
                                     style: TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: const Text('Uso, duelos, retención y monetización'),
+                                subtitle: Text(tr('Uso, duelos, retención y monetización')),
                                 trailing: const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.push(
                                   context,

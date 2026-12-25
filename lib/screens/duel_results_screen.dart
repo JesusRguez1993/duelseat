@@ -10,6 +10,7 @@ import '../services/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'results_story_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Resultados de un duelo terminado. Solo muestra medias, nunca la nota
 /// concreta que cada persona puso a cada restaurante.
@@ -47,7 +48,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 Icon(Icons.card_giftcard_rounded, color: AppColors.peachInk),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text('Paga el premio desde la app',
+                  child: Text(tr('Paga el premio desde la app'),
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ],
@@ -58,9 +59,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                   ? (_voucherAnswer == 'yes'
                       ? '¡Apuntado! Te avisaremos cuando esté disponible.'
                       : 'Gracias, nos ayuda a decidir qué hacer.')
-                  : 'Estamos pensando en que el perdedor pueda comprar "${d.prize}" '
-                      'como bono de un restaurante y regalárselo al ganador aquí mismo. '
-                      '¿Lo usarías?',
+                  : trf('Estamos pensando en que el perdedor pueda comprar "{0}" como bono de un restaurante y regalárselo al ganador aquí mismo. ¿Lo usarías?', [d.prize]),
               style: TextStyle(color: AppColors.peachInk),
             ),
             if (!answered) ...[
@@ -70,14 +69,14 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => answer('no'),
-                      child: const Text('No'),
+                      child: Text(tr('No')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(
                       onPressed: () => answer('yes'),
-                      child: const Text('Sí, lo usaría'),
+                      child: Text(tr('Sí, lo usaría')),
                     ),
                   ),
                 ],
@@ -115,12 +114,12 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Resultados'),
+        title: Text(tr('Resultados')),
         actions: [
           FutureBuilder<DuelResults>(
             future: _future,
             builder: (context, snap) => IconButton(
-              tooltip: 'Compartir como historia',
+              tooltip: tr('Compartir como historia'),
               icon: const Icon(Icons.ios_share_rounded),
               onPressed: !snap.hasData
                   ? null
@@ -139,7 +138,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.hasError) {
-            return Center(child: Text('No se pudieron cargar: ${snap.error}'));
+            return Center(child: Text(trf('No se pudieron cargar: {0}', [snap.error])));
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final res = snap.data!;
@@ -160,20 +159,20 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.ios_share_rounded),
-                      label: const Text('Compartir en tu historia'),
+                      label: Text(tr('Compartir en tu historia')),
                     ),
                   ),
                   if (d.prize.isNotEmpty && res.winners(d.winBy).isNotEmpty) _voucherCard(),
-                  const SectionTitle('Clasificación'),
+                  SectionTitle(tr('Clasificación')),
                   _ranking(res),
-                  const SectionTitle('Premios de broma'),
+                  SectionTitle(tr('Premios de broma')),
                   _awards(res),
-                  SectionTitle('Por apartados'),
+                  SectionTitle(tr('Por apartados')),
                   SegmentedButton<String>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'others', label: Text('Nota de los demás')),
-                      ButtonSegment(value: 'all', label: Text('Con la propia')),
+                    segments: [
+                      ButtonSegment(value: 'others', label: Text(tr('Nota de los demás'))),
+                      ButtonSegment(value: 'all', label: Text(tr('Con la propia'))),
                     ],
                     selected: {_view},
                     onSelectionChanged: (s) => setState(() => _view = s.first),
@@ -240,8 +239,8 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 ),
                 child: Text(
                   winners.length == 1
-                      ? '🎁 Se lleva: ${d.prize}'
-                      : '🎁 Premio en juego: ${d.prize} (¿desempate?)',
+                      ? trf('🎁 Se lleva: {0}', [d.prize])
+                      : trf('🎁 Premio en juego: {0} (¿desempate?)', [d.prize]),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -277,8 +276,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 title: Text(d.alias(uid),
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(
-                  '${s?.restaurants ?? 0} restaurantes · '
-                  'Demás ${fmtScore(s?.totalOthers)} · Total ${fmtScore(s?.totalAll)}',
+                  trf('{0} restaurantes · Demás {1} · Total {2}', [s?.restaurants ?? 0, fmtScore(s?.totalOthers), fmtScore(s?.totalAll)]),
                 ),
                 trailing: ScoreBadge(s?.total(d.winBy), big: true),
               );
@@ -295,21 +293,21 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
       if (winners.isEmpty) continue;
       final a = awardFor(c);
       tiles.add(_awardTile(a,
-          '${joinNames(_names(winners))} · ${fmtScore(res.scores[winners.first]?.category(c.id, d.winBy))} en ${c.name}'));
+          trf('{0} · {1} en {2}', [joinNames(_names(winners)), fmtScore(res.scores[winners.first]?.category(c.id, d.winBy)), c.name])));
     }
     final generous = res.mostGenerous();
     final harsh = res.harshest();
     if (d.memberIds.length > 1 && generous.isNotEmpty) {
       tiles.add(_awardTile(generousAward,
-          '${joinNames(_names(generous))} · puso de media ${fmtScore(res.scores[generous.first]?.givenAverage)}'));
+          trf('{0} · puso de media {1}', [joinNames(_names(generous)), fmtScore(res.scores[generous.first]?.givenAverage)])));
     }
     if (d.memberIds.length > 1 && harsh.isNotEmpty) {
       tiles.add(_awardTile(harshAward,
-          '${joinNames(_names(harsh))} · puso de media ${fmtScore(res.scores[harsh.first]?.givenAverage)}'));
+          trf('{0} · puso de media {1}', [joinNames(_names(harsh)), fmtScore(res.scores[harsh.first]?.givenAverage)])));
     }
     if (tiles.isEmpty) {
-      return const Card(
-        child: ListTile(title: Text('Sin notas suficientes para repartir premios.')),
+      return Card(
+        child: ListTile(title: Text(tr('Sin notas suficientes para repartir premios.'))),
       );
     }
     return Card(child: Column(children: tiles));
@@ -318,7 +316,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
   Widget _awardTile(Award a, String text) => ListTile(
         leading: Text(a.emoji, style: const TextStyle(fontSize: 30)),
         title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${a.reason}\n$text'),
+        subtitle: Text(trf('{0}\n{1}', [a.reason, text])),
         isThreeLine: true,
       );
 
@@ -340,7 +338,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
         child: DataTable(
           columnSpacing: 18,
           columns: [
-            const DataColumn(label: Text('Apartado')),
+            DataColumn(label: Text(tr('Apartado'))),
             for (final uid in members)
               DataColumn(label: Text(d.alias(uid)), numeric: true),
           ],
@@ -355,7 +353,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
             DataRow(
               color: WidgetStatePropertyAll(scheme.primaryContainer.withValues(alpha: 0.4)),
               cells: [
-                const DataCell(Text('TOTAL', style: TextStyle(fontWeight: FontWeight.w900))),
+                DataCell(Text(tr('TOTAL'), style: TextStyle(fontWeight: FontWeight.w900))),
                 for (final uid in members)
                   cell(res.scores[uid]?.total(_view), res.winners(_view), uid),
               ],

@@ -14,6 +14,7 @@ import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 import 'reservations_screen.dart';
+import '../l10n/i18n.dart';
 
 /// Acciones sobre los restaurantes personales: quiero ir, visitas, favoritos.
 
@@ -51,16 +52,16 @@ Future<bool> handleExisting(BuildContext context, RestaurantDraft d, {bool visit
   final action = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Ya lo tienes'),
-      content: Text('"${r.name}" ya está en $where.'),
+      title: Text(tr('Ya lo tienes')),
+      content: Text(trf('"{0}" ya está en {1}.', [r.name, where])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
         if (visited)
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'visit'),
-            child: Text(r.visited ? 'Sumar visita' : 'He ido'),
+            child: Text(r.visited ? tr('Sumar visita') : tr('He ido')),
           ),
-        FilledButton(onPressed: () => Navigator.pop(ctx, 'open'), child: const Text('Ver ficha')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'open'), child: Text(tr('Ver ficha'))),
       ],
     ),
   );
@@ -88,14 +89,14 @@ Future<void> addPlaceAsVisited(BuildContext context, RestaurantDraft d) async {
   final r = Restaurant(id: id, name: d.name);
   final scores = await _rate(context, r);
   if (scores != null) await Db.saveMyRating(r, scores, date: date);
-  if (context.mounted) showSnack(context, '¡Visita guardada! Ya está en Visitados.');
+  if (context.mounted) showSnack(context, tr('¡Visita guardada! Ya está en Visitados.'));
 }
 
 /// Guarda un sitio en "Quiero ir" (avisando si ya lo tienes).
 Future<void> addPlaceWantToGo(BuildContext context, RestaurantDraft d) async {
   if (await handleExisting(context, d)) return;
   await Db.addMyRestaurant(d, visited: false);
-  if (context.mounted) showSnack(context, 'Guardado en "Quiero ir" 🔖');
+  if (context.mounted) showSnack(context, tr('Guardado en "Quiero ir" 🔖'));
 }
 
 Future<void> addMyRestaurant(BuildContext context, {required bool visited}) async {
@@ -103,9 +104,9 @@ Future<void> addMyRestaurant(BuildContext context, {required bool visited}) asyn
     context,
     MaterialPageRoute(
       builder: (_) => RestaurantFormScreen(
-        title: visited ? 'Restaurante visitado' : 'Quiero ir',
+        title: visited ? tr('Restaurante visitado') : tr('Quiero ir'),
         askDate: visited,
-        submitLabel: visited ? 'Guardar y valorar' : 'Guardar',
+        submitLabel: visited ? tr('Guardar y valorar') : tr('Guardar'),
       ),
     ),
   );
@@ -127,22 +128,22 @@ Future<void> markVisited(BuildContext context, Restaurant r) async {
   if (date == null || !context.mounted) return;
   final scores = await _rate(context, r);
   await Db.addVisit(r, date, scores: scores);
-  if (context.mounted) showSnack(context, '¡Visita guardada! Ya está en Visitados.');
+  if (context.mounted) showSnack(context, tr('¡Visita guardada! Ya está en Visitados.'));
 }
 
 /// Repite visita: fecha y, si quiere, actualiza la valoración.
 Future<void> addRepeatVisit(BuildContext context, Restaurant r) async {
-  final date = await pickVisitDate(context, help: '¿Cuándo volviste?');
+  final date = await pickVisitDate(context, help: tr('¿Cuándo volviste?'));
   if (date == null || !context.mounted) return;
   await Db.addVisit(r, date);
   if (!context.mounted) return;
   final again = await confirmDialog(
     context,
-    title: 'Visita nº ${r.visitCount + 1} guardada',
-    message: '¿Ha cambiado tu opinión? Si vuelves a valorar, se guarda tu nota de esta '
-        'visita y podrás ver cómo evoluciona el sitio.',
-    confirm: 'Valorar esta visita',
-    cancel: 'Mantener mi nota',
+    title: trf('Visita nº {0} guardada', [r.visitCount + 1]),
+    message: tr('¿Ha cambiado tu opinión? Si vuelves a valorar, se guarda tu nota de esta '
+        'visita y podrás ver cómo evoluciona el sitio.'),
+    confirm: tr('Valorar esta visita'),
+    cancel: tr('Mantener mi nota'),
   );
   if (again && context.mounted) {
     final scores = await _rate(context, r);
@@ -162,7 +163,7 @@ Future<void> editMyRestaurant(BuildContext context, Restaurant r) async {
   final draft = await Navigator.push<RestaurantDraft>(
     context,
     MaterialPageRoute(
-      builder: (_) => RestaurantFormScreen(title: 'Editar restaurante', initial: r),
+      builder: (_) => RestaurantFormScreen(title: tr('Editar restaurante'), initial: r),
     ),
   );
   if (draft == null) return;
@@ -205,7 +206,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                           r.wantToGo ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
                           size: 18,
                           color: AppColors.aubergineSoft),
-                      label: Text(r.visited ? 'Quiero volver' : 'Quiero ir'),
+                      label: Text(r.visited ? tr('Quiero volver') : tr('Quiero ir')),
                       selected: r.wantToGo,
                       onSelected: (v) {
                         Navigator.pop(ctx);
@@ -218,7 +219,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                             r.favorite ? Icons.favorite_rounded : Icons.favorite_outline_rounded,
                             size: 18,
                             color: const Color(0xFFD6336C)),
-                        label: const Text('Favorito'),
+                        label: Text(tr('Favorito')),
                         selected: r.favorite,
                         onSelected: (v) {
                           Navigator.pop(ctx);
@@ -237,8 +238,8 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.event_available_rounded),
-                title: const Text('Tengo reserva'),
-                subtitle: const Text('Te preguntaremos después si fuiste'),
+                title: Text(tr('Tengo reserva')),
+                subtitle: Text(tr('Te preguntaremos después si fuiste')),
                 onTap: () {
                   Navigator.pop(ctx);
                   addReservation(context,
@@ -251,7 +252,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               if (!r.visited)
                 ListTile(
                   leading: const Icon(Icons.check_circle_outline_rounded),
-                  title: const Text('He ido: guardar visita y valorar'),
+                  title: Text(tr('He ido: guardar visita y valorar')),
                   onTap: () {
                     Navigator.pop(ctx);
                     markVisited(context, r);
@@ -260,7 +261,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               else ...[
                 ListTile(
                   leading: const Icon(Icons.replay_rounded),
-                  title: const Text('He vuelto: sumar visita'),
+                  title: Text(tr('He vuelto: sumar visita')),
                   onTap: () {
                     Navigator.pop(ctx);
                     addRepeatVisit(context, r);
@@ -268,7 +269,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                 ),
                 ListTile(
                   leading: const Icon(Icons.star_outline_rounded),
-                  title: const Text('Cambiar valoración'),
+                  title: Text(tr('Cambiar valoración')),
                   onTap: () {
                     Navigator.pop(ctx);
                     rateMyRestaurant(context, r);
@@ -276,8 +277,8 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
                 ),
                 ListTile(
                   leading: const Icon(Icons.event_note_outlined),
-                  title: Text('Visitas (${r.visitCount})'),
-                  subtitle: const Text('Ver las fechas o quitar una'),
+                  title: Text(trf('Visitas ({0})', [r.visitCount])),
+                  subtitle: Text(tr('Ver las fechas o quitar una')),
                   onTap: () {
                     Navigator.pop(ctx);
                     manageVisits(context, r);
@@ -286,7 +287,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               ],
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Editar datos'),
+                title: Text(tr('Editar datos')),
                 onTap: () {
                   Navigator.pop(ctx);
                   editMyRestaurant(context, r);
@@ -294,13 +295,13 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded),
-                title: const Text('Eliminar'),
+                title: Text(tr('Eliminar')),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final ok = await confirmDialog(context,
-                      title: 'Eliminar restaurante',
-                      message: '¿Seguro que quieres eliminar "${r.name}"? Se borrarán sus visitas.',
-                      confirm: 'Eliminar',
+                      title: tr('Eliminar restaurante'),
+                      message: trf('¿Seguro que quieres eliminar "{0}"? Se borrarán sus visitas.', [r.name]),
+                      confirm: tr('Eliminar'),
                       destructive: true);
                   if (ok) await Db.deleteMyRestaurant(r.id);
                 },
@@ -326,15 +327,15 @@ Future<void> manageVisits(BuildContext context, Restaurant r) async {
         shrinkWrap: true,
         children: [
           ListTile(
-            title: Text('Visitas a ${r.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Toca la papelera para quitar una'),
+            title: Text(trf('Visitas a {0}', [r.name]), style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(tr('Toca la papelera para quitar una')),
           ),
           for (final d in dates)
             ListTile(
               leading: const Icon(Icons.event_available_rounded),
               title: Text(fmtDate(d)),
               trailing: IconButton(
-                tooltip: 'Quitar esta visita',
+                tooltip: tr('Quitar esta visita'),
                 icon: const Icon(Icons.delete_outline_rounded),
                 onPressed: () => Navigator.pop(ctx, d),
               ),
@@ -347,16 +348,16 @@ Future<void> manageVisits(BuildContext context, Restaurant r) async {
   bool? keep;
   if (dates.length <= 1) {
     keep = await confirmDialog(context,
-        title: 'Era tu única visita',
-        message: 'Dejará de estar en Visitados (tu valoración se guarda). ¿Lo dejo en "Quiero ir"?',
-        confirm: 'Sí, en Quiero ir',
-        cancel: 'No');
+        title: tr('Era tu única visita'),
+        message: tr('Dejará de estar en Visitados (tu valoración se guarda). ¿Lo dejo en "Quiero ir"?'),
+        confirm: tr('Sí, en Quiero ir'),
+        cancel: tr('No'));
     if (!context.mounted) return;
   } else {
     final ok = await confirmDialog(context,
-        title: 'Quitar visita', message: 'Se quitará la visita del ${fmtDate(pick)}.', confirm: 'Quitar');
+        title: tr('Quitar visita'), message: trf('Se quitará la visita del {0}.', [fmtDate(pick)]), confirm: tr('Quitar'));
     if (!ok) return;
   }
   await Db.removeVisit(r, pick, keepWantToGo: keep);
-  if (context.mounted) showSnack(context, 'Visita quitada.');
+  if (context.mounted) showSnack(context, tr('Visita quitada.'));
 }

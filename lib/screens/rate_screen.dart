@@ -4,6 +4,7 @@ import '../logic/stats.dart';
 import '../models/category.dart';
 import '../widgets/common.dart';
 import '../widgets/star_rating.dart';
+import '../l10n/i18n.dart';
 
 /// Pantalla para puntuar un restaurante por apartados.
 /// Devuelve `Map<String, double?>` (null = No aplica) con Navigator.pop.
@@ -34,7 +35,7 @@ class _RateScreenState extends State<RateScreen> {
       for (final c in widget.categories) c.id: _scores[c.id],
     };
     if (result.values.every((v) => v == null)) {
-      showSnack(context, 'Pon nota al menos a un apartado.');
+      showSnack(context, tr('Pon nota al menos a un apartado.'));
       return;
     }
     Navigator.pop(context, result);
@@ -46,7 +47,7 @@ class _RateScreenState extends State<RateScreen> {
     final scheme = Theme.of(context).colorScheme;
     final avg = averageOf(widget.categories.map((c) => _scores[c.id]));
     return Scaffold(
-      appBar: AppBar(title: const Text('Valorar')),
+      appBar: AppBar(title: Text(tr('Valorar'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -64,8 +65,8 @@ class _RateScreenState extends State<RateScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Toca o desliza sobre las estrellas (admite medias). '
-                'Marca "No aplica" si no procede, por ejemplo si no pedisteis postre.',
+                tr('Toca o desliza sobre las estrellas (admite medias). '
+                'Marca "No aplica" si no procede, por ejemplo si no pedisteis postre.'),
                 style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               if (widget.note != null) ...[
@@ -86,7 +87,7 @@ class _RateScreenState extends State<RateScreen> {
             style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14)),
             onPressed: _save,
-            child: const Text('Guardar valoración'),
+            child: Text(tr('Guardar valoración')),
           ),
         ),
       ),
@@ -111,7 +112,7 @@ class _RateScreenState extends State<RateScreen> {
                       style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 Text(
-                  na ? 'N/A' : (value == null ? '' : value.toStringAsFixed(1).replaceAll('.', ',')),
+                  na ? tr('N/A') : (value == null ? '' : value.toStringAsFixed(1).replaceAll('.', ',')),
                   style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
@@ -133,7 +134,7 @@ class _RateScreenState extends State<RateScreen> {
                   onChanged: (v) => setState(() => _scores[c.id] = v),
                 ),
                 FilterChip(
-                  label: const Text('No aplica'),
+                  label: Text(tr('No aplica')),
                   selected: na,
                   onSelected: (sel) => setState(() {
                     if (sel) {

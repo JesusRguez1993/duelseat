@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/catalog_service.dart';
 import '../services/location_service.dart';
 import '../services/places_service.dart';
+import '../l10n/i18n.dart';
 
 /// Un lugar elegido: tu ubicación, una ciudad o un sitio del catálogo.
 class PickedPlace {
@@ -83,14 +84,14 @@ class _PlacePickerState extends State<_PlacePicker> {
     setState(() => _locating = false);
     if (here == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No pude saber dónde estás. Revisa el permiso de ubicación.')),
+        SnackBar(content: Text(tr('No pude saber dónde estás. Revisa el permiso de ubicación.'))),
       );
       return;
     }
     // El país de tu zona pasa a ser el de "Buscar en …".
     CatalogService.country = await CatalogService.countryAt(here.lat, here.lng);
     if (!mounted) return;
-    Navigator.pop(context, PickedPlace('Cerca de ti', here, isMe: true));
+    Navigator.pop(context, PickedPlace(tr('Cerca de ti'), here, isMe: true));
   }
 
   @override
@@ -121,7 +122,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Ciudad, pueblo o un restaurante de la zona',
+                  hintText: tr('Ciudad, pueblo o un restaurante de la zona'),
                   suffixIcon: _loading
                       ? const Padding(
                           padding: EdgeInsets.all(14),
@@ -134,13 +135,13 @@ class _PlacePickerState extends State<_PlacePicker> {
                 leading: _locating
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.my_location_rounded),
-                title: const Text('Cerca de mí'),
+                title: Text(tr('Cerca de mí')),
                 onTap: _locating ? null : _me,
               ),
               if (_cities.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 8, left: 4),
-                  child: Text('Ciudades y pueblos', style: TextStyle(color: outline, fontSize: 12)),
+                  child: Text(tr('Ciudades y pueblos'), style: TextStyle(color: outline, fontSize: 12)),
                 ),
                 for (final c in _cities)
                   ListTile(
@@ -159,7 +160,7 @@ class _PlacePickerState extends State<_PlacePicker> {
               if (_places.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 8, left: 4),
-                  child: Text('Cerca de un sitio', style: TextStyle(color: outline, fontSize: 12)),
+                  child: Text(tr('Cerca de un sitio'), style: TextStyle(color: outline, fontSize: 12)),
                 ),
                 for (final p in _places)
                   ListTile(
@@ -168,13 +169,13 @@ class _PlacePickerState extends State<_PlacePicker> {
                     subtitle: Text([p.address, p.zone].where((v) => v.isNotEmpty).join(' · '),
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () => Navigator.pop(
-                        context, PickedPlace('Cerca de ${p.name}', LatLng(p.lat, p.lng))),
+                        context, PickedPlace(trf('Cerca de {0}', [p.name]), LatLng(p.lat, p.lng))),
                   ),
               ],
               if (!_loading && _q.text.trim().length >= 2 && _cities.isEmpty && _places.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('No encuentro ese lugar. Prueba con el nombre de la ciudad o de un sitio de la zona.',
+                  child: Text(tr('No encuentro ese lugar. Prueba con el nombre de la ciudad o de un sitio de la zona.'),
                       style: TextStyle(color: outline)),
                 ),
             ],

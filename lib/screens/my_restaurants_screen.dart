@@ -15,6 +15,7 @@ import 'map_screen.dart';
 import 'duplicates_screen.dart';
 import 'visit_inbox_screen.dart';
 import 'my_restaurant_actions.dart';
+import '../l10n/i18n.dart';
 
 /// Mis sitios: Quiero ir · Visitados · Favoritos · Listas compartidas.
 /// Un sitio puede estar a la vez en varios (p. ej. visitado y "quiero volver").
@@ -35,10 +36,10 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Mis sitios'),
+          title: Text(tr('Mis sitios')),
           actions: [
             IconButton(
-              tooltip: 'Reservas',
+              tooltip: tr('Reservas'),
               icon: const Icon(Icons.event_available_rounded),
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const ReservationsScreen())),
@@ -47,7 +48,7 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
               stream: _canPreload,
               builder: (context, snap) => snap.data == true
                   ? IconButton(
-                      tooltip: 'Precarga de visitas',
+                      tooltip: tr('Precarga de visitas'),
                       icon: const Icon(Icons.fact_check_outlined),
                       onPressed: () => Navigator.push(
                         context,
@@ -57,7 +58,7 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
                   : const SizedBox.shrink(),
             ),
             IconButton(
-              tooltip: 'Ver en el mapa',
+              tooltip: tr('Ver en el mapa'),
               icon: const Icon(Icons.map_outlined),
               onPressed: () => Navigator.push(
                 context,
@@ -65,27 +66,27 @@ class _MyRestaurantsScreenState extends State<MyRestaurantsScreen> {
               ),
             ),
             IconButton(
-              tooltip: 'Unirme a una lista con código',
+              tooltip: tr('Unirme a una lista con código'),
               icon: const Icon(Icons.group_add_outlined),
               onPressed: () => joinWithCodeFlow(context),
             ),
             const SizedBox(width: 6),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [
-              Tab(text: 'Quiero ir'),
-              Tab(text: 'Visitados'),
-              Tab(text: 'Favoritos'),
-              Tab(text: 'Listas compartidas'),
+              Tab(text: tr('Quiero ir')),
+              Tab(text: tr('Visitados')),
+              Tab(text: tr('Favoritos')),
+              Tab(text: tr('Listas compartidas')),
             ],
           ),
         ),
         body: StreamBuilder<List<Restaurant>>(
           stream: _stream,
           builder: (context, snap) {
-            if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+            if (snap.hasError) return Center(child: Text(trf('Error: {0}', [snap.error])));
             final all = snap.data;
             final dups = all == null ? 0 : Db.duplicateGroups(all).length;
             return TabBarView(
@@ -167,13 +168,13 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
           heroTag: null,
           onPressed: () => addMyRestaurant(context, visited: false),
           icon: const Icon(Icons.bookmark_add_outlined),
-          label: const Text('Quiero ir'),
+          label: Text(tr('Quiero ir')),
         ),
       _Kind.visited => FloatingActionButton.extended(
           heroTag: null,
           onPressed: () => addMyRestaurant(context, visited: true),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Añadir visitado'),
+          label: Text(tr('Añadir visitado')),
         ),
       _Kind.favorite => null,
     };
@@ -182,19 +183,19 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
       body = const Center(child: CircularProgressIndicator());
     } else if (places.isEmpty) {
       body = switch (widget.kind) {
-        _Kind.want => const EmptyState(
+        _Kind.want => EmptyState(
             emoji: '🔖',
-            title: 'Nada en "Quiero ir"',
-            message: 'Guarda aquí los sitios a los que quieres ir. '
-                'Cuando vayas, pulsa "He ido" y pasará a Visitados.'),
-        _Kind.visited => const EmptyState(
+            title: tr('Nada en "Quiero ir"'),
+            message: tr('Guarda aquí los sitios a los que quieres ir. '
+                'Cuando vayas, pulsa "He ido" y pasará a Visitados.')),
+        _Kind.visited => EmptyState(
             emoji: '🍽️',
-            title: 'Aún no has visitado ninguno',
-            message: 'Añade un sitio en el que ya hayas estado, o pulsa "He ido" en uno de "Quiero ir".'),
-        _Kind.favorite => const EmptyState(
+            title: tr('Aún no has visitado ninguno'),
+            message: tr('Añade un sitio en el que ya hayas estado, o pulsa "He ido" en uno de "Quiero ir".')),
+        _Kind.favorite => EmptyState(
             emoji: '❤️',
-            title: 'Sin favoritos',
-            message: 'Abre un sitio visitado y márcalo como favorito.'),
+            title: tr('Sin favoritos'),
+            message: tr('Abre un sitio visitado y márcalo como favorito.')),
       };
     } else {
       final sortOptions = <(String, String)>[
@@ -238,7 +239,7 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
                     title: Text(
                         '${widget.dups} posible${widget.dups == 1 ? '' : 's'} repetido${widget.dups == 1 ? '' : 's'}',
                         style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: const Text('Revísalos y decide si fusionarlos'),
+                    subtitle: Text(tr('Revísalos y decide si fusionarlos')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.push(
                         context, MaterialPageRoute(builder: (_) => const DuplicatesScreen())),
@@ -257,8 +258,8 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
                           final h = await LocationService.current();
                           if (!mounted) return;
                           if (h == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text('Activa la ubicación para ordenar por cercanía.')));
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(tr('Activa la ubicación para ordenar por cercanía.'))));
                             return;
                           }
                           _here = h;
@@ -274,7 +275,7 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('Agrupar:', style: TextStyle(color: AppColors.muted)),
+                  Text(tr('Agrupar:'), style: TextStyle(color: AppColors.muted)),
                   for (final (v, l) in const [('none', 'No'), ('city', 'Ciudad'), ('cuisine', 'Cocina')])
                     ChoiceChip(
                       label: Text(l),
@@ -347,7 +348,7 @@ class _PlaceTile extends StatelessWidget {
         trailing: kind == _Kind.want
             ? TextButton(
                 onPressed: () => r.visited ? addRepeatVisit(context, r) : markVisited(context, r),
-                child: Text(r.visited ? 'He vuelto' : 'He ido'),
+                child: Text(r.visited ? tr('He vuelto') : tr('He ido')),
               )
             : ScoreBadge(r.average),
         onTap: () => showMyRestaurantSheet(context, r),

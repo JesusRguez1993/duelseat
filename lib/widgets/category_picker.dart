@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
+import '../l10n/i18n.dart';
 
 /// Hoja para cambiar los apartados de un duelo que aún no ha empezado.
 Future<List<RatingCategory>?> editCategories(
@@ -37,7 +38,7 @@ Future<List<RatingCategory>?> editCategories(
               title: Text(c.name,
                   style: TextStyle(
                       fontWeight: selected.contains(c.id) ? FontWeight.w700 : FontWeight.w400)),
-              subtitle: own ? const Text('Apartado propio') : (c.hint == null ? null : Text(c.hint!)),
+              subtitle: own ? Text(tr('Apartado propio')) : (c.hint == null ? null : Text(c.hint!)),
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: (v) => setState(() => v == true ? selected.add(c.id) : selected.remove(c.id)),
             );
@@ -52,7 +53,7 @@ Future<List<RatingCategory>?> editCategories(
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text('Apartados a puntuar · ${result().length} marcados',
+                    child: Text(trf('Apartados a puntuar · {0} marcados', [result().length]),
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   ),
                   Flexible(
@@ -71,8 +72,8 @@ Future<List<RatingCategory>?> editCategories(
                                   maxLength: 30,
                                   textCapitalization: TextCapitalization.sentences,
                                   onSubmitted: (_) => add(),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Añadir apartado propio',
+                                  decoration: InputDecoration(
+                                    labelText: tr('Añadir apartado propio'),
                                     counterText: '',
                                   ),
                                 ),
@@ -91,7 +92,7 @@ Future<List<RatingCategory>?> editCategories(
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: result().isEmpty ? null : () => Navigator.pop(ctx, result()),
-                        child: const Text('Guardar apartados'),
+                        child: Text(tr('Guardar apartados')),
                       ),
                     ),
                   ),

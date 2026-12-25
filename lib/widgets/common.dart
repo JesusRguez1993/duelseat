@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/format.dart';
+import '../l10n/i18n.dart';
 
 void showSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -69,7 +70,7 @@ Future<String?> textDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancelar'),
+          child: Text(tr('Cancelar')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),

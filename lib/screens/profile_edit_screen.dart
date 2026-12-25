@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../services/db.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../l10n/i18n.dart';
 
 class ProfileEditScreen extends StatefulWidget {
   final UserProfile? initial;
@@ -60,24 +61,24 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       if (x == null) return;
       final bytes = await x.readAsBytes();
       if (bytes.length > 250000) {
-        if (mounted) showSnack(context, 'La imagen es demasiado grande. Prueba con otra.');
+        if (mounted) showSnack(context, tr('La imagen es demasiado grande. Prueba con otra.'));
         return;
       }
       final mime = x.mimeType ?? 'image/jpeg';
       setState(() => _photo = 'data:$mime;base64,${base64Encode(bytes)}');
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo cargar la imagen.');
+      if (mounted) showSnack(context, tr('No se pudo cargar la imagen.'));
     }
   }
 
   Future<void> _save() async {
     final alias = _alias.text.trim();
     if (alias.isEmpty) {
-      showSnack(context, 'Elige un alias.');
+      showSnack(context, tr('Elige un alias.'));
       return;
     }
     if (alias.length > 30) {
-      showSnack(context, 'El alias puede tener como máximo 30 caracteres.');
+      showSnack(context, tr('El alias puede tener como máximo 30 caracteres.'));
       return;
     }
     setState(() => _busy = true);
@@ -95,7 +96,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       if (!mounted) return;
       if (!widget.firstTime) Navigator.pop(context);
     } catch (e) {
-      if (mounted) showSnack(context, 'No se pudo guardar: $e');
+      if (mounted) showSnack(context, trf('No se pudo guardar: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -111,10 +112,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.firstTime ? 'Crea tu perfil' : 'Editar perfil'),
+        title: Text(widget.firstTime ? tr('Crea tu perfil') : tr('Editar perfil')),
         actions: [
           if (widget.firstTime)
-            TextButton(onPressed: AuthService.signOut, child: const Text('Salir')),
+            TextButton(onPressed: AuthService.signOut, child: Text(tr('Salir'))),
         ],
       ),
       body: Center(
@@ -124,10 +125,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               if (widget.firstTime)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                    '¡Bienvenido a DuelsEat! Elige cómo te verán tus rivales.',
+                    tr('¡Bienvenido a DuelsEat! Elige cómo te verán tus rivales.'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -153,7 +154,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       _photo = null;
                       _photoUrl = null;
                     }),
-                    child: const Text('Quitar foto'),
+                    child: Text(tr('Quitar foto')),
                   ),
                 ),
               const SizedBox(height: 16),
@@ -161,28 +162,28 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 controller: _alias,
                 maxLength: 30,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Alias *',
-                  helperText: 'Es el nombre que verán en los duelos',
+                decoration: InputDecoration(
+                  labelText: tr('Alias *'),
+                  helperText: tr('Es el nombre que verán en los duelos'),
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _city,
-                decoration: const InputDecoration(labelText: 'Ciudad'),
+                decoration: InputDecoration(labelText: tr('Ciudad')),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _bio,
                 maxLines: 3,
                 maxLength: 160,
-                decoration: const InputDecoration(
-                  labelText: 'Sobre mí',
-                  hintText: 'Fan del ramen, enemigo del cilantro…',
+                decoration: InputDecoration(
+                  labelText: tr('Sobre mí'),
+                  hintText: tr('Fan del ramen, enemigo del cilantro…'),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text('Tus cocinas favoritas',
+              Text(tr('Tus cocinas favoritas'),
                   style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(
@@ -198,7 +199,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              const Text('Presupuesto habitual por persona',
+              Text(tr('Presupuesto habitual por persona'),
                   style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(
@@ -213,14 +214,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text('€ hasta 15 € · €€ 15–30 € · €€€ 30–60 € · €€€€ más de 60 €',
+              Text(tr('€ hasta 15 € · €€ 15–30 € · €€€ 30–60 € · €€€€ más de 60 €'),
                   style: TextStyle(fontSize: 12)),
               const SizedBox(height: 16),
               FilledButton(
                 style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: _busy ? null : _save,
-                child: Text(widget.firstTime ? 'Empezar' : 'Guardar'),
+                child: Text(widget.firstTime ? tr('Empezar') : tr('Guardar')),
               ),
             ],
           ),
