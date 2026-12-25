@@ -97,9 +97,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: wfs_cache
-          key: wfs-v1-${{ matrix.prov }}-${{ github.run_id }}
+          key: wfs-v2-${{ matrix.prov }}-${{ github.run_id }}
           restore-keys: |
-            wfs-v1-${{ matrix.prov }}-
+            wfs-v2-${{ matrix.prov }}-
       - name: Calcular provincia ${{ matrix.prov }}
         run: |
           python tool/sun/compute.py ${{ matrix.prov }} > compute.log 2>&1 || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
@@ -111,7 +111,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: wfs_cache
-          key: wfs-v1-${{ matrix.prov }}-${{ github.run_id }}
+          key: wfs-v2-${{ matrix.prov }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

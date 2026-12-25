@@ -227,9 +227,10 @@ def fetch_cell(epsg, cx, cy):
     os.makedirs("wfs_cache", exist_ok=True)
     path = os.path.join("wfs_cache", f"{epsg}_{cx}_{cy}.gml.gz")
     new = False
-    if os.path.exists(path):
-        raw = gzip.open(path).read()
-    else:
+    raw = gzip.open(path).read() if os.path.exists(path) else None
+    if raw is not None and b"FeatureCollection" not in raw[:3000]:
+        raw = None  # copia mala de antes: se vuelve a pedir
+    if raw is None:
         bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
         url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
                f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
@@ -239,6 +240,11 @@ def fetch_cell(epsg, cx, cy):
                 time.sleep(float(os.environ.get("WFS_PAUSE", "1.5")))
                 r = requests.get(url, headers=UA, timeout=(15, 90))
                 r.raise_for_status()
+                # Solo vale una respuesta WFS de verdad (puede venir vacía en el campo). Cuando el
+                # Catastro bloquea devuelve una página HTML, a veces con código 200: eso NO se
+                # guarda ni se toma por "no hay edificios".
+                if b"FeatureCollection" not in r.content[:3000]:
+                    raise RuntimeError("respuesta que no es del WFS (bloqueo del Catastro)")
                 raw = r.content
                 break
             except Exception:  # noqa: BLE001
@@ -280,10 +286,16 @@ def run_wfs(m, last):
         polys, heights, was_new = got
         new += was_new
         if not polys:
-            continue
-        CITY = City(polys, np.array(heights))
-        ts = prepare_points(cell_ts)
-        results = finish([work(t) for t in ts])
+            # Zona sin edificios en 300 m (campo, playa…): sol sin obstáculos, como hace el
+            # cálculo normal ("sin edificios cerca"). No se pierde la terraza.
+            zero = base64.b64encode(bytes(360)).decode()
+            results = [{**{k: v for k, v in t.items() if k not in ("exact", "trees")},
+                        "hz": zero, "how": "sin edificios cerca", "tz": "", "hz2": "", "tz2": "", "mv": 2}
+                       for t in cell_ts]
+        else:
+            CITY = City(polys, np.array(heights))
+            ts = prepare_points(cell_ts)
+            results = finish([work(t) for t in ts])
         for r in results:
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
         out.flush()
