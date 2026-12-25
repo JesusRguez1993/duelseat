@@ -52,13 +52,26 @@ jobs:
           echo "release=$REL" >> "$GITHUB_OUTPUT"
           echo "::notice::Overture $REL"
 
-      - name: Foursquare (solo si hay token)
+      # El token de Foursquare caduca al mes: cada extracción buena se guarda en la release
+      # "catalog" (fsq.parquet, licencia Apache 2.0) y se reutiliza si el token ha caducado.
+      - name: Foursquare (con token, o la última extracción guardada)
         continue-on-error: true
         env:
           FSQ_TOKEN: ${{ secrets.FSQ_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python tool/catalog/fsq.py > fsq.log 2>&1 || { echo "::warning::Foursquare falló: $(tail -c 800 fsq.log | tr '\n' ' ')"; rm -f fsq_es.parquet; exit 0; }
-          tail -1 fsq.log | sed 's/^/::notice::/'
+          if python tool/catalog/fsq.py > fsq.log 2>&1 && [ -s fsq_es.parquet ]; then
+            tail -1 fsq.log | sed 's/^/::notice::/'
+            cp fsq_es.parquet "$RUNNER_TEMP/fsq.parquet"
+            gh release view catalog >/dev/null 2>&1 || gh release create catalog --target main --title "Catálogo" --notes "Catálogo de restaurantes"
+            gh release upload catalog "$RUNNER_TEMP/fsq.parquet" --clobber && echo "::notice::Extracción de Foursquare guardada para reutilizarla"
+          else
+            echo "::warning::Foursquare sin token válido: $(tail -c 300 fsq.log | tr '\n' ' ')"
+            rm -f fsq_es.parquet
+            if gh release download catalog -p fsq.parquet -O fsq_es.parquet --clobber 2>/dev/null; then
+              echo "::notice::Uso la última extracción de Foursquare guardada"
+            fi
+          fi
 
       - name: Generar catálogo
         env:
