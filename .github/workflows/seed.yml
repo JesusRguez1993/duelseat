@@ -1,0 +1,56 @@
+name: Datos de demostración (bots)
+
+# Los 5 bots rellenan la app de PRUEBA con sitios reales de Madrid, visitas, notas, una lista,
+# un duelo, días de uso y eventos, para ver el panel de administración con cifras.
+# Repetible: borra la demostración anterior de los bots y la vuelve a crear. Después lanza
+# "Métricas diarias" para que el panel se actualice. Solo a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      places:
+        description: "Sitios de Madrid a usar"
+        default: "24"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: agents
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Dependencias
+        working-directory: tool/agents
+        run: npm install --no-audit --no-fund --silent
+      - name: Ocultar el email en el registro
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+        run: |
+          for e in $(echo "$ADMIN_EMAILS" | tr ',' ' '); do
+            echo "::add-mask::$e"; l="${e%@*}"; d="${e#*@}"
+            for i in 1 2 3 4 5; do echo "::add-mask::$l+bot$i@$d"; done
+          done
+      - name: Crear la demostración
+        working-directory: tool/agents
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+          BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+          BOT2_PASSWORD: ${{ secrets.BOT2_PASSWORD }}
+          BOT3_PASSWORD: ${{ secrets.BOT3_PASSWORD }}
+          BOT4_PASSWORD: ${{ secrets.BOT4_PASSWORD }}
+          BOT5_PASSWORD: ${{ secrets.BOT5_PASSWORD }}
+          SEED_PLACES: ${{ inputs.places }}
+        run: node seed.mjs | tee run.txt
+      - name: Recalcular métricas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run metrics.yml --ref "${{ github.ref_name }}"

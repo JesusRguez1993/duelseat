@@ -92,11 +92,12 @@ async function cleanup() {
   for (const b of bots) {
     for (const col of ['restaurants', 'notifications', 'reservations']) {
       const s = await getDocs(C(b, 'users', b.uid, col)).catch(() => null);
-      for (const d of s?.docs || []) await deleteDoc(d.ref).catch(() => {});
+      // Los datos de demostración (tool/agents/seed.mjs) se quedan.
+      for (const d of s?.docs || []) if (d.data().demo !== true) await deleteDoc(d.ref).catch(() => {});
     }
     for (const p of ['push', 'explore']) await deleteDoc(D(b, 'users', b.uid, 'private', p)).catch(() => {});
     const lists = await getDocs(query(C(b, 'lists'), where('memberIds', 'array-contains', b.uid))).catch(() => null);
-    for (const l of (lists?.docs || []).filter((x) => x.data().ownerId === b.uid)) {
+    for (const l of (lists?.docs || []).filter((x) => x.data().ownerId === b.uid && !String(x.data().name || '').startsWith('Demo · '))) {
       for (const sub of ['ratings', 'restaurants']) {
         const s = await getDocs(collection(b.db, 'lists', l.id, sub)).catch(() => null);
         for (const d of s?.docs || []) await deleteDoc(d.ref).catch(() => {});
