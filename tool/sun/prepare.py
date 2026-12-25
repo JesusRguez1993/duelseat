@@ -488,14 +488,21 @@ def guess(prov, ine):
 # calculado vale de un año a otro. Se reutiliza si la terraza ya estaba (mismo id, a menos
 # de 30 m) y se calculó con el método actual (con la segunda fachada de las esquinas).
 # Se recalcula todo con FULL=1 o si cambian los edificios del municipio (fecha del Catastro).
-METHOD_LEN = 17  # filas con hz2/tz2
+METHOD = 2  # 2 = con la segunda fachada de las esquinas (campo 17 de cada fila)
 prev = {}
-if os.environ.get("FULL", "") != "1":
-    for f in glob.glob("previous/sun/*/t/*.json"):
-        for row in json.load(open(f, encoding="utf-8"))["p"]:
-            if len(row) >= METHOD_LEN and row[4]:
-                prev[str(row[0])] = row
-rep(f"Versión anterior: {len(prev):,} terrazas reutilizables")
+prev_rows = []
+for f in glob.glob("previous/sun/*/t/*.json"):
+    for row in json.load(open(f, encoding="utf-8"))["p"]:
+        prev_rows.append(row)
+        if os.environ.get("FULL", "") != "1" and len(row) > 17 and (row[17] or 0) >= METHOD and row[4]:
+            prev[str(row[0])] = row
+prev_ine = {}
+for row in prev_rows:
+    hits = mtree.query(Point(row[3], row[2]), predicate="within")
+    if len(hits):
+        prev_ine[str(row[0])] = max((munis[int(h)] for h in hits), key=lambda x: x["area"])["ine"]
+del prev_rows
+rep(f"Versión anterior: {len(prev_ine):,} terrazas, {len(prev):,} reutilizables")
 reuse = []
 
 
@@ -506,7 +513,7 @@ def split_reuse(ts):
         if row and dist_m(t["lat"], t["lon"], row[2], row[3]) <= 30:
             r = {k: v for k, v in t.items() if k not in ("trees", "exact")}
             r.update(lat=row[2], lon=row[3], hz=row[4], cat=row[5] or t.get("cat", ""), name=t.get("name") or row[1],
-                     tz=row[14], hz2=row[15], tz2=row[16], how="anterior", _prev=bool(row[5]))
+                     tz=row[14], hz2=row[15], tz2=row[16], mv=row[17], how="anterior", _prev=bool(row[5]))
             reuse.append(r)
         else:
             todo.append(t)
@@ -583,14 +590,14 @@ for prov in list(plan):
     for i, m in enumerate(extra):
         plan[f"{prov}-{i + 2}"] = [m]
 rep(f"Reutilizadas de la versión anterior: {len(reuse):,} · a calcular: {sum(len(m['terraces']) for p in plan.values() for m in p):,}")
-json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse,
-           "keep_prefixes": keep_prefixes},
-          open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
 provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
 only = [p.strip().zfill(2) for p in os.environ.get("ONLY_PROVINCES", "").split(",") if p.strip()]
 if only:
     provs = [p for p in provs if p[:2] in only]
     rep(f"Solo se repiten las provincias: {', '.join(provs)}")
+json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse,
+           "keep_prefixes": keep_prefixes, "computed": provs, "prev_ine": prev_ine},
+          open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
 json.dump(provs, open("provinces.json", "w"))
 rep(f"Provincias a calcular: {len(provs)} · terrazas: {sum(s['a calcular'] for s in stats.values()):,}")
 rep(f"Municipios sin enlazar con el Catastro: {len(unmatched)}")

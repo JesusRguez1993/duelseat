@@ -57,7 +57,7 @@ def work(t):
                 if th2.max() > 0:
                     tz2 = base64.b64encode(np.clip(np.round(th2 * 2), 0, 180).astype(np.uint8).tobytes()).decode()
     r = {k: v for k, v in t.items() if k not in ("lat", "lon", "exact", "trees", "_x", "_y", "_g", "_tp")}
-    r.update(_px=pt.x, _py=pt.y, hz=base64.b64encode(b).decode(), how=how, tz=tz, hz2=hz2, tz2=tz2)
+    r.update(_px=pt.x, _py=pt.y, hz=base64.b64encode(b).decode(), how=how, tz=tz, hz2=hz2, tz2=tz2, mv=2)
     return r
 
 
@@ -266,10 +266,11 @@ def run_wfs(m, last):
     for t in m["terraces"]:
         x, y = FWD.transform(t["lon"], t["lat"])
         by_cell.setdefault((int(x // 500), int(y // 500)), []).append(t)
-    fails, new, n_done = 0, 0, 0
+    fails, new, n_done, skipped = 0, 0, 0, 0
     for (cx, cy), cell_ts in sorted(by_cell.items()):
         got = fetch_cell(epsg, cx, cy)
         if got is None:
+            skipped += len(cell_ts)
             fails += 1
             if fails >= 3:
                 raise RuntimeError(f"El Catastro no responde: parado con {n_done} terrazas calculadas "
@@ -290,21 +291,36 @@ def run_wfs(m, last):
         done += len(results)
     print(f"{m['name']}: {n_done} sitios por zonas ({len(by_cell)} zonas, {new} descargadas) · "
           f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
+    if skipped:
+        # Alguna zona no respondió: el municipio queda "a medias" para que merge conserve lo
+        # anterior de esas terrazas (y la próxima vez se piden solo las zonas que faltan).
+        raise RuntimeError(f"{skipped} terrazas sin calcular: alguna zona del Catastro no respondió")
+
+
+def mark(kind, m):
+    # Marcas de inicio y fin por municipio: si el trabajo se corta (tiempo máximo), merge ve
+    # que quedó a medias y conserva lo anterior de ese municipio.
+    out.write(json.dumps({kind: m.get("ine", ""), "muni": m["name"]}) + "\n")
+    out.flush()
 
 
 def run(m, last):
     global CITY, FWD, BACK, PROJ, done
     if m.get("wfs"):
+        mark("started", m)
         try:
-            return run_wfs(m, last)
+            run_wfs(m, last)
+            mark("finished", m)
+            return
         except Exception as e:  # noqa: BLE001
             # Lo calculado ya está escrito; las zonas, guardadas. No se reintenta a los 3 minutos
             # (si el Catastro ha cortado, insistir empeora): la próxima ejecución sigue desde aquí.
             out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov[:2],
-                                  "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
+                                  "ine": m.get("ine", ""), "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
             out.flush()
             print(f"ERROR {m['name']}: {e}", flush=True)
             return
+    mark("started", m)
     try:
         if m.get("foral"):
             polys, heights, epsg = foral_buildings(m["foral"])
@@ -347,15 +363,17 @@ def run(m, last):
         for r in results:
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
         done += len(results)
+        mark("finished", m)
         print(f"{m['name']}: {len(results)} sitios · {len(polys):,} edificios · "
               f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
     except Exception as e:  # noqa: BLE001
         if not last:
+            mark("retry", m)  # se vuelve a empezar al final (cuenta como cerrado este intento)
             failed.append(m)
             print(f"Fallo (se reintentará al final) {m['name']}: {e}", flush=True)
             return
         out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov[:2],
-                              "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
+                              "ine": m.get("ine", ""), "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
         print(f"ERROR {m['name']}: {e}", flush=True)
     out.flush()
 

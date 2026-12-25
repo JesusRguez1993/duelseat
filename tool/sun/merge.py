@@ -20,9 +20,16 @@ P = json.load(open("plan.json", encoding="utf-8"))
 stats = {k: Counter(v) for k, v in P["stats"].items()}
 
 items, errors = [], []
+started, finished = Counter(), Counter()
 for f in sorted(glob.glob("results/**/results_*.jsonl", recursive=True) + glob.glob("results_*.jsonl")):
     for line in open(f, encoding="utf-8"):
         r = json.loads(line)
+        if "started" in r:
+            started[r["started"]] += 1
+            continue
+        if "finished" in r or "retry" in r:
+            finished[r.get("finished", r.get("retry"))] += 1
+            continue
         if "error" in r:
             errors.append(r)
             stats.setdefault(r["prov"], Counter())["error de cálculo"] += r["n"]
@@ -34,29 +41,6 @@ print(f"Reutilizadas de la versión anterior: {len(P.get('reuse', [])):,}")
 seen = set()
 items = [r for r in items if not (r["id"] in seen or seen.add(r["id"]))]
 
-# Repetición parcial: se conservan los datos anteriores del resto de provincias.
-kept_previous = 0
-KEEP = tuple(P.get("keep_prefixes", []))  # censos que no se pudieron leer
-if os.environ.get("ONLY_PROVINCES", "").strip() or KEEP:
-    SRC = {"M": "madrid", "B": "barcelona", "O": "osm", "C": "catalogo"}
-    for f in glob.glob("previous/sun/*/t/*.json"):
-        for row in json.load(open(f, encoding="utf-8"))["p"]:
-            if row[0] in seen:
-                continue
-            # En una vuelta completa solo se conservan las de los censos que fallaron.
-            if not os.environ.get("ONLY_PROVINCES", "").strip() and not str(row[0]).startswith(KEEP):
-                continue
-            seen.add(row[0])
-            items.append({
-                "id": row[0], "name": row[1], "lat": row[2], "lon": row[3], "hz": row[4], "cat": row[5],
-                "addr": row[6], "mesas": row[7], "ubic": row[8], "close": row[9], "close_vs": row[10],
-                "season": row[11], "eq": row[12] if len(row) > 12 else "", "u": row[13] if len(row) > 13 else 0,
-                "tz": row[14] if len(row) > 14 else "", "hz2": row[15] if len(row) > 15 else "",
-                "tz2": row[16] if len(row) > 16 else "", "src": SRC.get(str(row[0])[:1], "osm"),
-                "ine": "", "how": "anterior", "_prev": True,
-            })
-            kept_previous += 1
-    print(f"Conservadas de la versión anterior: {kept_previous:,}")
 for r in items:
     if r["ine"]:
         stats.setdefault(r["ine"][:2], Counter())["calculadas"] += 1
@@ -119,6 +103,61 @@ for r in items:
         r["cat"], r["cat_name"] = best[0], best[1]
         matched += 1
 
+# Datos de la versión anterior que no se han vuelto a calcular:
+# - municipio recalculado sin errores → se sustituye entero (lo anterior se descarta);
+# - municipio con error (p. ej. el Catastro cortó a mitad) → se conserva lo anterior que no
+#   tenga ya una terraza nueva a menos de 25 m (así nunca se pierde lo que había);
+# - municipio no recalculado → se conserva si es una repetición parcial o si su censo no se
+#   pudo leer (keep_prefixes); en una vuelta completa, si ya no sale en ninguna fuente, se quita.
+kept_previous = 0
+KEEP = tuple(P.get("keep_prefixes", []))
+PARTIAL = bool(os.environ.get("ONLY_PROVINCES", "").strip())
+prev_ine = P.get("prev_ine", {})
+computed = set(P.get("computed", []))
+rerun = {m["ine"] for k, ms in P["plan"].items() if k in computed for m in ms if m.get("ine")}
+failed = {e.get("ine") for e in errors if e.get("ine")} | {k for k, n in started.items() if n > finished[k]}
+new_grid = defaultdict(list)
+for r in items:
+    if not (r["name"] or "").strip():
+        continue  # las nuevas sin nombre se descartan después: no tapan a las anteriores
+    new_grid[(round(r["lat"] / 0.001), round(r["lon"] / 0.001))].append((r["lat"], r["lon"]))
+
+
+def near_new(lat, lon):
+    gy, gx = round(lat / 0.001), round(lon / 0.001)
+    return any(dist_m(lat, lon, a, b) < 25 for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+               for a, b in new_grid.get((gy + dy, gx + dx), ()))
+
+
+SRC = {"M": "madrid", "B": "barcelona", "O": "osm", "C": "catalogo"}
+for f in glob.glob("previous/sun/*/t/*.json"):
+    for row in json.load(open(f, encoding="utf-8"))["p"]:
+        rid = str(row[0])
+        if rid in seen:
+            continue
+        ine = prev_ine.get(rid, "")
+        if KEEP and rid.startswith(KEEP):
+            keep = not near_new(row[2], row[3])        # censo que no se pudo leer
+        elif ine in failed:
+            keep = not near_new(row[2], row[3])        # municipio a medias
+        elif ine in rerun:
+            keep = False                               # recalculado entero
+        else:
+            keep = PARTIAL                             # no recalculado
+        if not keep:
+            continue
+        seen.add(rid)
+        items.append({
+            "id": row[0], "name": row[1], "lat": row[2], "lon": row[3], "hz": row[4], "cat": row[5],
+            "addr": row[6], "mesas": row[7], "ubic": row[8], "close": row[9], "close_vs": row[10],
+            "season": row[11], "eq": row[12] if len(row) > 12 else "", "u": row[13] if len(row) > 13 else 0,
+            "tz": row[14] if len(row) > 14 else "", "hz2": row[15] if len(row) > 15 else "",
+            "tz2": row[16] if len(row) > 16 else "", "mv": row[17] if len(row) > 17 else 0,
+            "src": SRC.get(rid[:1], "osm"), "ine": "", "how": "anterior", "_prev": True,
+        })
+        kept_previous += 1
+print(f"Conservadas de la versión anterior: {kept_previous:,} · municipios recalculados: {len(rerun):,} · con error: {len(failed):,}")
+
 # ------------------------------------------------------------------ Ficheros
 base = f"out/sun/{VERSION}/t"
 os.makedirs(base, exist_ok=True)
@@ -130,6 +169,7 @@ for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
         r["id"], r["name"], r["lat"], r["lon"], r["hz"], r["cat"], r["addr"], r["mesas"],
         r["ubic"], r["close"], r["close_vs"], r["season"], r.get("eq", ""), r.get("u", 0), r.get("tz", ""), r.get("hz2", ""), r.get("tz2", ""),
+        r.get("mv", 0),
     ])
 size = 0
 for k, v in tiles.items():
@@ -186,6 +226,8 @@ for label, la, lo in [("Madrid · Plaza de Santa Ana", 40.4146, -3.7008),
     import base64
     for r in near:
         hz = base64.b64decode(r["hz"])
+        if len(hz) < 360:
+            continue
         sun, start = [], None
         for m in range(7 * 60, 21 * 60 + 1, 10):
             off = 1

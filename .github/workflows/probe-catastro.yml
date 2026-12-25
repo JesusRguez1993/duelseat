@@ -21,3 +21,11 @@ jobs:
             r=$(curl -s -o /dev/null -m 40 -w '%{http_code} %{time_total}s' "$u" || echo "sin respuesta")
             echo "::notice::$u → $r"
           done
+      - name: Muestra de una consulta de edificios por zonas (Barcelona)
+        run: |
+          for srs in 25831 25830; do
+            u="http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=BU:BuildingPart&bbox=429500,4581500,430600,4582600&srsName=EPSG::$srs"
+            curl -s -m 60 -o r.xml -w "%{http_code} %{size_download}\n" "$u" | sed "s/^/::notice::EPSG $srs → /"
+            echo "::notice::$(head -c 600 r.xml | tr '\n' ' ')"
+            echo "::notice::BuildingPart: $(grep -o 'BuildingPart' r.xml | wc -l) · plantas: $(grep -o 'numberOfFloorsAboveGround' r.xml | wc -l)"
+          done
