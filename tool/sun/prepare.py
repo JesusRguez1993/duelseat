@@ -566,6 +566,22 @@ for prov in sorted({ine[:2] for ine in by_muni}):
                            "terraces": by_muni[ine]})
         stats[prov]["a calcular"] += len(by_muni[ine])
 
+# Por zonas (WFS) es lento: los municipios grandes se reparten en trozos de ~350 terrazas
+# cercanas entre sí, cada uno en un trabajo en paralelo ("08", "08-2", "08-3"…).
+SHARD = 350
+for prov in list(plan):
+    keep, extra = [], []
+    for m in plan[prov]:
+        if not m.get("wfs") or len(m["terraces"]) <= SHARD:
+            keep.append(m)
+            continue
+        ts = sorted(m["terraces"], key=lambda t: (round(t["lat"] / 0.01), t["lon"]))
+        parts = [ts[i:i + SHARD] for i in range(0, len(ts), SHARD)]
+        keep.append({**m, "terraces": parts[0]})
+        extra += [{**m, "terraces": p} for p in parts[1:]]
+    plan[prov] = keep
+    for i, m in enumerate(extra):
+        plan[f"{prov}-{i + 2}"] = [m]
 rep(f"Reutilizadas de la versión anterior: {len(reuse):,} · a calcular: {sum(len(m['terraces']) for p in plan.values() for m in p):,}")
 json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse,
            "keep_prefixes": keep_prefixes},
@@ -573,7 +589,7 @@ json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "re
 provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
 only = [p.strip().zfill(2) for p in os.environ.get("ONLY_PROVINCES", "").split(",") if p.strip()]
 if only:
-    provs = [p for p in provs if p in only]
+    provs = [p for p in provs if p[:2] in only]
     rep(f"Solo se repiten las provincias: {', '.join(provs)}")
 json.dump(provs, open("provinces.json", "w"))
 rep(f"Provincias a calcular: {len(provs)} · terrazas: {sum(s['a calcular'] for s in stats.values()):,}")

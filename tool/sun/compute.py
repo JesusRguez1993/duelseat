@@ -247,7 +247,7 @@ def run(m, last):
             failed.append(m)
             print(f"Fallo (se reintentará al final) {m['name']}: {e}", flush=True)
             return
-        out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov,
+        out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov[:2],
                               "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
         print(f"ERROR {m['name']}: {e}", flush=True)
     out.flush()
