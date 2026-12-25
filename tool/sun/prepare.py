@@ -106,11 +106,28 @@ def equipment(r):
 
 terraces = []
 census_cities = set()
+keep_prefixes = []  # censos que no se han podido leer: se conservan sus terrazas anteriores
+
+
+def census(url, cache):
+    """Descarga un censo; si la web no responde (algunas bloquean a GitHub), usa la última
+    copia buena guardada en la release (inputs/). Guarda la nueva copia para la próxima vez."""
+    os.makedirs("inputs", exist_ok=True)
+    path = os.path.join("inputs", cache)
+    try:
+        raw = get(url, timeout=(30, 300)).content
+        open(path, "wb").write(raw)
+        return raw
+    except Exception as e:  # noqa: BLE001
+        if os.path.exists(path) and os.path.getsize(path) > 1000:
+            rep(f"{cache}: la web no responde ({str(e)[:80]}); uso la copia guardada")
+            return open(path, "rb").read()
+        raise
 
 # ----------------------------------------------------------------- Madrid
 try:
-    rows = read_csv(get("https://datos.madrid.es/dataset/200085-0-censo-locales/resource/"
-                        "200085-6-censo-locales/download/200085-6-censo-locales.csv").content)
+    rows = read_csv(census("https://datos.madrid.es/dataset/200085-0-censo-locales/resource/"
+                           "200085-6-censo-locales/download/200085-6-censo-locales.csv", "madrid.csv"))
     cols = list(rows[0].keys())
     c = {k: pick(cols, *v) for k, v in {
         "id": ["id_terraza"], "local": ["id_local"], "x": ["coordenada_x_local"],
@@ -155,7 +172,8 @@ try:
     census_cities.add("28079")
     rep(f"Madrid (censo): {len(terraces) - n0:,} terrazas")
 except Exception as e:  # noqa: BLE001
-    rep(f"Madrid (censo): ERROR {e}")
+    rep(f"Madrid (censo): ERROR {e} · se conservan las terrazas de Madrid de la versión anterior")
+    keep_prefixes.append("M")
 
 # -------------------------------------------------------------- Barcelona
 BCN_LOCAL = os.path.join(os.path.dirname(__file__), "data", "barcelona.csv")
@@ -549,7 +567,8 @@ for prov in sorted({ine[:2] for ine in by_muni}):
         stats[prov]["a calcular"] += len(by_muni[ine])
 
 rep(f"Reutilizadas de la versión anterior: {len(reuse):,} · a calcular: {sum(len(m['terraces']) for p in plan.values() for m in p):,}")
-json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse},
+json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse,
+           "keep_prefixes": keep_prefixes},
           open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
 provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
 only = [p.strip().zfill(2) for p in os.environ.get("ONLY_PROVINCES", "").split(",") if p.strip()]

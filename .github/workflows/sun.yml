@@ -47,6 +47,13 @@ jobs:
         run: |
           mkdir -p previous
           gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber && tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C previous || echo "::warning::Sin versión anterior: se calcula todo"
+      - name: Copias guardadas de los censos (por si su web no responde)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p inputs
+          gh release download sun -p 'census-*.csv' -D inputs --clobber 2>/dev/null || true
+          for f in inputs/census-*.csv; do [ -e "$f" ] && mv "$f" "inputs/${f#inputs/census-}"; done; ls inputs || true
       - name: Reunir terrazas y planificar
         id: plan
         env:
@@ -56,6 +63,11 @@ jobs:
           python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
           grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo|Catastro|Reutilizadas|Versión)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
           echo "provinces=$(cat provinces.json)" >> "$GITHUB_OUTPUT"
+      - name: Guardar copia de los censos descargados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in inputs/*.csv; do [ -e "$f" ] || continue; cp "$f" "$RUNNER_TEMP/census-$(basename "$f")"; gh release upload sun "$RUNNER_TEMP/census-$(basename "$f")" --clobber || true; done
       - uses: actions/upload-artifact@v4
         with:
           name: sun-plan
@@ -117,8 +129,7 @@ jobs:
           if gh release download catalog -p catalog-es.tar.gz -D "$RUNNER_TEMP" --clobber; then
             tar xzf "$RUNNER_TEMP/catalog-es.tar.gz" -C .
           fi
-      - name: Datos anteriores (si solo se repiten algunas provincias)
-        if: inputs.provinces != ''
+      - name: Datos anteriores (repetición parcial o censos que fallaron)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

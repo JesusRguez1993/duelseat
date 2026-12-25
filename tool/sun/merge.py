@@ -36,11 +36,15 @@ items = [r for r in items if not (r["id"] in seen or seen.add(r["id"]))]
 
 # Repetición parcial: se conservan los datos anteriores del resto de provincias.
 kept_previous = 0
-if os.environ.get("ONLY_PROVINCES", "").strip():
+KEEP = tuple(P.get("keep_prefixes", []))  # censos que no se pudieron leer
+if os.environ.get("ONLY_PROVINCES", "").strip() or KEEP:
     SRC = {"M": "madrid", "B": "barcelona", "O": "osm", "C": "catalogo"}
     for f in glob.glob("previous/sun/*/t/*.json"):
         for row in json.load(open(f, encoding="utf-8"))["p"]:
             if row[0] in seen:
+                continue
+            # En una vuelta completa solo se conservan las de los censos que fallaron.
+            if not os.environ.get("ONLY_PROVINCES", "").strip() and not str(row[0]).startswith(KEEP):
                 continue
             seen.add(row[0])
             items.append({
