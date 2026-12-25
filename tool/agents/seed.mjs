@@ -126,6 +126,8 @@ for (const b of bots) {
     alias: b.alias, aliasLower: b.alias.toLowerCase(), photo: '', photoUrl: '', bio: 'Cuenta de prueba (datos de demostración)',
     city: 'Madrid', cuisines: [pick(CUISINES), pick(CUISINES)], budget: pick(['€', '€€', '€€€']), updatedAt: serverTimestamp(),
   }, { merge: true });
+  // Las pruebas de los agentes dejan a Bot1 fuera de las medias (opt-out): aquí cuentan todos.
+  await setDoc(D(b, 'users', b.uid, 'private', 'settings'), { statsOptOut: false }, { merge: true });
 }
 const pairIds = (a, b) => [a.uid, b.uid].sort();
 let friends = 0;
