@@ -252,6 +252,51 @@ class Db {
       .snapshots()
       .map((d) => d.data());
 
+  // ------------------------------------------------ Panel de administración
+
+  /// Fichas agregadas por restaurante (solo administradores), ordenadas por [field].
+  static Future<List<Map<String, dynamic>>> restaurantPanelTop(String field, {int limit = 50}) async {
+    final q = await fs.collection('restaurantPanel').orderBy(field, descending: true).limit(limit).get();
+    return [for (final d in q.docs) {...d.data(), 'id': d.id}];
+  }
+
+  /// Busca fichas del panel por el principio del nombre (en minúsculas).
+  static Future<List<Map<String, dynamic>>> restaurantPanelSearch(String text, {int limit = 30}) async {
+    final t = text.trim().toLowerCase();
+    if (t.isEmpty) return const [];
+    final q = await fs
+        .collection('restaurantPanel')
+        .orderBy('nameLower')
+        .startAt([t])
+        .endAt(['$t\uf8ff'])
+        .limit(limit)
+        .get();
+    return [for (final d in q.docs) {...d.data(), 'id': d.id}];
+  }
+
+  static Future<Map<String, dynamic>?> restaurantPanelDoc(String id) async {
+    final d = await fs.collection('restaurantPanel').doc(id).get();
+    return d.exists ? {...d.data()!, 'id': d.id} : null;
+  }
+
+  /// Sitios con avisos de cierre (lo calcula el proceso diario).
+  static Future<List<Map<String, dynamic>>> placeStatusAll() async {
+    final q = await fs.collection('placeStatus').limit(200).get();
+    return [for (final d in q.docs) {...d.data(), 'id': d.id}];
+  }
+
+  /// Histórico diario de métricas (para comparar con días anteriores).
+  static Future<List<Map<String, dynamic>>> statsHistory({int days = 60}) async {
+    final q = await fs
+        .collection('stats')
+        .doc('history')
+        .collection('days')
+        .orderBy(FieldPath.documentId, descending: true)
+        .limit(days)
+        .get();
+    return [for (final d in q.docs.reversed) {...d.data(), 'day': d.id}];
+  }
+
   static Future<void> deleteMyData() async {
     final mine = await _mine.get();
     final friends = await friendshipsQuery().get();

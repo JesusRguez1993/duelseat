@@ -260,6 +260,277 @@ const topBooked = [...bookingCounts.entries()]
   .map(([osmId, count]) => ({ osmId, name: nameByOsm.get(osmId) || osmId, count }));
 const voucher = byType('voucher_interest');
 
+
+// ------------------------------------------------------- Panel de administración
+// Todo agregado. Por restaurante solo con K_MIN_PEOPLE personas distintas o más, y sin
+// quien haya pedido no contar en estadísticas (opt-out).
+const monthKey = (d) => d.toISOString().slice(0, 7);
+const from90 = dayKey(daysAgo(89));
+const from30 = dayKey(daysAgo(29));
+const dayOf = (v) => {
+  const d = toDate(v);
+  return d ? dayKey(d) : null;
+};
+const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
+
+// Series diarias (90 días): altas, activos, visitas apuntadas, notas en listas y duelos.
+const signupsByDay = new Map();
+for (const d of signup.values()) if (d >= from90) inc(signupsByDay, d);
+const visitsByDay = new Map();
+const listRatingsByDay = new Map();
+
+// Por restaurante.
+const panel = new Map(); // osmId -> datos
+const P = (osmId) => {
+  if (!panel.has(osmId)) {
+    panel.set(osmId, {
+      people: new Set(), saved: new Set(), visited: new Set(), favorites: new Set(),
+      visits: 0, months: new Map(), lists: new Set(), duels: new Set(),
+      name: '', cuisine: '', zone: '', views: new Set(), viewsN: 0, bookings: 0,
+      contact: new Map(), recoOpen: 0, recoSave: 0, recoHide: 0,
+    });
+  }
+  return panel.get(osmId);
+};
+const usersWithSaved = new Set();
+const usersWithVisit = new Set();
+const cuisineUsers = new Map(); // cocina -> Set(uid)
+const from12m = monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)));
+
+for (const r of restaurants) {
+  const m = r.data();
+  const parent = r.ref.parent.parent;
+  if (!parent) continue;
+  if (parent.parent.id === 'users') {
+    const uid = parent.id;
+    usersWithSaved.add(uid);
+    const visits = (m.visits || []).map(toDate).filter(Boolean);
+    if (m.status === 'visited' || visits.length) usersWithVisit.add(uid);
+    for (const v of visits) {
+      const k = dayKey(v);
+      if (k >= from90 && k <= today) inc(visitsByDay, k);
+    }
+    const c = (m.cuisine || '').toString().trim().toLowerCase();
+    if (c && !optOut.has(uid)) {
+      if (!cuisineUsers.has(c)) cuisineUsers.set(c, new Set());
+      cuisineUsers.get(c).add(uid);
+    }
+    if (!m.osmId || optOut.has(uid)) continue;
+    const b = P(m.osmId);
+    b.people.add(uid);
+    if (m.status === 'visited' || visits.length) b.visited.add(uid);
+    else b.saved.add(uid);
+    if (m.wantToGo === true) b.saved.add(uid);
+    if (m.favorite === true) b.favorites.add(uid);
+    b.visits += visits.length;
+    for (const v of visits) {
+      const mk = monthKey(v);
+      if (mk >= from12m) inc(b.months, mk);
+    }
+    if (!b.name && m.name) b.name = m.name;
+    if (!b.cuisine && m.cuisine) b.cuisine = m.cuisine;
+    if (!b.zone && m.zone) b.zone = m.zone;
+  }
+}
+for (const r of ratings) {
+  const m = r.data();
+  const listId = r.ref.parent.parent?.id;
+  const info = listInfo.get(listId);
+  if (!info) continue;
+  if (m.uid) usersWithVisit.add(m.uid);
+  const k = dayOf(m.updatedAt);
+  if (k && k >= from90) inc(listRatingsByDay, k);
+  const lr = listRestaurant.get(`${listId}/${m.restaurantId}`);
+  if (!lr || !lr.osmId || optOut.has(m.uid)) continue;
+  const b = P(lr.osmId);
+  b.people.add(m.uid);
+  b.lists.add(listId);
+  if (info.type === 'duel') b.duels.add(listId);
+}
+
+// Eventos de los últimos 30 días.
+const eventsByType = {};
+const eventsByDay = new Map(); // día -> {tipo: n}
+const bookingUsers = new Set();
+const platformUsers = new Map(); // plataforma -> Set(uid)
+for (const e of events) {
+  const m = e.data();
+  eventsByType[m.type] = (eventsByType[m.type] || 0) + 1;
+  const k = dayOf(m.at);
+  if (k) {
+    if (!eventsByDay.has(k)) eventsByDay.set(k, {});
+    const o = eventsByDay.get(k);
+    o[m.type] = (o[m.type] || 0) + 1;
+  }
+  if (m.type === 'booking_click') bookingUsers.add(m.uid);
+  const osm = m.props?.osmId;
+  if (!osm || optOut.has(m.uid)) continue;
+  const b = P(osm);
+  if (m.type === 'place_view') { b.views.add(m.uid); b.viewsN++; }
+  if (m.type === 'booking_click') b.bookings++;
+  if (m.type === 'contact_click') inc(b.contact, m.props?.kind || 'otro');
+  if (m.type === 'reco_action') {
+    if (m.props?.a === 'open') b.recoOpen++;
+    if (m.props?.a === 'save') b.recoSave++;
+    if (m.props?.a === 'hide') b.recoHide++;
+  }
+}
+for (const a of activity) {
+  const { uid, day, platform } = a.data();
+  if (!uid || !day || day < from30) continue;
+  const pl = platform || 'otro';
+  if (!platformUsers.has(pl)) platformUsers.set(pl, new Set());
+  platformUsers.get(pl).add(uid);
+}
+
+const series = [];
+for (let i = 89; i >= 0; i--) {
+  const d = dayKey(daysAgo(i));
+  const ev = eventsByDay.get(d) || {};
+  series.push({
+    day: d,
+    signups: signupsByDay.get(d) || 0,
+    dau: usersByDay.get(d)?.size ?? 0,
+    visits: visitsByDay.get(d) || 0,
+    listRatings: listRatingsByDay.get(d) || 0,
+    bookings: ev.booking_click || 0,
+    views: ev.place_view || 0,
+    searches: ev.place_search || 0,
+  });
+}
+
+// Cohortes semanales (lunes a domingo): de los que se dieron de alta esa semana,
+// qué parte estuvo activa en cada una de las semanas siguientes.
+const mondayOf = (key) => {
+  const d = new Date(key + 'T00:00:00Z');
+  return addDays(key, -((d.getUTCDay() + 6) % 7));
+};
+const thisMonday = mondayOf(today);
+const cohorts = [];
+for (let w = 7; w >= 0; w--) {
+  const start = addDays(thisMonday, -7 * w);
+  const end = addDays(start, 6);
+  const members = [...signup].filter(([, d]) => d >= start && d <= end).map(([u]) => u);
+  const weeks = [];
+  for (let k = 0; k <= w; k++) {
+    const ws = addDays(start, 7 * k);
+    if (ws > today) break;
+    if (!members.length) { weeks.push(null); continue; }
+    let back = 0;
+    for (const u of members) {
+      const days = activeDays.get(u);
+      if (!days) continue;
+      for (let i = 0; i < 7; i++) if (days.has(addDays(ws, i))) { back++; break; }
+    }
+    weeks.push(round(back / members.length));
+  }
+  cohorts.push({ week: start, size: members.length, weeks });
+}
+
+// Embudo (todos los registrados).
+const inDuel = new Set();
+for (const l of lists) {
+  const m = l.data();
+  if (m.type === 'duel') (m.memberIds || []).forEach((u) => inDuel.add(u));
+}
+const funnel = [
+  { step: 'Registrados', n: authUsers.length },
+  { step: 'Guardan algún sitio', n: usersWithSaved.size },
+  { step: 'Valoran algún sitio', n: usersWithVisit.size },
+  { step: 'Tienen amigos', n: withFriends.size },
+  { step: 'Juegan un duelo', n: inDuel.size },
+  { step: 'Pulsan Reservar (30 días)', n: bookingUsers.size },
+];
+
+const topCuisines = [...cuisineUsers]
+  .map(([c, u]) => ({ cuisine: c, users: u.size }))
+  .filter((x) => x.users >= K_MIN_PEOPLE)
+  .sort((a, b) => b.users - a.users)
+  .slice(0, 12);
+
+// Fichas del panel por restaurante (colección restaurantPanel, solo administradores).
+const statsById = new Map(restaurantStats.map((r) => [r.data.osmId, r.data]));
+const panelDocs = [];
+const people10 = new Map(); // histograma de notas por sitio
+for (const [osmId, b] of agg) {
+  const hist = new Array(6).fill(0); // estrellas 0–5
+  for (const vs of b.people.values()) {
+    const o = avg(vs.map((s) => avg(Object.values(s || {}))));
+    if (o != null) hist[Math.max(0, Math.min(5, Math.round(o)))]++;
+  }
+  people10.set(osmId, hist);
+}
+for (const [osmId, b] of panel) {
+  const reach = new Set([...b.people, ...b.views]);
+  if (reach.size < K_MIN_PEOPLE) continue;
+  const st = statsById.get(osmId);
+  const months = [];
+  for (let i = 11; i >= 0; i--) {
+    const mk = monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)));
+    months.push({ month: mk, visits: b.months.get(mk) || 0 });
+  }
+  const name = b.name || nameByOsm.get(osmId) || '';
+  panelDocs.push({
+    id: osmId.replaceAll('/', '_'),
+    data: {
+      osmId,
+      name,
+      nameLower: name.toLowerCase(),
+      cuisine: b.cuisine,
+      zone: b.zone,
+      people: b.people.size,
+      reach: reach.size,
+      saved: b.saved.size,
+      visited: b.visited.size,
+      favorites: b.favorites.size,
+      visits: b.visits,
+      months,
+      lists: b.lists.size,
+      duels: b.duels.size,
+      views30: b.viewsN,
+      viewers30: b.views.size,
+      bookings30: b.bookings,
+      contact30: Object.fromEntries(b.contact),
+      reco30: { open: b.recoOpen, save: b.recoSave, hide: b.recoHide },
+      // Notas: solo si hay K personas que lo han valorado (si no, null).
+      overall: st?.overall ?? null,
+      categories: st?.categories ?? null,
+      raters: st?.people ?? 0,
+      histogram: st ? people10.get(osmId) : null,
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+  });
+}
+const pick = (d) => ({ osmId: d.osmId, name: d.name, zone: d.zone, people: d.people, saved: d.saved,
+  visited: d.visited, overall: d.overall, views30: d.views30, bookings30: d.bookings30 });
+const topBy = (k, n = 15) => [...panelDocs].map((x) => x.data).sort((a, b) => (b[k] ?? -1) - (a[k] ?? -1))
+  .filter((d) => (d[k] ?? 0) > 0).slice(0, n).map(pick);
+
+const admin = {
+  series,
+  cohorts,
+  funnel,
+  platforms: Object.fromEntries([...platformUsers].map(([k, v]) => [k, v.size])),
+  events30: eventsByType,
+  topCuisines,
+  panelCount: panelDocs.length,
+  top: {
+    people: topBy('people'),
+    visited: topBy('visited'),
+    saved: topBy('saved'),
+    rated: topBy('overall'),
+    viewed: topBy('views30'),
+    booked: topBy('bookings30'),
+  },
+  totals: {
+    lists: lists.length,
+    sharedLists,
+    personalRestaurants: personalTotal,
+    listRatings: ratingsTotal,
+    optOut: optOut.size,
+  },
+};
+
 // -------------------------------------------------------------- Resultado
 const stats = {
   env: ENV,
@@ -313,6 +584,7 @@ const stats = {
     topBooked,
   },
   dauSeries,
+  admin,
 };
 
 // --------------------------------------------------------------- Escritura
@@ -335,6 +607,17 @@ await batchWrites([
   ...restaurantStats.map((r) => (b) => b.set(db.collection('restaurantStats').doc(r.id), r.data)),
   ...existing.filter((d) => !keep.has(d.id)).map((d) => (b) => b.delete(d.ref)),
 ]);
+
+// Fichas del panel por restaurante: se reescriben y se borran las que ya no llegan.
+{
+  const current = await all(db.collection('restaurantPanel'));
+  const keep = new Set(panelDocs.map((d) => d.id));
+  await batchWrites([
+    ...panelDocs.map((r) => (b) => b.set(db.collection('restaurantPanel').doc(r.id), r.data)),
+    ...current.filter((d) => !keep.has(d.id)).map((d) => (b) => b.delete(d.ref)),
+  ]);
+  console.log(`Fichas de panel: ${panelDocs.length}`);
+}
 
 // Administradores.
 if (ADMIN_EMAILS.length) {

@@ -80,4 +80,5 @@ class Ev {
   static const inviteCopy = 'invite_copy';
   static const recoAction = 'reco_action';
   static const contactClick = 'contact_click';
+  static const placeView = 'place_view';
 }

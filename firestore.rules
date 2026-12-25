@@ -81,7 +81,7 @@ service cloud.firestore {
         && request.resource.data.uid == me()
         && request.resource.data.type in ['booking_click', 'voucher_interest', 'join_code',
                                           'place_search', 'invite_copy', 'contact_click',
-                                          'reco_action', 'startup']
+                                          'reco_action', 'startup', 'place_view']
         && request.resource.data.keys().hasOnly(['type', 'uid', 'at', 'platform', 'props'])
         && request.resource.data.props is map
         && request.resource.data.props.size() <= 8;
@@ -116,6 +116,11 @@ service cloud.firestore {
     }
 
     // Medias anónimas por restaurante (solo existen con 5 personas o más).
+    // Panel por restaurante (agregado, mínimo 5 personas): solo administradores.
+    match /restaurantPanel/{rid} {
+      allow read: if isAdmin();
+    }
+
     match /restaurantStats/{rid} {
       allow read: if signedIn();
     }

@@ -91,7 +91,7 @@ Restaurant _asRestaurant(PlaceResult p) => Restaurant(
 
 Future<void> _hide(BuildContext context, PlaceResult p) async {
   await Db.hidePlace(p.osmId);
-  Metrics.log(Ev.recoAction, {'a': 'hide', 'cuisine': p.cuisine});
+  Metrics.log(Ev.recoAction, {'a': 'hide', 'cuisine': p.cuisine, 'osmId': p.osmId});
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -102,7 +102,7 @@ Future<void> _hide(BuildContext context, PlaceResult p) async {
 }
 
 void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
-  Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': rec.place.cuisine});
+  Metrics.log(Ev.recoAction, {'a': 'open', 'cuisine': rec.place.cuisine, 'osmId': rec.place.osmId});
   showPlaceSheet(context, rec.place, km: rec.km, reason: rec.reason, terrace: terrace, fromReco: true);
 }
 
@@ -111,6 +111,9 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
 Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
     {double? km, String reason = '', Terrace? terrace, bool fromReco = false}) async {
   final draft = RestaurantDraft.fromPlace(p);
+  if (p.osmId.isNotEmpty) {
+    Metrics.log(Ev.placeView, {'osmId': p.osmId, 'src': fromReco ? 'reco' : (terrace != null ? 'terrace' : 'search')});
+  }
   final mine = await Db.findMine(draft);
   if (!context.mounted) return;
   if (mine != null) return showMyRestaurantSheet(context, mine);
@@ -171,7 +174,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                     child: FilledButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        Metrics.log(Ev.recoAction, {'a': 'save', 'cuisine': p.cuisine});
+                        Metrics.log(Ev.recoAction, {'a': 'save', 'cuisine': p.cuisine, 'osmId': p.osmId});
                         addPlaceWantToGo(context, draft);
                       },
                       icon: const Icon(Icons.bookmark_add_outlined),
