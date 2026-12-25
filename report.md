@@ -1,0 +1,534 @@
+# Catálogo DuelsEat · Overture 2026-12-16.0
+
+Generado: 2026-12-25T12:14:01Z · zona 0.02° · confianza mínima 0.5
+
+## Esquema
+- `id`: VARCHAR
+- `geometry`: GEOMETRY('OGC:CRS84')
+- `confidence`: DOUBLE
+- `websites`: VARCHAR[]
+- `emails`: VARCHAR[]
+- `socials`: VARCHAR[]
+- `phones`: VARCHAR[]
+- `brand`: STRUCT(wikidata VARCHAR, "names" STRUCT("primary" VARCHAR, common MAP(VARCHAR, VARCHAR), rules STRUCT(variant VARCHAR, "language" VARCHAR, perspectives STRUCT("mode" VARCHAR, countries VARCHAR[]), "value" VARCHAR, "between" DOUBLE[], side VARCHAR)[]))
+- `addresses`: STRUCT(freeform VARCHAR, locality VARCHAR, postcode VARCHAR, region VARCHAR, country VARCHAR)[]
+- `names`: STRUCT("primary" VARCHAR, common MAP(VARCHAR, VARCHAR), rules STRUCT(variant VARCHAR, "language" VARCHAR, perspectives STRUCT("mode" VARCHAR, countries VARCHAR[]), "value" VARCHAR, "between" DOUBLE[], side VARCHAR)[])
+- `sources`: STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR, update_time VARCHAR, confidence DOUBLE, "between" DOUBLE[], provider VARCHAR, "resource" VARCHAR, "version" VARCHAR)[]
+- `operating_status`: VARCHAR
+- `basic_category`: VARCHAR
+- `taxonomy`: STRUCT("primary" VARCHAR, hierarchy VARCHAR[], alternates VARCHAR[])
+- `version`: INTEGER
+- `bbox`: STRUCT(xmin DOUBLE, ymin DOUBLE, xmax DOUBLE, ymax DOUBLE)
+- `theme`: VARCHAR
+- `type`: VARCHAR
+
+Categoría usada: `taxonomy.primary`
+## Extracción
+
+Países: ES, PT, FR, DE, GB, IT, US · lugares: 44,131,236
+
+Países (primera dirección):
+- US: 21,194,798
+- DE: 6,117,779
+- GB: 4,817,918
+- FR: 4,456,557
+- IT: 4,202,597
+- ES: 2,892,231
+- PT: 449,356
+
+Estados de apertura:
+- open: 25,501,691
+- None: 17,290,820
+- permanently_closed: 1,335,993
+- temporarily_closed: 2,732
+
+Fuentes (todas las categorías):
+- Overture: 44,131,236
+- BrightQuery: 28,442,171
+- meta: 18,567,222
+- Overture-signals: 12,369,340
+- Foursquare: 5,963,493
+- Microsoft: 3,985,444
+- Uberall: 739,280
+- AllThePlaces: 687,859
+- PinMeTo: 98,534
+- DAC: 92,448
+- Krick: 12,944
+- Birdeye: 10,076
+- OpenTravel: 1,680
+- RenderSEO: 1,161
+
+## Hostelería (antes de filtrar)
+
+Lugares: 3,968,304
+- Estados Unidos: 1,890,167
+- Italia: 464,953
+- Reino Unido: 390,983
+- Alemania: 385,572
+- España: 381,384
+- Francia: 380,846
+- Portugal: 74,399
+
+Categorías básicas:
+- restaurant: 2,357,934
+- bar: 524,257
+- casual_eatery: 319,254
+- fast_food_restaurant: 221,292
+- coffee_shop: 211,026
+- cafe: 207,004
+- smoothie_juice_bar: 31,391
+- food_truck_stand: 30,693
+- non_alcoholic_beverage_venue: 27,866
+- lounge: 25,944
+- alcoholic_beverage_venue: 7,125
+- food_court: 2,913
+- food_and_beverage_store: 1,540
+- science_attraction: 23
+- nightlife_venue: 15
+- wellness_service: 13
+- b2b_office_and_professional_service: 10
+- services_and_business: 2
+- health_care: 2
+
+Categorías principales:
+- restaurant: 726,015
+- bar: 291,828
+- pizza_restaurant: 287,844
+- fast_food_restaurant: 221,292
+- coffee_shop: 208,872
+- cafe: 206,564
+- italian_restaurant: 152,830
+- mexican_restaurant: 122,444
+- pub: 91,979
+- ice_cream_shop: 85,854
+- american_restaurant: 80,761
+- sandwich_shop: 80,261
+- chinese_restaurant: 74,613
+- burger_restaurant: 63,744
+- french_restaurant: 53,005
+- seafood_restaurant: 52,745
+- bar_and_grill_restaurant: 48,131
+- barbecue_restaurant: 45,159
+- indian_restaurant: 41,372
+- sushi_restaurant: 39,356
+- dessert_shop: 38,153
+- tapas_bar: 37,050
+- cocktail_bar: 36,115
+- diner: 32,132
+- smoothie_juice_bar: 31,391
+- food_truck_stand: 30,693
+- japanese_restaurant: 30,136
+- chicken_restaurant: 29,782
+- wine_bar: 28,986
+- german_restaurant: 27,720
+- sports_bar: 27,589
+- breakfast_and_brunch_restaurant: 26,071
+- steakhouse: 25,760
+- lounge: 24,853
+- thai_restaurant: 23,798
+- asian_restaurant: 23,764
+- spanish_restaurant: 23,320
+- mediterranean_restaurant: 23,292
+- gastropub: 22,272
+- doner_kebab_restaurant: 19,016
+- vietnamese_restaurant: 16,540
+- greek_restaurant: 16,329
+- fish_and_chips_restaurant: 15,975
+- tea_room: 15,074
+- taco_restaurant: 14,068
+- bubble_tea_shop: 12,742
+- cafeteria: 12,445
+- turkish_restaurant: 11,793
+- beer_bar: 11,713
+- korean_restaurant: 10,117
+- asian_fusion_restaurant: 10,031
+- bistro: 9,930
+- hookah_bar: 9,164
+- portuguese_restaurant: 9,020
+- buffet_restaurant: 8,697
+- dive_bar: 8,540
+- latin_american_restaurant: 8,075
+- frozen_yogurt_shop: 7,422
+- caribbean_restaurant: 7,418
+- chicken_wings_restaurant: 7,276
+- texmex_restaurant: 7,263
+- beer_garden: 7,125
+- hot_dog_restaurant: 7,037
+- vegetarian_restaurant: 6,561
+- southern_american_restaurant: 6,519
+- middle_eastern_restaurant: 6,489
+- comfort_food_restaurant: 6,408
+- european_restaurant: 6,269
+- salad_bar: 5,952
+- gelato_shop: 5,733
+- cajun_and_creole_restaurant: 5,431
+- irish_pub: 5,257
+- british_restaurant: 5,208
+- halal_restaurant: 4,916
+- vegan_restaurant: 4,766
+- african_restaurant: 4,639
+- bar_tabac: 4,516
+- peruvian_restaurant: 4,281
+- ramen_restaurant: 4,255
+- theme_restaurant: 4,011
+- poke_restaurant: 3,980
+- health_food_restaurant: 3,857
+- lebanese_restaurant: 3,706
+- brasserie: 3,537
+- brazilian_restaurant: 3,392
+- cuban_restaurant: 3,116
+- food_court: 2,913
+- gay_bar: 2,873
+- hawaiian_restaurant: 2,870
+- salvadoran_restaurant: 2,689
+- jamaican_restaurant: 2,597
+- filipino_restaurant: 2,403
+- pan_asian_restaurant: 2,364
+- moroccan_restaurant: 2,249
+- hotel_bar: 2,226
+- coffee_roastery: 2,154
+- argentine_restaurant: 2,117
+- colombian_restaurant: 1,983
+- venezuelan_restaurant: 1,674
+- soup_restaurant: 1,664
+- coffee_and_tea_supplies: 1,540
+- pakistani_restaurant: 1,428
+- ethiopian_restaurant: 1,333
+- persian_restaurant: 1,329
+- dim_sum_restaurant: 1,311
+- falafel_restaurant: 1,150
+- puerto_rican_restaurant: 1,144
+- nepalese_restaurant: 1,128
+- kosher_restaurant: 1,114
+- airport_lounge: 1,091
+- dominican_restaurant: 1,085
+- afghani_restaurant: 1,012
+- eastern_european_restaurant: 974
+- gluten_free_restaurant: 910
+- honduran_restaurant: 861
+- tiki_bar: 844
+- taiwanese_restaurant: 835
+- basque_restaurant: 742
+- catalan_restaurant: 724
+- cigar_bar: 716
+- polish_restaurant: 707
+- bangladeshi_restaurant: 705
+- syrian_restaurant: 634
+- whiskey_bar: 616
+- arabian_restaurant: 587
+- ecuadorian_restaurant: 567
+- south_american_restaurant: 567
+- cheesesteak_restaurant: 550
+- dumpling_restaurant: 534
+- piano_bar: 506
+- malaysian_restaurant: 502
+- beach_bar: 496
+- mongolian_restaurant: 492
+- haitian_restaurant: 475
+- sri_lankan_restaurant: 468
+- cantonese_restaurant: 407
+- guatemalan_restaurant: 406
+- indonesian_restaurant: 406
+- fondue_restaurant: 404
+- scottish_restaurant: 378
+- south_indian_restaurant: 375
+- russian_restaurant: 375
+- cambodian_restaurant: 366
+- belgian_restaurant: 348
+- empanada_restaurant: 332
+- piadina_restaurant: 327
+- georgian_restaurant: 327
+- international_fusion_restaurant: 284
+- sichuan_restaurant: 264
+- romanian_restaurant: 262
+- burmese_restaurant: 257
+- austrian_restaurant: 242
+- fish_restaurant: 241
+- armenian_restaurant: 241
+- scandinavian_restaurant: 237
+- wok_restaurant: 236
+- egyptian_restaurant: 227
+- nigerian_restaurant: 220
+- west_african_restaurant: 217
+- irish_restaurant: 203
+- nicaraguan_restaurant: 195
+- ukrainian_restaurant: 185
+- meat_restaurant: 185
+- australian_restaurant: 185
+- animal_cafe: 154
+- live_and_raw_food_restaurant: 151
+- hungarian_restaurant: 151
+- israeli_restaurant: 150
+- indo_chinese_restaurant: 147
+- north_indian_restaurant: 143
+- haute_cuisine_restaurant: 138
+- dog_cafe: 130
+- waffle_restaurant: 125
+- swiss_restaurant: 125
+- hong_kong_style_cafe: 125
+- serbo_croatian_restaurant: 120
+- champagne_bar: 119
+- sake_bar: 113
+- molecular_gastronomy_restaurant: 112
+- uzbek_restaurant: 104
+- pop_up_restaurant: 96
+- tibetan_restaurant: 83
+- bulgarian_restaurant: 79
+- jewish_restaurant: 78
+- czech_restaurant: 78
+- hunan_restaurant: 78
+- shanghainese_restaurant: 75
+- polynesian_restaurant: 74
+- east_african_restaurant: 73
+- south_african_restaurant: 72
+- himalayan_restaurant: 72
+- bolivian_restaurant: 69
+- senegalese_restaurant: 69
+- singaporean_restaurant: 62
+- kurdish_restaurant: 60
+- drive_thru_bar: 60
+- algerian_restaurant: 59
+- chilean_restaurant: 54
+- canadian_restaurant: 54
+- panamanian_restaurant: 50
+
+Confianza (percentiles 10/25/50/75/90):
+- 0.50, 0.77, 0.92, 0.99, 1.00
+
+Categorías principales descartadas más frecuentes (para revisar):
+- None: 1,422,288
+- real_estate_agent: 732,258
+- professional_service: 635,393
+- automotive_repair: 632,563
+- hair_salon: 563,834
+- beauty_salon: 504,371
+- christian_place_of_worship: 486,787
+- social_or_community_service: 456,435
+- contractor: 454,232
+- shopping: 453,386
+- doctors_office: 446,861
+- insurance_agency: 428,401
+- hotel: 416,345
+- health_care: 403,925
+- grocery_store: 382,497
+- clothing_store: 368,873
+- real_estate_service: 341,423
+- attorney_or_law_firm: 323,561
+- dental_clinic: 307,104
+- historic_site: 303,619
+- holiday_rental_home: 299,756
+- corporate_or_business_office: 287,094
+- gym: 270,965
+- gas_station: 269,289
+- park: 268,205
+- spa: 266,086
+- building_or_construction_service: 261,414
+- building_supply_store: 260,151
+- financial_service: 256,851
+- bakery: 246,380
+- auto_dealer: 243,726
+- accountant: 212,087
+- convenience_store: 211,552
+- furniture_store: 210,190
+- physical_therapy: 203,917
+- business_consulting: 202,856
+- farm: 189,203
+- engineering_service: 188,877
+- atm: 187,321
+- electrician: 185,962
+- pharmacy: 185,600
+- advertising_agency: 183,881
+- government_office: 181,194
+- elementary_school: 173,473
+- legal_service: 169,464
+- party_and_event_planning: 167,072
+- nail_salon: 165,537
+- manufacturer: 163,013
+- information_technology_company: 162,592
+- jewelry_store: 159,191
+- barber: 158,661
+- flowers_and_gifts_store: 154,794
+- massage_therapy: 150,131
+- plumbing: 149,682
+- bank_or_credit_union: 149,118
+- lodging: 146,827
+- hvac_service: 143,768
+- it_service_and_computer_repair: 143,571
+- carpenter: 140,922
+- printing_service: 139,219
+- money_transfer_service: 138,095
+- womens_clothing_store: 135,199
+- bed_and_breakfast: 134,906
+- bank: 133,774
+- b2b_service: 132,670
+- architect: 131,851
+- property_management: 130,992
+- religious_organization: 130,456
+- arts_and_entertainment: 125,799
+- counseling: 125,356
+- travel_service: 124,644
+- roofing: 124,480
+- software_development: 124,284
+- psychology: 121,724
+- auto_parts_store: 121,377
+- post_office: 120,842
+- hospital: 120,106
+- outpatient_care_facility: 119,328
+- school: 119,112
+- sports_and_recreation: 117,301
+
+Foursquare: 1,326,134 sitios añadidos
+
+## Resultado
+
+Sitios en el catálogo: 4,024,893 en 310,654 zonas
+
+Descartados:
+- fuente Foursquare: 858,572
+- Foursquare ya en Overture: 814,647
+- confianza < 0.5: 200,918
+- cerrado: 112,690
+- dudoso (sin dirección completa y confianza < 0,8): 78,598
+- duplicado: 18,696
+
+Sitios por zona: mediana 3, máximo 5357
+
+Etiquetas mostradas:
+- Restaurante: 1,160,358
+- Bar: 433,014
+- Cafetería: 315,517
+- Pizza: 301,178
+- Comida rápida: 209,488
+- Italiana: 158,078
+- Mexicana: 127,415
+- Pub: 102,984
+- China: 77,297
+- Americana: 76,823
+- Heladería: 63,472
+- Marisco: 55,206
+- Bocadillos: 54,535
+- Francesa: 50,929
+- Hamburguesas: 44,987
+- India: 43,199
+- Sushi: 40,093
+- Cócteles: 38,017
+- Tapas: 35,919
+- Vinos: 32,891
+- Alemana: 32,840
+- Japonesa: 31,336
+- Bar deportivo: 30,067
+- Española: 27,483
+- Brasa: 27,368
+- Carnes: 26,570
+- Asiática: 25,247
+- Mediterránea: 25,164
+- Tailandesa: 24,704
+- Gastrobar: 24,598
+- Bar de copas: 24,257
+- Postres: 23,374
+- Pollo: 23,138
+- Cervezas: 21,030
+- Vietnamita: 17,693
+- Griega: 17,633
+- Desayunos y brunch: 17,279
+- Salón de té: 14,424
+- Turca: 12,617
+- Bistró: 12,125
+- Food truck: 10,880
+- Portuguesa: 10,761
+- Coreana: 10,347
+- Fusión asiática: 9,403
+- Bubble tea: 8,570
+- Bufé: 8,457
+- Oriente Medio: 6,775
+- Zumos: 6,159
+- Vegetariana: 5,719
+- Africana: 4,715
+- Zona de restaurantes: 4,672
+- Peruana: 4,473
+- Yogur helado: 4,449
+- Poke: 4,159
+- Ramen: 4,049
+- Británica: 4,039
+- Libanesa: 3,769
+- Perritos: 3,635
+- Brasileña: 3,172
+- Cubana: 3,136
+- Crepería: 3,033
+- Filipina: 2,447
+- Kebab: 2,363
+- Argentina: 2,260
+- Marroquí: 2,170
+- Colombiana: 2,010
+- Venezolana: 1,685
+- Vegana: 1,481
+- Pakistaní: 1,434
+- Dim sum: 1,340
+
+## Comprobación en Madrid
+- Casa Lucio: Casa Lucio (Española, C. de la Cava Baja, 35, 28005, Madrid, conf 1.00)
+- Sala de Despiece: Sala De Despiece 2 (Tapas, Virgen de los Peligros 8, 28013, Madrid, conf 0.70); Sala De Despiece (Tapas, Calle De Ponzano 11, 28010, Madrid, conf 1.00); Sala De Despiece Sdd1 (Restaurante, 28 Calle de Alonso Cano, 28003, Madrid, conf 0.70)
+- Ramen Kagura: Ramen Kagura (Ramen, C. de la Calderilla, 1, 28054 Madrid, 28054, Madri, conf 0.70); Ramen Kagura Getafe (Japonesa, C. Alcalde Jesús Prieto, 3, 28907, Getafe, conf 1.00); Ramen Kagura (Japonesa, C. de las Fuentes, 1, 28013, Madrid, conf 1.00)
+- La Tasquita de Enfrente: La Tasquita de Enfrente (Española, C. de la Ballesta, 6, 28004, Madrid, conf 1.00)
+- Botín: Sobrino de Botín (Restaurante, Calle de Cuchilleros, 28005, Madrid, conf 0.96); Botín (Española, Calle de los Cuchilleros, 17, LOC;DUP 17-19;, 2800, conf 0.70); Sobrino de Botin (Restaurante, C. de la Salud, 3, Centro, 28013, Madrid, conf 0.52)
+- Casa Labra: Casa Labra (Tapas, C. de Tetuán, 12, 28013, Madrid, conf 1.00)
+- Lhardy: Lhardy (Española, Cra de S. Jerónimo, 8, 28014, Madrid, conf 1.00); Lhardy Café (Restaurante, Calle Velázquez, 8, 28001, Madrid, conf 0.70)
+- StreetXO: StreetXO Madrid (Fusión asiática, C. de Serrano, 47, 28001, Madrid, conf 0.99); Streetxo (Restaurante, Calle Serrano 47, 28001, Madrid, conf 0.70)
+- DiverXO: DiverXO (Fusión asiática, NH Eurobuilding, C. del Padre Damián, 23, 28036, M, conf 1.00); Diverxo (Restaurante, Francisco Medrano, 5, 28020, Madrid, conf 0.70)
+- Mercado de San Miguel: Mercado de San Miguel (Tapas, Pl. de San Miguel, s/n, 28005, Madrid, conf 1.00); Sorlut Daniel Ostras - Mercado de San Miguel (Española, Plaza de San Miguel 1, Madrid, conf 0.70)
+- La Bola: La Bola (Española, C. La Bola, 5, 28013, Madrid, conf 0.70); La Bola (Española, C. de la Bola, 5, 28013, Madrid, conf 1.00)
+- Taberna La Concha: Taberna La Concha (Tapas, C. de la Cava Baja, 7, 28005, Madrid, conf 1.00)
+- El Brillante: Bar El Brillante (Bar, Av. Río Guadalquivir, 15, 28906, Getafe, conf 1.00); El Brillante (Española, Centro Comercial Nassica, 28906, Getafe, conf 0.70); El Brillante (Bar, Plaza del Emperador Carlos V, 8, 28012, Madrid, conf 0.99)
+- Casa Dani: Bar casa Dani (Bar, Av. de la Reina Sofía, 25, 28919, Leganés, conf 0.86); Casa Daniela Restaurante (Restaurante, Calle del Hospital de San José, 67, 28901, Getafe, conf 0.94); Vinos 11 Casa Dani (Tapas, C. de Calatrava, 11, 28005, Madrid, conf 0.99)
+- Sobrino de Botín: Sobrino de Botín (Restaurante, Calle de Cuchilleros, 28005, Madrid, conf 0.96); Sobrino de Botin (Restaurante, C. de la Salud, 3, Centro, 28013, Madrid, conf 0.52)
+
+Los 40 más cercanos a la Puerta del Sol (zona -186_2020, 3144 sitios):
+- Plaza Sel Sol · Cafetería · cafe · Madrid · 2 m · conf 0.82
+- casa kedai alberto · Restaurante · restaurant · madrid · 3 m · conf 0.70
+- Kungfu · China · restaurant · luna, 12, 28013, Madrid · 5 m · conf 0.70
+- Chocolatería San Gines · Bistró · restaurant · Pasadizo de San Ginés, 5, 28013 Madrid, Spain, Madrid · 23 m · conf 0.70
+- Barttoo · Restaurante · restaurant · Prta del Sol, Madrid · 28 m · conf 0.89
+- Tortas Alex · Mexicana · restaurant · Puerta del sol · 44 m · conf 0.70
+- Heladerías Palazzo · Heladería · cafe · Plaza de la Puerta del Sol, 11, 28013, Madrid · 46 m · conf 1.00
+- Puertalsol taberna by Chicote · Tapas · restaurant · Corte inglés, azotea., Madrid · 47 m · conf 0.70
+- La Revolución Burger · Restaurante · restaurant · San Bernardo 82, Madrid · 49 m · conf 0.70
+- Madrid in Spain · Bar · restaurant · Madrid, Madrid · 53 m · conf 0.70
+- Papizza · Pizza · restaurant · Calle de Carretas, 3, 28012, Madrid · 55 m · conf 1.00
+- Quiosco Puerta de Alcalá · Food truck · restaurant · Madrid · 57 m · conf 0.70
+- De María · Argentina · restaurant · Calle del Correo, 2, 28012, Madrid · 57 m · conf 0.98
+- Cafeteria Correos · Cafetería · cafe · Calle del Correo, 2, 28012, Madrid · 61 m · conf 0.70
+- Bar Nada · Bar · restaurant · Preciados, 28013, Madrid · 61 m · conf 0.70
+- Estancia La Adriana · Argentina · restaurant · C. del Correo, 2, 28012, Madrid · 62 m · conf 1.00
+- La Floridita · Mexicana · restaurant · Avenida de la Victoria, s/n, 28023, Madrid · 65 m · conf 0.70
+- Restaurante Pacrep · Restaurante · restaurant · Calle De Las Carretas 3, 28012, Madrid · 66 m · conf 0.91
+- Don Nino · Heladería · cafe · Calle Del Carmen 1, 28013, Madrid · 67 m · conf 1.00
+- Sol Cafe Del Carmen · Cafetería · cafe · Calle Del Carmen 1, 28013, Madrid · 67 m · conf 0.50
+- Chocolateria De La Puerta Del Sol · Restaurante · restaurant · C/ del Correo 4, 28015, Madrid · 68 m · conf 0.70
+- Opera Victoria · Restaurante · restaurant · Calle De Tetuán 16, 28013, Madrid · 69 m · conf 0.69
+- Häagen-Dazs · Heladería · cafe · Calle de Sevilla, 2, 28014, Madrid · 69 m · conf 0.71
+- Helados Italianos Florencia · Heladería · cafe · Prta del Sol, 12, Centro, 28013, Madrid · 70 m · conf 0.50
+- Cafetería-Restaurante Hotel Europa · Española · restaurant · Hotel Europa Madrid***, 28013, Madrid · 72 m · conf 0.70
+- Café Europa · Restaurante · restaurant · 4 Calle del Carmen, 28013, Madrid · 72 m · conf 0.70
+- KFC · Comida rápida · restaurant · Calle Mayor, 1, 28013, Madrid · 75 m · conf 1.00
+- La Canela · Restaurante · restaurant · Calle de Las Carretas, Madrid · 76 m · conf 0.70
+- Starbucks · Cafetería · cafe · Calle de Preciados, 3, 28013, Madrid · 78 m · conf 0.99
+- llaollao · Yogur helado · restaurant · C. de Carretas, 3, 28012, Madrid · 79 m · conf 1.00
+- Casa Labra · Tapas · restaurant · C. de Tetuán, 12, 28013, Madrid · 79 m · conf 1.00
+- Chocolateria Puerta Del Sol · Restaurante · restaurant · Calle Del Correo 4, 28012, Madrid · 80 m · conf 0.99
+- Masa y Dora · Postres · cafe · Calle del Correo, 4, 28012, Madrid · 80 m · conf 0.98
+- Nebraskatp1955 · Cafetería · cafe · Café & Té, Calle Mayor, 4, 28013, Madrid · 81 m · conf 0.60
+- Pastelería La Mallorquina - Sol · Cafetería · cafe · Puerta del Sol, 8, 28013, Madrid · 82 m · conf 0.85
+- Bubble Tea · Cafetería · cafe · Calle del Arenal, 1, 28013, Madrid · 84 m · conf 0.68
+- Pignic Iberico · Bocadillos · restaurant · C. de Tetuán, 19, 28013, Madrid · 84 m · conf 1.00
+- Madrid Pub Crawl · Pub · restaurant · Plaza de la Puerta del Sol, 13, 28013, Madrid · 86 m · conf 0.62
+- Viandas de Salamanca · Restaurante · restaurant · C. Montera, 3, Madrid · 87 m · conf 0.70
+- Hamburguesa Nostra · Hamburguesas · restaurant · Puerta del Sol, 13, 28013, Madrid · 89 m · conf 0.85
+
+Índice de nombres: 85213 archivos, 1595.7 MB; los más grandes: US/pizz (131836), US/gril (101137), IT/piz (58973), IT/ris (50374), US/coff (47477)
+Ciudades unidas por tener dos nombres: 9142
+
+Ciudades para elegir lugar: 51581 (las más grandes: London 52006, Paris 34835, New York 34581, Berlin 26855, Madrid 26326)
+
+Sitios por país: Estados Unidos 1,888,189, Italia 480,021, Alemania 435,850, Reino Unido 399,079, España 382,414, Francia 367,888, Portugal 71,452
+
+Tamaño total de las zonas: 724.0 MB sin comprimir
