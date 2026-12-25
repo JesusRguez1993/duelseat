@@ -107,6 +107,13 @@ def finish(results):
 
 
 def download(url, path):
+    if url.startswith("release:"):  # subido a mano a la release "sun" de GitHub
+        import subprocess
+        subprocess.run(["gh", "release", "download", "sun", "-p", url[8:], "-O", path, "--clobber"], check=True)
+        with open(path, "rb") as f:
+            if f.read(2) != b"PK":
+                raise RuntimeError(f"{url[8:]} no es un zip")
+        return
     if os.path.exists(url):  # pruebas locales
         import shutil
         shutil.copy(url, path)

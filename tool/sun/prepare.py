@@ -397,6 +397,25 @@ for u in ATOMS:
     except Exception as e:  # noqa: BLE001
         rep(f"Índice del Catastro no responde ({u}): {e}")
 ZONES_ONLY = main is None
+
+# Ficheros de edificios subidos a mano a la release "sun" (cuando el Catastro bloquea a GitHub).
+# Nombres admitidos: el original del Catastro "A.ES.SDGC.BU.08900.zip" (código del Catastro;
+# las capitales llevan 900) o "bu-<INE>.zip". La lista la deja el flujo en inputs/manual_zips.txt.
+CAPITAL_INE = {"08": "08019", "28": "28079", "46": "46250", "41": "41091", "29": "29067",
+               "48": "48020", "50": "50297", "03": "03014", "07": "07040", "15": "15030"}
+MANUAL = {}
+if os.path.exists("inputs/manual_zips.txt"):
+    for name in open("inputs/manual_zips.txt").read().split():
+        m1 = re.fullmatch(r"A\.ES\.SDGC\.BU\.(\d{2})(\d{3})\.zip", name)
+        m2 = re.fullmatch(r"bu-(\d{5})\.zip", name)
+        if m2:
+            MANUAL[m2.group(1)] = name
+        elif m1 and m1.group(2) == "900" and m1.group(1) in CAPITAL_INE:
+            MANUAL[CAPITAL_INE[m1.group(1)]] = name
+        elif m1:
+            MANUAL[m1.group(1) + m1.group(2)] = name  # a veces coincide con el INE
+    if MANUAL:
+        rep(f"Edificios subidos a mano: {', '.join(f'{k} ({v})' for k, v in sorted(MANUAL.items()))}")
 if ZONES_ONLY:
     # La web de descargas del Catastro no responde desde GitHub (pasa a veces): se calcula todo
     # con su servicio de consulta por zonas (WFS), más lento pero en otro servidor.
@@ -534,6 +553,13 @@ for prov in sorted({ine[:2] for ine in by_muni}):
     n = sum(len(by_muni[i]) for i in munis_p)
     stats[prov]["terrazas"] = n
     stats[prov]["sin confirmar"] = sum(1 for i in munis_p for t in by_muni[i] if t.get("u"))
+    for ine in [i for i in munis_p if i in MANUAL]:
+        plan[prov].append({"code": ine, "name": names[ine]["name"], "zip": "release:" + MANUAL[ine],
+                           "ine": ine, "terraces": by_muni[ine]})
+        stats[prov]["a calcular"] += len(by_muni[ine])
+        munis_p.remove(ine)
+    if not munis_p:
+        continue
     if prov in NO_CATASTRO:
         # Catastro foral: un único bloque con toda la provincia (compute.py baja sus edificios).
         plan[prov].append({"code": prov, "name": PROVINCES.get(prov, prov), "zip": "", "ine": "",

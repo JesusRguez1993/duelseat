@@ -54,6 +54,9 @@ jobs:
           mkdir -p inputs
           gh release download sun -p 'census-*.csv' -D inputs --clobber 2>/dev/null || true
           for f in inputs/census-*.csv; do [ -e "$f" ] && mv "$f" "inputs/${f#inputs/census-}"; done; ls inputs || true
+          # Edificios del Catastro subidos a mano a la release (se usan en vez de pedirlos).
+          gh release view sun --json assets -q '.assets[].name' | grep -E '^(A\.ES\.SDGC\.BU\.[0-9]{5}|bu-[0-9]{5})\.zip$' > inputs/manual_zips.txt || true
+          [ -s inputs/manual_zips.txt ] && sed 's/^/::notice::Subido a mano: /' inputs/manual_zips.txt || true
       - name: Reunir terrazas y planificar
         id: plan
         env:
@@ -101,6 +104,8 @@ jobs:
           restore-keys: |
             wfs-v2-${{ matrix.prov }}-
       - name: Calcular provincia ${{ matrix.prov }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python tool/sun/compute.py ${{ matrix.prov }} > compute.log 2>&1 || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
           tail -1 compute.log | sed 's/^/::notice::/'
