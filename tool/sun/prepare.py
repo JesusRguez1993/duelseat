@@ -40,8 +40,8 @@ def rep(s=""):
     print(s, flush=True)
 
 
-def get(url, **kw):
-    r = requests.get(url, headers=UA, timeout=600, **kw)
+def get(url, timeout=600, **kw):
+    r = requests.get(url, headers=UA, timeout=timeout, **kw)
     r.raise_for_status()
     return r
 
@@ -374,7 +374,7 @@ ATOMS = ["http://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.
 main = None
 for u in ATOMS:
     try:
-        main = get(u).content
+        main = get(u, timeout=(30, 180)).content
         break
     except Exception as e:  # noqa: BLE001
         rep(f"Índice del Catastro no responde ({u}): {e}")
