@@ -2,12 +2,9 @@ name: Agentes de prueba
 
 # Cinco cuentas de prueba usan la app de PRUEBA entre ellas (amigos, duelo, lista, privacidad)
 # y una prueba de humo carga la web. El informe se guarda en la rama "agents-report".
-# A mano, o después de cada publicación en DEV.
+# Solo a mano (en ventanas públicas, para no gastar minutos): Actions → Agentes de prueba → Run workflow.
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Deploy DEV"]
-    types: [completed]
 
 permissions:
   contents: write
@@ -18,7 +15,6 @@ concurrency:
 
 jobs:
   run:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
