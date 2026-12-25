@@ -304,9 +304,24 @@ if os.path.exists("fsq_es.parquet"):
 
     fsq_cols = [r[0] for r in con.execute("DESCRIBE SELECT * FROM read_parquet('fsq_es.parquet')").fetchall()]
     cc_col = "cc" if "cc" in fsq_cols else "'ES'"
-    for (pid, name, lat, lon, addr, loc, region, pc, tel, web, lab, fcc) in con.execute(
+    # Índice por zona y nombre de lo que ya hay (Overture), para comprobar duplicados rápido.
+    name_idx = collections.defaultdict(lambda: collections.defaultdict(list))
+    for k_, recs_ in tiles.items():
+        for r_ in recs_:
+            name_idx[k_][r_["n"]].append((r_["lat"], r_["lon"]))
+
+    def fsq_rows():
+        # Por bloques (millones de filas): sin cargarlo todo en memoria de golpe.
+        cur = con.execute(
             "SELECT id, name, CAST(lat AS DOUBLE), CAST(lon AS DOUBLE), address, locality, region, postcode, tel, website, label, "
-            f"{cc_col} FROM read_parquet('fsq_es.parquet') WHERE name IS NOT NULL AND lat IS NOT NULL").fetchall():
+            f"{cc_col} FROM read_parquet('fsq_es.parquet') WHERE name IS NOT NULL AND lat IS NOT NULL")
+        while True:
+            chunk = cur.fetchmany(200_000)
+            if not chunk:
+                return
+            yield from chunk
+
+    for (pid, name, lat, lon, addr, loc, region, pc, tel, web, lab, fcc) in fsq_rows():
         if (fcc or "ES").upper() not in COUNTRIES:
             continue
         cat = fsq_cat(lab)
@@ -314,7 +329,7 @@ if os.path.exists("fsq_es.parquet"):
             continue
         key = f"{math.floor(lon / TILE)}_{math.floor(lat / TILE)}"
         n = norm(name)
-        if any(r["n"] == n and dist_m((r["lat"], r["lon"]), (lat, lon)) < 80 for r in tiles[key]):
+        if any(dist_m(p, (lat, lon)) < 80 for p in name_idx[key].get(n, ())):
             drop["Foursquare ya en Overture"] += 1
             continue
         lab_es = label(cat)
@@ -328,6 +343,7 @@ if os.path.exists("fsq_es.parquet"):
             "ph": tel or "", "w": web or "", "conf": 0.7, "n": n, "cc": (fcc or "ES").upper(),
         })
         fsq_added += 1
+    del name_idx
     rep(f"\nFoursquare: {fsq_added:,} sitios añadidos")
 
 # Duplicados: mismo nombre normalizado a menos de 60 m dentro de la zona.

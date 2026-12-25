@@ -34,6 +34,11 @@ COPY (
   FROM fsq.datasets.places_os
   WHERE country IN ({COUNTRIES_SQL}) AND date_closed IS NULL
     AND fsq_category_labels[1] LIKE 'Dining and Drinking%'
+    -- Solo sitios revisados en los últimos 3 años (muchos antiguos ya no existen) y con algún
+    -- dato de contacto o dirección: menos sitios fantasma y menos memoria al generar.
+    AND TRY_CAST(date_refreshed AS DATE) >= current_date - INTERVAL 3 YEAR
+    AND (address IS NOT NULL OR tel IS NOT NULL OR website IS NOT NULL)
+    AND NOT regexp_matches(lower(fsq_category_labels[1]), 'bakery|store|shop|market')
 ) TO 'fsq_es.parquet' (FORMAT parquet)
 """)
 n = con.execute("SELECT count(*) FROM read_parquet('fsq_es.parquet')").fetchone()[0]
