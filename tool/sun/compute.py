@@ -220,8 +220,91 @@ def wfs_buildings(ts, budget=1500):
     return polys, np.array(heights), epsg
 
 
+def fetch_cell(epsg, cx, cy):
+    """Edificios de un cuadrado de 500 m (+300 m de margen): de la copia guardada o del WFS.
+    Devuelve (polígonos, alturas, era_nueva) o None si el Catastro no responde."""
+    import io
+    os.makedirs("wfs_cache", exist_ok=True)
+    path = os.path.join("wfs_cache", f"{epsg}_{cx}_{cy}.gml.gz")
+    new = False
+    if os.path.exists(path):
+        raw = gzip.open(path).read()
+    else:
+        bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
+        url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
+               f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
+        raw = None
+        for attempt in range(3):
+            try:
+                time.sleep(float(os.environ.get("WFS_PAUSE", "1.5")))
+                r = requests.get(url, headers=UA, timeout=(15, 90))
+                r.raise_for_status()
+                raw = r.content
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(10 * (attempt + 1))
+        if raw is None:
+            return None
+        with gzip.open(path, "wb") as f:
+            f.write(raw)
+        new = True
+    p, h, _ = read_buildings(io.BytesIO(raw), target=epsg)
+    return p, h, new
+
+
+def run_wfs(m, last):
+    """Por zonas, alternando: descargar un cuadrado → calcular sus terrazas → guardar el
+    resultado → siguiente. Así las consultas al Catastro quedan espaciadas por el propio
+    cálculo, y si corta a mitad lo hecho ya está escrito y las zonas guardadas."""
+    global CITY, FWD, BACK, PROJ, done
+    lon0 = float(np.mean([t["lon"] for t in m["terraces"]]))
+    epsg = 25829 if lon0 < -6 else (25831 if lon0 > 0 else 25830)
+    FWD = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
+    BACK = Transformer.from_crs(f"EPSG:{epsg}", "EPSG:4326", always_xy=True)
+    PROJ = Proj(f"EPSG:{epsg}")
+    by_cell = {}
+    for t in m["terraces"]:
+        x, y = FWD.transform(t["lon"], t["lat"])
+        by_cell.setdefault((int(x // 500), int(y // 500)), []).append(t)
+    fails, new, n_done = 0, 0, 0
+    for (cx, cy), cell_ts in sorted(by_cell.items()):
+        got = fetch_cell(epsg, cx, cy)
+        if got is None:
+            fails += 1
+            if fails >= 3:
+                raise RuntimeError(f"El Catastro no responde: parado con {n_done} terrazas calculadas "
+                                   f"({len(by_cell)} zonas en total; lo descargado queda guardado)")
+            continue
+        fails = 0
+        polys, heights, was_new = got
+        new += was_new
+        if not polys:
+            continue
+        CITY = City(polys, np.array(heights))
+        ts = prepare_points(cell_ts)
+        results = finish([work(t) for t in ts])
+        for r in results:
+            out.write(json.dumps(r, ensure_ascii=False) + "\n")
+        out.flush()
+        n_done += len(results)
+        done += len(results)
+    print(f"{m['name']}: {n_done} sitios por zonas ({len(by_cell)} zonas, {new} descargadas) · "
+          f"EPSG:{epsg} · {time.time() - t0:.0f}s", flush=True)
+
+
 def run(m, last):
     global CITY, FWD, BACK, PROJ, done
+    if m.get("wfs"):
+        try:
+            return run_wfs(m, last)
+        except Exception as e:  # noqa: BLE001
+            # Lo calculado ya está escrito; las zonas, guardadas. No se reintenta a los 3 minutos
+            # (si el Catastro ha cortado, insistir empeora): la próxima ejecución sigue desde aquí.
+            out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov[:2],
+                                  "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
+            out.flush()
+            print(f"ERROR {m['name']}: {e}", flush=True)
+            return
     try:
         if m.get("foral"):
             polys, heights, epsg = foral_buildings(m["foral"])
