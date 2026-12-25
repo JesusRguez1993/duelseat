@@ -92,12 +92,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: sun-plan
+      # Zonas del Catastro ya descargadas en ejecuciones anteriores (se reutilizan).
+      - name: Zonas guardadas
+        uses: actions/cache/restore@v4
+        with:
+          path: wfs_cache
+          key: wfs-v1-${{ matrix.prov }}-${{ github.run_id }}
+          restore-keys: |
+            wfs-v1-${{ matrix.prov }}-
       - name: Calcular provincia ${{ matrix.prov }}
         run: |
           python tool/sun/compute.py ${{ matrix.prov }} > compute.log 2>&1 || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
           tail -1 compute.log | sed 's/^/::notice::/'
           grep -c ERROR compute.log | sed 's/^/::notice::Municipios con error: /' || true
           grep -E 'ERROR|Fallo' compute.log | head -5 | cut -c1-300 | sed 's/^/::warning::/' || true
+      - name: Guardar zonas descargadas (aunque haya fallado)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: wfs_cache
+          key: wfs-v1-${{ matrix.prov }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

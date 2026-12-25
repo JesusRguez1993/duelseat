@@ -5,6 +5,7 @@ Descarga los edificios del Catastro de cada municipio con terrazas y, para cada 
 la sitúa delante de su fachada y calcula la elevación de los edificios en cada dirección.
 """
 import base64
+import gzip
 import json
 import math
 import multiprocessing as mp
@@ -174,26 +175,48 @@ def wfs_buildings(ts, budget=1500):
     cells = sorted({(int(x // 500), int(y // 500)) for x, y in zip(xs, ys)})
     polys, heights = [], []
     t_start = time.time()
+    # Cada zona descargada se guarda (comprimida) en wfs_cache/, que se conserva entre
+    # ejecuciones: si el Catastro corta a mitad, la siguiente vez solo se piden las que faltan.
+    # Los edificios casi no cambian, así que la copia vale de un año a otro.
+    os.makedirs("wfs_cache", exist_ok=True)
+    fails_in_row, fetched, cached = 0, 0, 0
     for cx, cy in cells:
-        if time.time() - t_start > budget:
-            raise TimeoutError(f"WFS demasiado lento ({len(cells)} zonas)")
-        bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
-        url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
-               f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
-        for attempt in range(5):
-            try:
-                time.sleep(float(os.environ.get("WFS_PAUSE", "1.5")))  # sin saturar al Catastro
-                r = requests.get(url, headers=UA, timeout=(15, 90))
-                r.raise_for_status()
-                p, h, _ = read_buildings(io.BytesIO(r.content), target=epsg)
-                polys += p
-                heights += list(h)
-                break
-            except Exception:  # noqa: BLE001
-                if attempt == 4:
-                    raise
-                time.sleep(10 * (attempt + 1))
-    print(f"WFS: {len(cells)} zonas, {len(polys):,} edificios", flush=True)
+        path = os.path.join("wfs_cache", f"{epsg}_{cx}_{cy}.gml.gz")
+        if os.path.exists(path):
+            raw = gzip.open(path).read()
+            cached += 1
+        else:
+            if time.time() - t_start > budget:
+                raise TimeoutError(f"WFS demasiado lento ({fetched} de {len(cells)} zonas descargadas, guardadas)")
+            bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
+            url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
+                   f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
+            raw = None
+            for attempt in range(3):
+                try:
+                    time.sleep(float(os.environ.get("WFS_PAUSE", "1.5")))  # sin saturar al Catastro
+                    r = requests.get(url, headers=UA, timeout=(15, 90))
+                    r.raise_for_status()
+                    raw = r.content
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(10 * (attempt + 1))
+            if raw is None:
+                fails_in_row += 1
+                # Varias zonas seguidas sin respuesta: el Catastro nos ha cortado. Se para aquí
+                # (lo descargado queda guardado) en vez de seguir insistiendo.
+                if fails_in_row >= 3:
+                    raise RuntimeError(f"El Catastro no responde: parado tras {fetched} zonas nuevas "
+                                       f"({cached} ya guardadas de {len(cells)})")
+                continue
+            fails_in_row = 0
+            fetched += 1
+            with gzip.open(path, "wb") as f:
+                f.write(raw)
+        p, h, _ = read_buildings(io.BytesIO(raw), target=epsg)
+        polys += p
+        heights += list(h)
+    print(f"WFS: {len(cells)} zonas ({cached} guardadas, {fetched} nuevas), {len(polys):,} edificios", flush=True)
     return polys, np.array(heights), epsg
 
 
