@@ -223,9 +223,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: ListTile(
                                 leading: const Icon(Icons.query_stats_rounded,
                                     color: AppColors.aubergine),
-                                title: Text(tr('Métricas (admin)'),
+                                title: Text(tr('Panel de administración'),
                                     style: TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(tr('Uso, duelos, retención y monetización')),
+                                subtitle: Text(tr('Cifras, usuarios, restaurantes, ingresos y datos')),
                                 trailing: const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.push(
                                   context,
