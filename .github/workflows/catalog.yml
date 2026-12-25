@@ -73,6 +73,13 @@ jobs:
             fi
           fi
 
+      - name: Más memoria (archivo de intercambio)
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile || true
+          free -g; df -h / /mnt | tail -2
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile >/dev/null && sudo swapon /mnt/swapfile
+          free -g
       - name: Generar catálogo
         env:
           RELEASE: ${{ steps.rel.outputs.release }}

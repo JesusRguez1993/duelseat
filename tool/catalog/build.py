@@ -54,6 +54,10 @@ def rep(line=""):
 
 
 con = duckdb.connect()
+# DuckDB y Python comparten la memoria del servidor (16 GB): DuckDB con tope y el resto, a disco.
+con.execute(f"SET memory_limit='{os.environ.get('DUCKDB_MEM', '4GB')}'")
+con.execute("SET preserve_insertion_order=false")
+con.execute("SET temp_directory='duck_tmp'")
 if SRC.startswith('s3://'):
     con.execute("INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2';")
 con.execute(f"SET threads={os.cpu_count() or 2};")
