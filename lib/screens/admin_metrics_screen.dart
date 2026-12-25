@@ -708,6 +708,7 @@ class _DataTabState extends State<_DataTab> {
                 }),
               ]),
             ),
+            _securityCard(_m(widget.stats['security'])),
             FutureBuilder<Map<String, dynamic>?>(
               future: _catalog,
               builder: (context, s) {
@@ -795,6 +796,48 @@ class _DataTabState extends State<_DataTab> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _securityCard(Map<String, dynamic> sec) {
+    final alerts = _l(sec['alerts']);
+    final orphans = _m(sec['orphans']);
+    return PanelCard(
+      title: 'Seguridad',
+      subtitle: 'Lo revisa el cálculo diario',
+      trailing: StatusPill(alerts.isEmpty ? 'Sin alertas' : '${alerts.length} alertas', level: alerts.isEmpty ? 0 : 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KpiGrid([
+            KpiTile(label: 'Cuentas aún sin confianza', value: fmtInt(sec['untrusted'] as num?),
+                hint: 'Sin verificar o de menos de 2 días: no cuentan en medias'),
+            KpiTile(label: 'Restos de cuentas borradas', value: fmtInt(orphans.values.whereType<num>().fold<num>(0, (a, b) => a + b)),
+                hint: 'Limpieza: ${sec['cleanup'] ?? '—'}'),
+          ]),
+          for (final a in alerts)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFD0505C)),
+              title: Text(switch (a['kind']) {
+                'eventos' => 'Una cuenta envió ${a['n']} eventos el ${a['day']}',
+                'sitios' => 'Una cuenta tiene ${a['n']} sitios guardados',
+                'altas' => '${a['n']} altas en 24 horas',
+                _ => a.toString(),
+              }),
+              subtitle: a['uid'] == null ? null : Text('uid ${a['uid']}'),
+            ),
+          if (orphans.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                orphans.entries.map((e) => '${e.key}: ${e.value}').join(' · '),
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -1,0 +1,171 @@
+// Pruebas de las reglas de Firestore con el emulador: lo que la app hace debe funcionar y
+// cada ataque del plan de seguridad debe quedar bloqueado. Se ejecuta en GitHub Actions
+// antes de desplegar (firebase emulators:exec). Sin datos reales.
+import { test, before, after, beforeEach } from 'node:test';
+import fs from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import {
+  doc, setDoc, getDoc, updateDoc, deleteDoc, addDoc, collection, serverTimestamp, writeBatch, arrayUnion,
+} from 'firebase/firestore';
+
+let env;
+const A = 'uidAlice', B = 'uidBob', C = 'uidCarol';
+const tok = (email, verified = true, extra = {}) => ({ email, email_verified: verified, ...extra });
+const db = (uid, t) => env.authenticatedContext(uid, t || tok(`${uid}@example.com`)).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+const profile = (alias, extra = {}) => ({
+  alias, aliasLower: alias.toLowerCase(), photo: '🍕', photoUrl: '', bio: '', city: 'Madrid',
+  cuisines: ['Tapas'], budget: '€€', updatedAt: serverTimestamp(), ...extra,
+});
+const pair = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-duelseat',
+    firestore: { rules: fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+after(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, 'users', A), profile('Alice'));
+    await setDoc(doc(f, 'aliasIndex', 'alice'), { uid: A });
+    await setDoc(doc(f, 'users', B), profile('Bob'));
+    await setDoc(doc(f, 'users', C), profile('Carol'));
+    await setDoc(doc(f, 'lists', 'L1'), { type: 'shared', name: 'Cenas', ownerId: A, memberIds: [A, B], members: { [A]: 'Alice', [B]: 'Bob' } });
+    await setDoc(doc(f, 'lists', 'L1', 'restaurants', 'R1'), { name: 'Bar', proposedBy: A, ratedBy: [], plan: 'idea' });
+  });
+});
+
+// ------------------------------------------------------------ Perfil y alias
+test('perfil: la app guarda su perfil', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'users', B), profile('Bob', { bio: 'Hola' }), { merge: true }));
+});
+test('perfil: foto de Google sí', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'users', B), profile('Bob', { photoUrl: 'https://lh3.googleusercontent.com/a/x=s96-c' }), { merge: true }));
+});
+test('ataque: foto de cualquier web (rastreo de IP)', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { photoUrl: 'https://evil.example.com/x.png' }), { merge: true }));
+});
+test('ataque: campo inventado en el perfil', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), { isAdmin: true }, { merge: true }));
+});
+test('ataque: biografía gigante', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { bio: 'x'.repeat(301) }), { merge: true }));
+});
+test('ataque: perfil con el alias de otra persona', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Alice'), { merge: true }));
+});
+test('ataque: cambiar el perfil de otro', async () => {
+  await assertFails(updateDoc(doc(db(B), 'users', A), { bio: 'hackeado' }));
+});
+test('alias: reservar el alias de tu perfil', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'aliasIndex', 'bob'), { uid: B }));
+});
+test('ataque: acaparar un alias que no es el tuyo', async () => {
+  await assertFails(setDoc(doc(db(B), 'aliasIndex', 'jesus'), { uid: B }));
+});
+test('ataque: alias protegido aunque lo pongas en el perfil', async () => {
+  const d = db(B);
+  await assertSucceeds(setDoc(doc(d, 'users', B), profile('Soporte'), { merge: true }));
+  await assertFails(setDoc(doc(d, 'aliasIndex', 'soporte'), { uid: B }));
+});
+test('ataque: quitarle el alias a otro', async () => {
+  await assertFails(deleteDoc(doc(db(B), 'aliasIndex', 'alice')));
+});
+
+// ------------------------------------------------------------ Email
+test('email: con el email verificado se puede apuntar', async () => {
+  await assertSucceeds(setDoc(doc(db(B, tok('bob@example.com')), 'emailIndex', 'bob@example.com'), { uid: B }));
+});
+test('ataque: email sin verificar (suplantación)', async () => {
+  await assertFails(setDoc(doc(db(C, tok('victima@example.com', false)), 'emailIndex', 'victima@example.com'), { uid: C }));
+});
+test('ataque: email de otra persona', async () => {
+  await assertFails(setDoc(doc(db(B, tok('bob@example.com')), 'emailIndex', 'alice@example.com'), { uid: B }));
+});
+
+// ------------------------------------------------------------ Avisos
+test('avisos: entre amigos (solicitud) sí', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'friendships', pair(B, C)), { users: [B, C].sort(), requester: B, status: 'pending' }));
+  await assertSucceeds(addDoc(collection(db(B), 'users', C, 'notifications'), { type: 'friend_request', title: 'Solicitud', body: 'Bob quiere ser tu amigo', link: 'friends', from: B, read: false, at: serverTimestamp() }));
+});
+test('ataque: aviso a un desconocido', async () => {
+  await assertFails(addDoc(collection(db(B), 'users', C, 'notifications'), { type: 'friend_request', title: 'Tu cuenta se cerrará', body: 'Entra en evil', link: 'friends', from: B, read: false, at: serverTimestamp() }));
+});
+test('avisos: a un miembro de la misma lista sí', async () => {
+  await assertSucceeds(addDoc(collection(db(A), 'users', B, 'notifications'), { type: 'list_added', title: 'Nuevo sitio', body: 'x', link: 'list:L1', from: A, read: false, at: serverTimestamp() }));
+});
+test('ataque: aviso de lista a quien no está en ella', async () => {
+  await assertFails(addDoc(collection(db(A), 'users', C, 'notifications'), { type: 'list_added', title: 'x', body: 'x', link: 'list:L1', from: A, read: false, at: serverTimestamp() }));
+});
+test('ataque: aviso firmado como otra persona', async () => {
+  await assertFails(addDoc(collection(db(B), 'users', A, 'notifications'), { type: 'list_added', title: 'x', body: 'x', link: 'list:L1', from: C, read: false, at: serverTimestamp() }));
+});
+
+// ------------------------------------------------------------ Notas
+test('notas: valorar de 0 a 5 en una lista', async () => {
+  const d = db(B);
+  const b = writeBatch(d);
+  b.set(doc(d, 'lists', 'L1', 'ratings', `R1_${B}`), { restaurantId: 'R1', uid: B, scores: { comida: 4.5, postres: null }, updatedAt: serverTimestamp() });
+  b.update(doc(d, 'lists', 'L1', 'restaurants', 'R1'), { ratedBy: arrayUnion(B) });
+  await assertSucceeds(b.commit());
+});
+test('ataque: nota de 1000', async () => {
+  await assertFails(setDoc(doc(db(B), 'lists', 'L1', 'ratings', `R1_${B}`), { restaurantId: 'R1', uid: B, scores: { comida: 1000 }, updatedAt: serverTimestamp() }));
+});
+test('ataque: nota negativa', async () => {
+  await assertFails(setDoc(doc(db(B), 'lists', 'L1', 'ratings', `R1_${B}`), { restaurantId: 'R1', uid: B, scores: { atencion: -2 }, updatedAt: serverTimestamp() }));
+});
+test('ataque: notas en nombre de otro', async () => {
+  await assertFails(setDoc(doc(db(B), 'lists', 'L1', 'ratings', `R1_${A}`), { restaurantId: 'R1', uid: A, scores: { comida: 1 }, updatedAt: serverTimestamp() }));
+});
+test('ataque: leer una lista ajena', async () => {
+  await assertFails(getDoc(doc(db(C), 'lists', 'L1')));
+});
+
+// ------------------------------------------------------------ Mis sitios
+test('mis sitios: guardar uno normal', async () => {
+  await assertSucceeds(addDoc(collection(db(B), 'users', B, 'restaurants'), { name: 'Casa Pepe', zone: 'Madrid', notes: '', status: 'pending', visits: [], scores: {}, createdAt: serverTimestamp() }));
+});
+test('ataque: notas gigantes para llenar la base de datos', async () => {
+  await assertFails(addDoc(collection(db(B), 'users', B, 'restaurants'), { name: 'x', notes: 'x'.repeat(5000) }));
+});
+test('ataque: leer los sitios de otro', async () => {
+  await assertFails(getDoc(doc(db(B), 'users', A, 'restaurants', 'x')));
+});
+
+// ------------------------------------------------------------ Métricas y admin
+test('eventos: uno normal', async () => {
+  await assertSucceeds(addDoc(collection(db(B), 'events'), { type: 'place_view', uid: B, at: serverTimestamp(), platform: 'web', props: { osmId: 'ov/1', src: 'reco' } }));
+});
+test('ataque: evento en nombre de otro', async () => {
+  await assertFails(addDoc(collection(db(B), 'events'), { type: 'booking_click', uid: A, at: serverTimestamp(), platform: 'web', props: {} }));
+});
+test('ataque: evento con texto gigante', async () => {
+  await assertFails(addDoc(collection(db(B), 'events'), { type: 'place_view', uid: B, at: serverTimestamp(), platform: 'web', props: { osmId: 'x'.repeat(500) } }));
+});
+test('ataque: leer métricas sin ser admin', async () => {
+  await assertFails(getDoc(doc(db(B), 'stats', 'latest')));
+  await assertFails(getDoc(doc(db(B), 'restaurantPanel', 'x')));
+});
+test('ataque: hacerse admin', async () => {
+  await assertFails(setDoc(doc(db(B), 'admins', B), { since: 1 }));
+});
+test('ataque: sin sesión no se lee nada', async () => {
+  await assertFails(getDoc(doc(anon(), 'users', A)));
+  await assertFails(getDoc(doc(anon(), 'restaurantStats', 'x')));
+});
+
+// ------------------------------------------------------------ Preregistro
+test('preregistro: apuntarse', async () => {
+  await assertSucceeds(setDoc(doc(anon(), 'preregistrations', 'a@example.com'), { email: 'a@example.com', city: 'Madrid', device: 'android', lang: 'es', source: '', consent: true, at: serverTimestamp() }));
+});
+test('ataque: leer la lista de preregistro', async () => {
+  await assertFails(getDoc(doc(anon(), 'preregistrations', 'a@example.com')));
+});
+test('ataque: preregistro sin consentimiento', async () => {
+  await assertFails(setDoc(doc(anon(), 'preregistrations', 'b@example.com'), { email: 'b@example.com', city: '', device: '', lang: '', source: '', consent: false, at: serverTimestamp() }));
+});

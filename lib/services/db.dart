@@ -130,9 +130,18 @@ class Db {
   /// Permite que otros te encuentren escribiendo tu email exacto
   /// (el email no se publica en tu perfil).
   static Future<void> syncEmailIndex() async {
-    final email = FirebaseAuth.instance.currentUser?.email?.trim().toLowerCase();
-    if (email == null || email.isEmpty) return;
+    final user = FirebaseAuth.instance.currentUser;
+    final email = user?.email?.trim().toLowerCase();
+    if (user == null || email == null || email.isEmpty) return;
     try {
+      // Solo con el email verificado (lo exigen las reglas): así nadie puede apuntarse
+      // con el email de otra persona. Si lo acaba de verificar, se refresca la sesión.
+      if (!user.emailVerified) {
+        await user.reload();
+        final fresh = FirebaseAuth.instance.currentUser;
+        if (fresh == null || !fresh.emailVerified) return;
+        await fresh.getIdToken(true);
+      }
       await fs.collection('emailIndex').doc(email).set({'uid': uid});
     } catch (_) {
       // No es crítico.
@@ -297,16 +306,51 @@ class Db {
     return [for (final d in q.docs.reversed) {...d.data(), 'day': d.id}];
   }
 
+  /// Borra todo lo tuyo (derecho de supresión y requisito de Google Play). Lo que no se
+  /// puede borrar desde la app (registros de uso, avisos de cierre) lo limpia el proceso
+  /// diario cuando la cuenta ya no existe.
   static Future<void> deleteMyData() async {
+    final me = uid;
     final mine = await _mine.get();
     final friends = await friendshipsQuery().get();
-    final refs = [
+    final refs = <DocumentReference<Map<String, dynamic>>>[
       ...mine.docs.map((d) => d.reference),
       ...friends.docs.map((d) => d.reference),
-      _settings,
-      userRef(uid),
     ];
-    await _deleteInChunks(refs);
+    for (final sub in ['reservations', 'notifications', 'private', 'suggestions']) {
+      try {
+        final q = await userRef(me).collection(sub).get();
+        refs.addAll(q.docs.map((d) => d.reference));
+      } catch (_) {}
+    }
+    // Listas y duelos: las tuyas se borran enteras; en las de otros se borran tus notas y
+    // sales de ellas (si se puede).
+    try {
+      final lists = await fs.collection('lists').where('memberIds', arrayContains: me).get();
+      for (final d in lists.docs) {
+        final l = FoodList.fromDoc(d);
+        try {
+          if (l.ownerId == me) {
+            await deleteList(l);
+            continue;
+          }
+          final mineR = await listRatings(l.id).where('uid', isEqualTo: me).get();
+          await _deleteInChunks(mineR.docs.map((x) => x.reference).toList());
+          await leaveList(l.id);
+        } catch (_) {}
+      }
+    } catch (_) {}
+    // Alias reservado.
+    try {
+      final key = (await userRef(me).get()).data()?['aliasLower'] as String?;
+      if (key != null && key.isNotEmpty) {
+        final idx = await fs.collection('aliasIndex').doc(key).get();
+        if (idx.data()?['uid'] == me) refs.add(idx.reference);
+      }
+    } catch (_) {}
+    refs.addAll([_settings, userRef(me)]);
+    final seen = <String>{};
+    await _deleteInChunks([for (final r in refs) if (seen.add(r.path)) r]);
     final email = FirebaseAuth.instance.currentUser?.email?.trim().toLowerCase();
     if (email != null && email.isNotEmpty) {
       try {

@@ -21,10 +21,10 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.rama }}
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           cache: true
@@ -33,17 +33,18 @@ jobs:
         run: |
           flutter build web --release --dart-define=ENV=dev --dart-define=BUILD=${GITHUB_SHA::7} --dart-define=VAPID_KEY=${{ vars.VAPID_KEY }}
           cp tool/kill_service_worker.js build/web/flutter_service_worker.js
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - name: Publicar en un canal aparte
         env:
           SA: ${{ secrets.FIREBASE_SA_DEV }}
+          IN_RAMA: ${{ inputs.rama }}
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          CH=$(echo "${{ inputs.rama }}" | tr -c 'a-z0-9\n' '-' | cut -c1-20)
-          npx -y firebase-tools@latest hosting:channel:deploy "$CH" --only app --expires 30d \
+          CH=$(echo "$IN_RAMA" | tr -c 'a-z0-9\n' '-' | cut -c1-20)
+          npx -y firebase-tools@16.0.1 hosting:channel:deploy "$CH" --only app --expires 30d \
             --project duelseat-dev --non-interactive > out.txt 2>&1 || { cat out.txt; exit 1; }
           cat out.txt
           grep -oE "https://[a-z0-9-]+--[a-z0-9-]+\.web\.app" out.txt | head -1 | sed 's/^/::notice::Vista previa: /'

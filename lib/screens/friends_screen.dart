@@ -296,7 +296,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       labelText: tr('Alias exacto o email completo'),
-                      hintText: tr('p. ej. evagm o eva@gmail.com'),
+                      hintText: tr('p. ej. evagm o ana@example.com'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _loading
                           ? const Padding(

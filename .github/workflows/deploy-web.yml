@@ -26,13 +26,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Generar
         env:
           ADSENSE_PUB: ${{ vars.ADSENSE_PUB }}
+          IN_ENV: ${{ inputs.env || 'dev' }}
+          IN_DOMAIN: ${{ inputs.domain || 'duelseat.com' }}
         run: |
-          ENV="${{ inputs.env || 'dev' }}"
-          python3 tool/site/build.py "${{ inputs.domain || 'duelseat.com' }}"
+          ENV="$IN_ENV"
+          [[ "$IN_DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || { echo "::error::Dominio no válido"; exit 1; }
+          python3 tool/site/build.py "$IN_DOMAIN"
           if [ "$ENV" = "prod" ]; then
             cat > site/config.js <<'JS'
           export const CONFIG = {
@@ -50,16 +53,17 @@ jobs:
         env:
           SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
           SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+          IN_ENV: ${{ inputs.env || 'dev' }}
         run: |
-          ENV="${{ inputs.env || 'dev' }}"
+          ENV="$IN_ENV"
           if [ "$ENV" = "prod" ]; then SA="$SA_PROD"; SITE=duelseat-web; else SA="$SA_DEV"; SITE=duelseat-dev-web; fi
           [ -n "$SA" ] || { echo "::error::Falta la cuenta de servicio de $ENV"; exit 1; }
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           PROJECT="duelseat-$ENV"
-          npx -y firebase-tools@latest hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
+          npx -y firebase-tools@16.0.1 hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
             && echo "::notice::Creada la web $SITE" || echo "::notice::La web $SITE ya existía (o: $(tail -2 site.txt | tr '\n' ' '))"
-          npx -y firebase-tools@latest deploy --only hosting:web,firestore:rules --project "$PROJECT" \
+          npx -y firebase-tools@16.0.1 deploy --only hosting:web,firestore:rules --project "$PROJECT" \
             --non-interactive --force > deploy.txt 2>&1 \
             || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat site.txt deploy.txt; exit 1; }
           grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true

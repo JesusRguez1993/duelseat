@@ -27,5 +27,5 @@ android/key.properties
 # Métricas
 tool/metrics/node_modules/
 tool/metrics/out/
-tool/metrics/package-lock.json
 tool/metrics/run.txt
+node_modules/

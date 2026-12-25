@@ -163,19 +163,22 @@ HOME = """
   <details><summary>¿Cómo funciona lo del sol en las terrazas?</summary><p>Usamos la altura de los edificios del Catastro y la posición del sol a cada hora del año para saber cuándo da el sol en cada terraza. Lo contamos en <a href="/guias/terrazas-al-sol.html">esta guía</a>.</p></details>
 </div></section>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+<script type="module" src="/prereg.js"></script>
+"""
+
+PREREG_JS = r"""import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { CONFIG } from "/config.js";
 const db = getFirestore(initializeApp(CONFIG));
 const f = document.getElementById("pre"), msg = document.getElementById("msg");
+const DONE = "¡Hecho! Te avisaremos en cuanto puedas probarla.";
 f.addEventListener("submit", async (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(f));
   msg.className = "msg";
   if (d.website) return;                       // robots
   const email = (d.email || "").trim().toLowerCase();
-  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) { msg.className = "msg err"; msg.textContent = "Revisa el email."; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.className = "msg err"; msg.textContent = "Revisa el email."; return; }
   if (!d.ok) { msg.className = "msg err"; msg.textContent = "Marca la casilla para poder avisarte."; return; }
   f.querySelector("button").disabled = true;
   try {
@@ -184,15 +187,15 @@ f.addEventListener("submit", async (e) => {
       source: new URLSearchParams(location.search).get("utm_source") || document.referrer.slice(0, 120) || "",
       consent: true, at: serverTimestamp(),
     });
-    msg.className = "msg ok"; msg.textContent = "¡Hecho! Te avisaremos en cuanto puedas probarla.";
+    msg.className = "msg ok"; msg.textContent = DONE;
     f.reset();
   } catch (err) {
-    // Ya apuntado (no se puede sobrescribir) o sin conexión.
-    msg.className = "msg ok";
-    msg.textContent = String(err && err.code).includes("permission") ? "Ya estabas apuntado. ¡Gracias!" : "No se pudo enviar. Inténtalo de nuevo.";
+    // Si ya estaba apuntado se responde igual: así nadie puede averiguar qué emails lo están.
+    const perm = String(err && err.code).includes("permission");
+    msg.className = perm ? "msg ok" : "msg err";
+    msg.textContent = perm ? DONE : "No se pudo enviar. Inténtalo de nuevo.";
   } finally { f.querySelector("button").disabled = false; }
 });
-</script>
 """
 
 # -------------------------------------------------------------------- Guías
@@ -324,6 +327,8 @@ with open(os.path.join(OUT, "sitemap.xml"), "w") as f:
 with open(os.path.join(OUT, "ads.txt"), "w") as f:
     pub = ADSENSE.replace("ca-", "")
     f.write(f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n" if pub else "# Se rellena al aprobar AdSense\n")
+with open(os.path.join(OUT, "prereg.js"), "w", encoding="utf-8") as f:
+    f.write(PREREG_JS)
 with open(os.path.join(OUT, "404.html"), "w", encoding="utf-8") as f:
     f.write('<!DOCTYPE html><meta charset="utf-8"><title>No encontrado · DuelsEat</title><link rel="stylesheet" href="/style.css">'
             '<article class="doc"><h1>Esta página no existe</h1><p><a href="/">Volver a DuelsEat</a></p></article>')

@@ -8,6 +8,17 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Campos que cambia esta escritura (en una creación, todos).
+    function touched() {
+      return resource == null ? request.resource.data.keys() : changed();
+    }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+    function optStr(d, k, n) { return !(k in d) || d[k] == null || shortStr(d[k], n); }
+    // Email verificado (o entrada con Google, que siempre lo está).
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
 
     // ------------------------------------------------------------ Perfiles
     match /users/{userId} {
@@ -16,12 +27,43 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == userId
         && request.resource.data.alias is string
         && request.resource.data.alias.size() > 0
-        && request.resource.data.alias.size() <= 30;
+        && request.resource.data.alias.size() <= 30
+        && validProfile(request.resource.data);
       allow delete: if signedIn() && me() == userId;
 
-      // Restaurantes personales: solo su dueño.
+      // Perfil: solo campos conocidos y con tamaño máximo. La foto, solo de Google
+      // (si fuera cualquier dirección, quien viera tu perfil revelaría su IP a esa web).
+      // El alias en minúsculas no puede ser uno que ya tenga otra persona.
+      function validProfile(d) {
+        return touched().hasOnly(['alias', 'aliasLower', 'photo', 'photoUrl', 'bio', 'city',
+                                  'cuisines', 'budget', 'updatedAt'])
+          && optStr(d, 'photo', 16) && optStr(d, 'bio', 300) && optStr(d, 'city', 60)
+          && optStr(d, 'budget', 8)
+          && (!('photoUrl' in d) || d.photoUrl == null || d.photoUrl == ''
+              || (d.photoUrl is string && d.photoUrl.size() <= 500
+                  && d.photoUrl.matches('^https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
+          && (!('cuisines' in d) || (d.cuisines is list && d.cuisines.size() <= 30))
+          && (!('aliasLower' in touched()) || (shortStr(d.aliasLower, 30)
+              && (!exists(/databases/$(database)/documents/aliasIndex/$(d.aliasLower))
+                  || get(/databases/$(database)/documents/aliasIndex/$(d.aliasLower)).data.uid == me())));
+      }
+
+      // Restaurantes personales: solo su dueño, con tamaños máximos (que nadie llene
+      // la base de datos con documentos gigantes).
       match /restaurants/{restaurantId} {
-        allow read, write: if signedIn() && me() == userId;
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if signedIn() && me() == userId
+          && request.resource.data.keys().size() <= 40
+          && optStr(request.resource.data, 'name', 200)
+          && optStr(request.resource.data, 'notes', 4000)
+          && optStr(request.resource.data, 'address', 300)
+          && optStr(request.resource.data, 'osmId', 120)
+          && (!('visits' in request.resource.data) || (request.resource.data.visits is list
+              && request.resource.data.visits.size() <= 500))
+          && (!('history' in request.resource.data) || (request.resource.data.history is list
+              && request.resource.data.history.size() <= 500))
+          && (!('scores' in request.resource.data) || (request.resource.data.scores is map
+              && request.resource.data.scores.size() <= 30));
       }
 
       // Reservas: solo su dueño. El proceso programado avisa antes y pregunta después.
@@ -53,7 +95,24 @@ service cloud.firestore {
           && request.resource.data.type in ['friend_request', 'friend_accepted', 'duel_invite',
                'duel_joined', 'duel_started', 'duel_proposal', 'duel_finished', 'list_added']
           && request.resource.data.title is string && request.resource.data.title.size() <= 80
-          && request.resource.data.body is string && request.resource.data.body.size() <= 300;
+          && request.resource.data.body is string && request.resource.data.body.size() <= 300
+          && related(request.resource.data);
+      }
+
+      // Solo se avisa a alguien con quien hay relación: amistad (o solicitud) para los
+      // avisos de amigos; misma lista o duelo (o invitación) para los demás.
+      function related(d) {
+        return (d.type in ['friend_request', 'friend_accepted'] && d.link == 'friends'
+                && exists(/databases/$(database)/documents/friendships/$(pair(me(), userId))))
+          || (d.type in ['duel_invite', 'duel_joined', 'duel_started', 'duel_proposal',
+                         'duel_finished', 'list_added']
+              && d.link is string && d.link.matches('^(duel|list):[A-Za-z0-9]{1,40}$')
+              && sharesList(d.link.split(':')[1]));
+      }
+      function sharesList(lid) {
+        let l = get(/databases/$(database)/documents/lists/$(lid)).data;
+        return me() in l.memberIds
+          && (userId in l.memberIds || userId in l.get('invitedIds', []));
       }
 
       // Visitas por confirmar (reservas y cronología): solo su dueño y solo si está autorizado.
@@ -73,7 +132,8 @@ service cloud.firestore {
       allow create, update: if signedIn()
         && activityId.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && request.resource.data.uid == me()
-        && request.resource.data.keys().hasOnly(['uid', 'day', 'at', 'platform', 'build']);
+        && request.resource.data.keys().hasOnly(['uid', 'day', 'at', 'platform', 'build'])
+        && optStr(request.resource.data, 'platform', 20) && optStr(request.resource.data, 'build', 40);
     }
 
     match /events/{eventId} {
@@ -84,7 +144,16 @@ service cloud.firestore {
                                           'reco_action', 'startup', 'place_view']
         && request.resource.data.keys().hasOnly(['type', 'uid', 'at', 'platform', 'props'])
         && request.resource.data.props is map
-        && request.resource.data.props.size() <= 8;
+        && request.resource.data.props.size() <= 8
+        && optStr(request.resource.data, 'platform', 20)
+        && optStr(request.resource.data.props, 'osmId', 120)
+        && optStr(request.resource.data.props, 'source', 40)
+        && optStr(request.resource.data.props, 'src', 40)
+        && optStr(request.resource.data.props, 'cuisine', 60)
+        && optStr(request.resource.data.props, 'kind', 20)
+        && optStr(request.resource.data.props, 'a', 20)
+        && optStr(request.resource.data.props, 'answer', 10)
+        && optStr(request.resource.data.props, 'type', 20);
     }
 
     // Resultados agregados del proceso diario: solo administradores.
@@ -100,7 +169,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == me()
         && request.resource.data.keys().hasOnly(['placeId', 'uid', 'at', 'name'])
-        && request.resource.data.placeId is string
+        && shortStr(request.resource.data.placeId, 120)
+        && optStr(request.resource.data, 'name', 200)
         && rid == request.resource.data.placeId.replace('/', '_') + '__' + me();
       allow get, delete: if signedIn() && resource.data.uid == me();
     }
@@ -143,10 +213,16 @@ service cloud.firestore {
     // quitar el alias a otro: solo crear uno libre o borrar el tuyo.
     match /aliasIndex/{alias} {
       allow get: if signedIn();
+      // Solo el alias que tienes en tu perfil (uno por persona) y nunca uno reservado.
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == me()
-        && alias.size() <= 30;
+        && alias.size() >= 2 && alias.size() <= 30
+        && alias == alias.lower()
+        && !(alias in ['duelseat', 'duelseats', 'duelseatapp', 'admin', 'administrador', 'soporte',
+                       'support', 'ayuda', 'help', 'oficial', 'official', 'staff', 'moderador',
+                       'moderator', 'equipo', 'team', 'root', 'sistema', 'system'])
+        && get(/databases/$(database)/documents/users/$(me())).data.get('aliasLower', '') == alias;
       allow delete: if signedIn() && resource.data.uid == me();
     }
 
@@ -154,7 +230,9 @@ service cloud.firestore {
     // Solo se puede consultar un email exacto (get), nunca listar.
     match /emailIndex/{email} {
       allow get: if signedIn();
-      allow create, update: if signedIn()
+      // Solo con el email verificado: si no, cualquiera podría apuntarse con el email
+      // de otra persona y aparecer cuando la buscan.
+      allow create, update: if verified()
         && request.auth.token.email is string
         && email == request.auth.token.email.lower()
         && request.resource.data.keys().hasOnly(['uid'])
@@ -189,7 +267,11 @@ service cloud.firestore {
     // ------------------------------------------------- Códigos de invitación
     match /invites/{code} {
       allow get: if signedIn();
-      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow create: if signedIn() && request.resource.data.createdBy == me()
+        && request.resource.data.keys().hasOnly(['listId', 'type', 'name', 'createdBy', 'createdAt'])
+        && code.size() <= 12
+        && shortStr(request.resource.data.listId, 40)
+        && optStr(request.resource.data, 'name', 60);
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
@@ -315,7 +397,10 @@ service cloud.firestore {
           && request.resource.data.proposedBy == me()
           && request.resource.data.ratedBy == []
           && request.resource.data.name is string
-          && request.resource.data.name.size() > 0;
+          && request.resource.data.name.size() > 0
+          && request.resource.data.keys().size() <= 30
+          && optStr(request.resource.data, 'name', 200)
+          && optStr(request.resource.data, 'notes', 2000);
         allow update: if listMember() && editable() && (
           changed().size() == 0
           // Marcarse como "ya he puntuado".
@@ -340,6 +425,16 @@ service cloud.firestore {
       // Notas: id = {restaurantId}_{uid}. En un duelo, cada uno solo ve las
       // suyas hasta que termina.
       match /ratings/{ratingId} {
+        // Notas de 0 a 5 (o vacías) en los apartados de serie.
+        function okScore(s, k) {
+          return !(k in s) || s[k] == null || (s[k] is number && s[k] >= 0 && s[k] <= 5);
+        }
+        function validScores(s) {
+          return okScore(s, 'comida') && okScore(s, 'bebida') && okScore(s, 'precio')
+            && okScore(s, 'calidad_precio') && okScore(s, 'atencion') && okScore(s, 'ambiente')
+            && okScore(s, 'recomendaciones') && okScore(s, 'postres') && okScore(s, 'espera')
+            && okScore(s, 'bano') && okScore(s, 'reserva');
+        }
         function ratingRestaurant() { return ratingId.split('_')[0]; }
         function ratingOwner() { return ratingId.split('_')[1]; }
 
@@ -353,6 +448,8 @@ service cloud.firestore {
           && request.resource.data.uid == me()
           && request.resource.data.restaurantId == ratingRestaurant()
           && request.resource.data.scores is map
+          && request.resource.data.scores.size() <= 20
+          && validScores(request.resource.data.scores)
           && (listData().type == 'shared'
               || (listData().status == 'active'
                   // Por fecha: se puede seguir puntuando hasta 7 días después (el duelo

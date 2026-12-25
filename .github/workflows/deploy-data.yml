@@ -22,9 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
 
@@ -55,9 +54,9 @@ jobs:
           PROJECT="duelseat-$ENV"
           SITE="duelseat-$ENV-data"
           # La web de datos se crea la primera vez (gratis, dentro del mismo proyecto).
-          npx -y firebase-tools@latest hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
+          npx -y firebase-tools@16.0.1 hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
             && echo "::notice::Creada la web $SITE" || echo "::notice::La web $SITE ya existía"
-          npx -y firebase-tools@latest deploy --only hosting:data --project "$PROJECT" \
+          npx -y firebase-tools@16.0.1 deploy --only hosting:data --project "$PROJECT" \
             --non-interactive --force > deploy.txt 2>&1 \
             || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat site.txt deploy.txt; exit 1; }
           grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true

@@ -26,8 +26,21 @@ class AuthService {
   static Future<void> signInWithEmail(String email, String password) =>
       _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
 
-  static Future<void> register(String email, String password) =>
-      _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+  /// Crea la cuenta y manda el correo para verificar el email (sin verificar no se
+  /// puede encontrar a la persona por su email).
+  static Future<void> register(String email, String password) async {
+    final c = await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+    try {
+      await _auth.setLanguageCode('es');
+      await c.user?.sendEmailVerification();
+    } catch (_) {}
+  }
+
+  /// Vuelve a mandar el correo de verificación.
+  static Future<void> resendVerification() async {
+    await _auth.setLanguageCode('es');
+    await _auth.currentUser?.sendEmailVerification();
+  }
 
   static Future<void> resetPassword(String email) async {
     await _auth.setLanguageCode('es');

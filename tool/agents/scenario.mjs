@@ -142,15 +142,28 @@ for (const b of bots) {
 await no('Alias vacío no se guarda', () => setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: '' }), { merge: true }));
 await no('Alias de más de 30 letras no se guarda', () => setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: 'x'.repeat(31) }), { merge: true }));
 await ok('Cambiar de alias libera el anterior', async () => {
-  await setDoc(D(b1, 'aliasIndex', 'bot1-nuevo'), { uid: b1.uid });
+  // Como la app: primero el perfil, luego el índice.
   await setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: 'Bot1-nuevo', aliasLower: 'bot1-nuevo' }), { merge: true });
+  await setDoc(D(b1, 'aliasIndex', 'bot1-nuevo'), { uid: b1.uid });
   await deleteDoc(D(b1, 'aliasIndex', 'bot1'));
   assert(!(await getDoc(D(b2, 'aliasIndex', 'bot1'))).exists(), 'El alias viejo sigue ocupado');
   // y vuelta atrás
-  await setDoc(D(b1, 'aliasIndex', 'bot1'), { uid: b1.uid });
   await setDoc(D(b1, 'users', b1.uid), profile(b1), { merge: true });
+  await setDoc(D(b1, 'aliasIndex', 'bot1'), { uid: b1.uid });
   await deleteDoc(D(b1, 'aliasIndex', 'bot1-nuevo'));
 });
+// Ataques (plan de seguridad H7, H8)
+await no('Ataque: acaparar un alias que no es el de tu perfil', () => setDoc(D(b2, 'aliasIndex', 'bot2-otro'), { uid: b2.uid }));
+await no('Ataque: reservar un alias protegido ("soporte")', async () => {
+  await setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: 'soporte', aliasLower: 'soporte' }), { merge: true }).catch(() => {});
+  try { await setDoc(D(b2, 'aliasIndex', 'soporte'), { uid: b2.uid }); }
+  finally { await setDoc(D(b2, 'users', b2.uid), profile(b2), { merge: true }); }
+});
+await no('Ataque: poner en el perfil el alias de otra persona', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: 'Bot1', aliasLower: 'bot1' }), { merge: true }));
+await no('Ataque: foto de perfil de una web cualquiera (rastreo de IP)', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { photoUrl: 'https://evil.example.com/p.png' }), { merge: true }));
+await ok('La foto de Google sí se admite', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { photoUrl: 'https://lh3.googleusercontent.com/a/abc=s96-c' }), { merge: true }));
+await no('Ataque: campos inventados en el perfil (isAdmin)', () => setDoc(D(b2, 'users', b2.uid), { isAdmin: true }, { merge: true }));
+await no('Ataque: biografía gigante', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { bio: 'x'.repeat(301) }), { merge: true }));
 await no('Bot2 no puede quedarse el alias de Bot1', () => setDoc(D(b2, 'aliasIndex', 'bot1'), { uid: b2.uid }));
 await no('Bot2 no puede borrar el alias de Bot1', () => deleteDoc(D(b2, 'aliasIndex', 'bot1')));
 await no('No se puede reservar un alias para otra persona', () => setDoc(D(b2, 'aliasIndex', 'bot2-para-bot3'), { uid: b3.uid }));
@@ -294,6 +307,10 @@ await no('Título de aviso de más de 80 letras', () =>
   setDoc(doc(C(b2, 'users', b3.uid, 'notifications')), { type: 'list_added', title: 'x'.repeat(81), body: 'x', link: '', from: b2.uid, read: false, at: serverTimestamp() }));
 await no('Aviso con datos extra', () =>
   setDoc(doc(C(b2, 'users', b3.uid, 'notifications')), { type: 'list_added', title: 'x', body: 'x', link: '', from: b2.uid, read: false, at: serverTimestamp(), extra: 1 }));
+await no('Ataque: aviso de amistad a alguien que no es tu amigo ni te ha pedido nada', () =>
+  setDoc(doc(C(b2, 'users', b3.uid, 'notifications')), { type: 'friend_request', title: 'Tu cuenta se cerrará', body: 'Entra en evil.example.com', link: 'friends', from: b2.uid, read: false, at: serverTimestamp() }));
+await no('Ataque: aviso de lista sin compartir lista', () =>
+  setDoc(doc(C(b2, 'users', b3.uid, 'notifications')), { type: 'list_added', title: 'x', body: 'x', link: 'list:noexiste123', from: b2.uid, read: false, at: serverTimestamp() }));
 await no('Aviso que llega ya como leído', () =>
   setDoc(doc(C(b2, 'users', b3.uid, 'notifications')), { type: 'list_added', title: 'x', body: 'x', link: '', from: b2.uid, read: true, at: serverTimestamp() }));
 let anyNotice;
@@ -426,6 +443,8 @@ await ok('Bot2 lo marca como "Reservado"', () => updateDoc(D(b2, 'lists', L.id, 
 await no('Estado de propuesta desconocido', () => updateDoc(D(b2, 'lists', L.id, 'restaurants', LR), { plan: 'quizas' }));
 await no('Nadie puede cambiar quién lo propuso', () => updateDoc(D(b2, 'lists', L.id, 'restaurants', LR), { proposedBy: b2.uid }));
 await ok('Bot2 y Bot5 lo valoran', async () => { await rate(b2, L.id, LR, { comida: 4 }); await rate(b5, L.id, LR, { comida: 5 }); });
+await no('Ataque: nota de 1000 para hundir o inflar la media', () => rate(b2, L.id, LR, { comida: 1000 }));
+await no('Ataque: nota negativa', () => rate(b2, L.id, LR, { atencion: -3 }));
 await ok('En listas compartidas las notas se ven entre miembros', async () => {
   assert((await getDoc(D(b3, 'lists', L.id, 'ratings', `${LR}_${b2.uid}`))).exists(), 'Bot3 no ve la nota de Bot2');
 });

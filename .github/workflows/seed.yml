@@ -24,13 +24,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - name: Dependencias
         working-directory: tool/agents
-        run: npm install --no-audit --no-fund --silent
+        run: |
+          npm ci --no-audit --no-fund --silent
+          (cd ../metrics && npm ci --no-audit --no-fund --silent)
       - name: Ocultar el email en el registro
         env:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
@@ -39,6 +41,15 @@ jobs:
             echo "::add-mask::$e"; l="${e%@*}"; d="${e#*@}"
             for i in 1 2 3 4 5; do echo "::add-mask::$l+bot$i@$d"; done
           done
+      - name: Verificar el email de los bots
+        working-directory: tool/metrics
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+        run: |
+          printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node verify-bots.mjs
+          rm -f "$RUNNER_TEMP/sa.json"
       - name: Crear la demostración
         working-directory: tool/agents
         env:

@@ -1,0 +1,61 @@
+name: Copia de seguridad
+
+# Copia completa de Firestore, comprimida y cifrada (AES-256, clave en el secreto BACKUP_KEY),
+# guardada 90 días como artefacto del run. Cada domingo y a mano. Lee todos los documentos
+# una vez (cuenta en la cuota diaria de lecturas), por eso es semanal.
+# Restaurar: descargar el artefacto y
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass pass:'<clave>' -in X.enc | gunzip > X.ndjson
+on:
+  schedule:
+    - cron: "37 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Entorno"
+        type: choice
+        options: [prod, dev]
+        default: prod
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        env: ${{ fromJSON(github.event_name == 'schedule' && '["prod","dev"]' || format('["{0}"]', inputs.env)) }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - name: Copiar, comprobar y cifrar
+        working-directory: tool/metrics
+        env:
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+          SA: ${{ matrix.env == 'prod' && secrets.FIREBASE_SA_PROD || secrets.FIREBASE_SA_DEV }}
+          PROJECT_ID: duelseat-${{ matrix.env }}
+        run: |
+          if [ -z "$BACKUP_KEY" ]; then echo "::warning::Falta el secreto BACKUP_KEY: no se hace la copia"; exit 0; fi
+          [ ${#BACKUP_KEY} -ge 20 ] || { echo "::error::BACKUP_KEY debe tener 20 caracteres o más"; exit 1; }
+          npm ci --no-audit --no-fund --silent
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          F="$RUNNER_TEMP/firestore-$PROJECT_ID-$(date -u +%F)"
+          node backup.mjs "$F.ndjson"
+          node backup.mjs --check "$F.ndjson" | head -1 | sed 's/^/::notice::/'
+          gzip -9 "$F.ndjson"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_KEY -in "$F.ndjson.gz" -out "$F.enc"
+          # Prueba de restauración: descifrar, descomprimir y volver a contar.
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_KEY -in "$F.enc" | gunzip > "$RUNNER_TEMP/check.ndjson"
+          node backup.mjs --check "$RUNNER_TEMP/check.ndjson" > /dev/null && echo "::notice::Restauración comprobada"
+          rm -f "$F.ndjson.gz" "$RUNNER_TEMP/check.ndjson" "$RUNNER_TEMP/sa.json"
+          mkdir -p "$RUNNER_TEMP/out" && mv "$F.enc" "$RUNNER_TEMP/out/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: firestore-${{ matrix.env }}
+          path: ${{ runner.temp }}/out
+          retention-days: 90
+          if-no-files-found: ignore

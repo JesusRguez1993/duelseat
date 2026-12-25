@@ -63,7 +63,7 @@ do {
   pageToken = page.pageToken;
 } while (pageToken);
 
-const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs, events] =
+const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs, eventsRaw] =
   await Promise.all([
     all(db.collection('users')),
     all(db.collection('activity').where('day', '>=', dayKey(daysAgo(130)))),
@@ -74,6 +74,41 @@ const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs
     all(db.collectionGroup('private')),
     all(db.collection('events').where('at', '>=', Timestamp.fromDate(daysAgo(30)))),
   ]);
+
+// ------------------------------------------------------------ Seguridad
+// Cuentas de confianza: email verificado (o Google), con al menos 2 días, o los bots de
+// prueba. Las demás no cuentan en medias, cifras de restaurantes ni avisos de cierre, para
+// que nadie manipule la Media DuelsEat o el panel creando cuentas falsas.
+const BOT_BASE = (process.env.BOT_BASE_EMAIL || ADMIN_EMAILS[0] || '').split('@');
+const isBot = (email) => !!email && BOT_BASE.length === 2
+  && new RegExp(`^${BOT_BASE[0].replace(/[.+]/g, '\\$&')}\\+bot\\d+@${BOT_BASE[1].replace(/\./g, '\\.')}$`, 'i').test(email);
+const authById = new Map(authUsers.map((u) => [u.uid, u]));
+const untrusted = new Set();
+for (const u of authUsers) {
+  const google = (u.providerData || []).some((p) => p.providerId === 'google.com');
+  const old = Date.parse(u.metadata.creationTime) <= now.getTime() - 2 * DAY;
+  if (isBot(u.email)) continue;
+  if (!(u.emailVerified || google) || !old) untrusted.add(u.uid);
+}
+const knownUid = (uid) => authById.has(uid);
+
+// Eventos: como mucho 3 por persona, día, tipo y sitio, y 300 por persona y día. Lo que
+// pase de ahí no cuenta (y se avisa en el panel).
+const evCount = new Map();
+const evPerDay = new Map();
+const events = [];
+for (const e of eventsRaw) {
+  const m = e.data();
+  const at = toDate(m.at);
+  if (!m.uid || !at || at > new Date(now.getTime() + 60000)) continue; // sin fecha o en el futuro
+  const d = dayKey(at);
+  const k1 = `${m.uid}|${d}|${m.type}|${m.props?.osmId || ''}`;
+  const k2 = `${m.uid}|${d}`;
+  evCount.set(k1, (evCount.get(k1) || 0) + 1);
+  evPerDay.set(k2, (evPerDay.get(k2) || 0) + 1);
+  if (evCount.get(k1) > 3 || evPerDay.get(k2) > 300) continue;
+  events.push(e);
+}
 
 console.log(
   `auth=${authUsers.length} perfiles=${profiles.length} actividad=${activity.length} ` +
@@ -165,12 +200,14 @@ for (const l of lists) {
 }
 
 // ------------------------------------------------------------ Restaurantes
-const optOut = new Set();
+const optOut = new Set(); // quien ha pedido no contar + cuentas que aún no son de confianza
 for (const p of privateDocs) {
   if (p.id === 'settings' && p.data().statsOptOut === true) {
     optOut.add(p.ref.parent.parent.id);
   }
 }
+const optOutReal = optOut.size;
+for (const u of untrusted) optOut.add(u);
 
 let saved = 0, visited = 0, withLocation = 0, personalTotal = 0;
 const nameByOsm = new Map();
@@ -181,7 +218,15 @@ const bucket = (osmId) => {
   if (!agg.has(osmId)) agg.set(osmId, { people: new Map(), lists: new Set(), duels: new Set() });
   return agg.get(osmId);
 };
-const addVector = (osmId, uid, scores) => {
+// Notas válidas: números de 0 a 5. Lo demás se ignora (nadie puede meter un 1000).
+const cleanScores = (s) => {
+  if (!s || typeof s !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && v >= 0 && v <= 5) out[k] = v;
+  return Object.keys(out).length ? out : null;
+};
+const addVector = (osmId, uid, rawScores) => {
+  const scores = cleanScores(rawScores);
   if (!osmId || optOut.has(uid) || !scores) return;
   const b = bucket(osmId);
   if (!b.people.has(uid)) b.people.set(uid, []);
@@ -527,7 +572,8 @@ const admin = {
     sharedLists,
     personalRestaurants: personalTotal,
     listRatings: ratingsTotal,
-    optOut: optOut.size,
+    optOut: optOutReal,
+    untrusted: untrusted.size,
   },
 };
 
@@ -619,6 +665,65 @@ await batchWrites([
   console.log(`Fichas de panel: ${panelDocs.length}`);
 }
 
+// ------------------------------------------------- Limpieza y alertas de seguridad
+// Restos de cuentas que ya no existen (lo que la app no puede borrar sola) e índices de
+// email sin verificar. Por defecto SOLO cuenta lo que borraría; con CLEANUP=1 lo borra.
+const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1' ? 'borrado' : 'solo contar' };
+{
+  const gone = (uid) => uid && !knownUid(uid);
+  const del = [];
+  const note = (k, ref) => { security.orphans[k] = (security.orphans[k] || 0) + 1; del.push(ref); };
+  for (const p of profiles) if (gone(p.id)) note('perfiles', p.ref);
+  for (const r of restaurants) {
+    const parent = r.ref.parent.parent;
+    if (parent?.parent?.id === 'users' && gone(parent.id)) note('sitios', r.ref);
+  }
+  for (const f of friendships) if ((f.data().users || []).some(gone)) note('amistades', f.ref);
+  for (const r of ratings) if (gone(r.data().uid)) note('notas en listas', r.ref);
+  const [aliasIdx, emailIdx, closures] = await Promise.all([
+    all(db.collection('aliasIndex')), all(db.collection('emailIndex')), all(db.collection('closureReports')),
+  ]);
+  for (const a of aliasIdx) if (gone(a.data().uid)) note('alias', a.ref);
+  for (const e of emailIdx) {
+    const u = authById.get(e.data().uid);
+    const google = (u?.providerData || []).some((p) => p.providerId === 'google.com');
+    const ok = u && (u.email || '').toLowerCase() === e.id && (u.emailVerified || google || isBot(u.email));
+    if (!ok) note('emails sin verificar o ajenos', e.ref);
+  }
+  for (const c of closures) if (gone(c.data().uid)) note('avisos de cierre', c.ref);
+  for (const sub of ['reservations', 'notifications', 'suggestions']) {
+    const docs = await all(db.collectionGroup(sub));
+    for (const d of docs) {
+      const parent = d.ref.parent.parent;
+      if (parent?.parent?.id === 'users' && gone(parent.id)) note(sub, d.ref);
+    }
+  }
+  for (const p of privateDocs) {
+    const parent = p.ref.parent.parent;
+    if (parent?.parent?.id === 'users' && gone(parent.id)) note('ajustes', p.ref);
+  }
+  if (process.env.CLEANUP === '1' && del.length) {
+    await batchWrites(del.map((ref) => (b) => b.delete(ref)));
+  }
+  console.log(`Restos de cuentas borradas (${security.cleanup}): ${JSON.stringify(security.orphans)}`);
+
+  // Alertas: mucha actividad de una sola cuenta o muchas altas de golpe.
+  for (const [k, n] of evPerDay) {
+    if (n > 300) security.alerts.push({ kind: 'eventos', uid: k.split('|')[0], day: k.split('|')[1], n });
+  }
+  const perUser = new Map();
+  for (const r of restaurants) {
+    const parent = r.ref.parent.parent;
+    if (parent?.parent?.id === 'users') perUser.set(parent.id, (perUser.get(parent.id) || 0) + 1);
+  }
+  for (const [uid, n] of perUser) if (n > 2000) security.alerts.push({ kind: 'sitios', uid, n });
+  const new24 = authUsers.filter((u) => Date.parse(u.metadata.creationTime) > now.getTime() - DAY).length;
+  if (new24 > 50) security.alerts.push({ kind: 'altas', n: new24 });
+  security.untrusted = untrusted.size;
+  await db.collection('stats').doc('latest').set({ security }, { merge: true });
+  if (security.alerts.length) console.log(`::warning::Alertas de seguridad: ${security.alerts.length}`);
+}
+
 // Administradores.
 if (ADMIN_EMAILS.length) {
   const adminUids = new Set();
@@ -649,6 +754,7 @@ if (ADMIN_EMAILS.length) {
     const at = toDate(d.at);
     if (!d.placeId || !d.uid || !at || at < daysAgo(180)) continue;
     const e = byPlace.get(d.placeId) || { uids: new Set(), last: at };
+    if (untrusted.has(d.uid) || !knownUid(d.uid)) continue; // solo cuentas de confianza
     e.uids.add(d.uid);
     if (at > e.last) e.last = at;
     byPlace.set(d.placeId, e);

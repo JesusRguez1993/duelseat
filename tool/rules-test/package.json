@@ -1,0 +1,11 @@
+{
+  "name": "duelseat-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas de las reglas de Firestore con el emulador (incluidas pruebas de ataque)",
+  "scripts": { "test": "node --test rules.test.mjs" },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "4.0.1",
+    "firebase": "11.10.0"
+  }
+}

@@ -1,13 +1,13 @@
 name: Agentes de prueba
 
 # Cinco cuentas de prueba usan la app de PRUEBA entre ellas (amigos, duelo, lista, privacidad)
-# y una prueba de humo carga la web. El informe se guarda en la rama "agents-report".
+# y una prueba de humo carga la web. El informe se guarda como artefacto del run (agents-report).
 # Solo a mano (en ventanas públicas, para no gastar minutos): Actions → Agentes de prueba → Run workflow.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: agents
@@ -18,15 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - name: Dependencias
         working-directory: tool/agents
         run: |
-          npm install --no-audit --no-fund --silent
-          (cd ../metrics && npm install --no-audit --no-fund --silent)
+          npm ci --no-audit --no-fund --silent
+          (cd ../metrics && npm ci --no-audit --no-fund --silent)
           npx playwright install --with-deps chromium > /dev/null
       - name: Ocultar el email en el registro
         env:
@@ -48,6 +48,7 @@ jobs:
           SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
         run: |
           if [ -n "$SA_DEV" ]; then printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"; fi
+          (cd ../metrics && node verify-bots.mjs) || echo "::warning::No se pudo verificar el email de los bots"
           node scenario.mjs | tee run.txt
           echo "::notice::$(tail -1 run.txt)"
       - name: Web (prueba de humo)
@@ -59,17 +60,16 @@ jobs:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
         run: node ui.mjs || echo "::warning::El agente de pantalla falló"
+      # El informe va como artefacto del run (14 días), no a una rama. Ojo: con el repo público
+      # los artefactos los puede descargar cualquiera con cuenta de GitHub, así que el informe
+      # nunca lleva datos personales (solo bots, sin emails ni contraseñas).
       - name: Guardar informe
         working-directory: tool/agents
         run: |
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           mkdir -p /tmp/rep && cp report.md results.json smoke-*.png ui-*.png ui-*.txt /tmp/rep/ 2>/dev/null || true
-          cd "$GITHUB_WORKSPACE"
-          git config user.name "duelseat-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git fetch -q origin agents-report && git checkout -q agents-report || git checkout -q --orphan agents-report
-          git rm -rq --cached . > /dev/null 2>&1 || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp /tmp/rep/* .
-          git add -A
-          git commit -qm "Informe de agentes $(date -u +%F\ %H:%M)" && git push -q origin agents-report
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: agents-report
+          path: /tmp/rep
+          retention-days: 14

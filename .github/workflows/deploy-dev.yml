@@ -10,6 +10,8 @@ on:
       - "tool/sun/**"
       - "tool/catalog/**"
       - "tool/metrics/**"
+      - ".github/workflows/backup.yml"
+      - ".github/workflows/seed.yml"
       - "tool/michelin/**"
       - "tool/agents/**"
       - "tool/migrate/**"
@@ -36,9 +38,8 @@ jobs:
   build-deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           cache: true
@@ -90,10 +91,18 @@ jobs:
             echo "::notice::Todavía no hay datos de terrazas"
           fi
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
 
+      # Las reglas no se publican si falla alguna prueba (incluidas las de ataque).
+      - name: Pruebas de las reglas (emulador)
+        run: |
+          (cd tool/rules-test && npm ci --no-audit --no-fund --silent)
+          npx -y firebase-tools@16.0.1 emulators:exec --only firestore --project demo-duelseat \
+            "cd tool/rules-test && node --test rules.test.mjs" > rules.txt 2>&1 \
+            || { grep -E "not ok|Error|error" rules.txt | head -30 | sed 's/^/::error::/'; tail -60 rules.txt; exit 1; }
+          grep -E "^# (pass|fail)" rules.txt | sed 's/^/::notice::Reglas /'
       - name: Deploy a Firebase (duelseat-dev)
         env:
           SA: ${{ secrets.FIREBASE_SA_DEV }}
@@ -104,7 +113,7 @@ jobs:
           fi
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx -y firebase-tools@latest deploy \
+          npx -y firebase-tools@16.0.1 deploy \
             --only hosting:app,firestore:rules,firestore:indexes \
             --project duelseat-dev --non-interactive --force > deploy.txt 2>&1 \
             || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat deploy.txt; exit 1; }

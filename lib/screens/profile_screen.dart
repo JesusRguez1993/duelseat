@@ -213,6 +213,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
+                  const _VerifyEmailCard(),
                   FutureBuilder<bool>(
                     future: _isAdmin,
                     builder: (context, s) => s.data == true
@@ -245,6 +246,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+
+/// Aviso si el email no está verificado: sin verificarlo, nadie puede encontrarte por él.
+class _VerifyEmailCard extends StatefulWidget {
+  const _VerifyEmailCard();
+
+  @override
+  State<_VerifyEmailCard> createState() => _VerifyEmailCardState();
+}
+
+class _VerifyEmailCardState extends State<_VerifyEmailCard> {
+  bool _sent = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = AuthService.user;
+    if (u == null || u.emailVerified || (u.email ?? '').isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Card(
+        color: AppColors.peachSoft,
+        child: ListTile(
+          leading: Icon(Icons.mark_email_unread_outlined, color: AppColors.peachInk),
+          title: Text(tr('Verifica tu email'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(_sent
+              ? tr('Te hemos enviado el correo. Ábrelo y vuelve a entrar en la app.')
+              : tr('Así tus amigos podrán encontrarte por tu email.')),
+          trailing: _sent
+              ? null
+              : TextButton(
+                  onPressed: () async {
+                    try {
+                      await AuthService.resendVerification();
+                      if (mounted) setState(() => _sent = true);
+                    } catch (_) {}
+                  },
+                  child: Text(tr('Enviar')),
+                ),
+        ),
       ),
     );
   }

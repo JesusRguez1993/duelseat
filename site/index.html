@@ -112,36 +112,7 @@
   <details><summary>¿Cómo funciona lo del sol en las terrazas?</summary><p>Usamos la altura de los edificios del Catastro y la posición del sol a cada hora del año para saber cuándo da el sol en cada terraza. Lo contamos en <a href="/guias/terrazas-al-sol.html">esta guía</a>.</p></details>
 </div></section>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CONFIG } from "/config.js";
-const db = getFirestore(initializeApp(CONFIG));
-const f = document.getElementById("pre"), msg = document.getElementById("msg");
-f.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(f));
-  msg.className = "msg";
-  if (d.website) return;                       // robots
-  const email = (d.email || "").trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.className = "msg err"; msg.textContent = "Revisa el email."; return; }
-  if (!d.ok) { msg.className = "msg err"; msg.textContent = "Marca la casilla para poder avisarte."; return; }
-  f.querySelector("button").disabled = true;
-  try {
-    await setDoc(doc(db, "preregistrations", email), {
-      email, city: d.city || "", device: d.device || "", lang: navigator.language || "",
-      source: new URLSearchParams(location.search).get("utm_source") || document.referrer.slice(0, 120) || "",
-      consent: true, at: serverTimestamp(),
-    });
-    msg.className = "msg ok"; msg.textContent = "¡Hecho! Te avisaremos en cuanto puedas probarla.";
-    f.reset();
-  } catch (err) {
-    // Ya apuntado (no se puede sobrescribir) o sin conexión.
-    msg.className = "msg ok";
-    msg.textContent = String(err && err.code).includes("permission") ? "Ya estabas apuntado. ¡Gracias!" : "No se pudo enviar. Inténtalo de nuevo.";
-  } finally { f.querySelector("button").disabled = false; }
-});
-</script>
+<script type="module" src="/prereg.js"></script>
 
 <footer><div class="wrap">
   <span class="copy">© 2026 DuelsEat · Hecho en España con hambre</span>
