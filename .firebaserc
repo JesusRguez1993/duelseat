@@ -12,6 +12,9 @@
         ],
         "data": [
           "duelseat-dev-data"
+        ],
+        "web": [
+          "duelseat-dev-web"
         ]
       }
     },
@@ -22,6 +25,9 @@
         ],
         "data": [
           "duelseat-prod-data"
+        ],
+        "web": [
+          "duelseat-web"
         ]
       }
     }

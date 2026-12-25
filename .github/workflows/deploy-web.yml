@@ -1,0 +1,65 @@
+name: Publicar web pública
+
+# Web pública de DuelsEat (portada con preregistro, guías, legales). Estática para que Google
+# (buscador y AdSense) pueda leerla. Se genera con tool/site/build.py.
+# dev → https://duelseat-dev-web.web.app · prod → https://duelseat-web.web.app (y el dominio).
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Entorno"
+        type: choice
+        options: [dev, prod]
+        default: dev
+      domain:
+        description: "Dominio de la web (para enlaces y sitemap)"
+        default: duelseat.com
+  push:
+    branches: [main]
+    paths: ["tool/site/**", "site/**", "web/legal/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generar
+        env:
+          ADSENSE_PUB: ${{ vars.ADSENSE_PUB }}
+        run: |
+          ENV="${{ inputs.env || 'dev' }}"
+          python3 tool/site/build.py "${{ inputs.domain || 'duelseat.com' }}"
+          if [ "$ENV" = "prod" ]; then
+            cat > site/config.js <<'JS'
+          export const CONFIG = {
+            apiKey: "AIzaSyCQdf3A857rNfEi5ErO2WCc21FYV68AhiE",
+            authDomain: "duelseat-prod.firebaseapp.com",
+            projectId: "duelseat-prod",
+            messagingSenderId: "696893763914",
+            appId: "1:696893763914:web:a8868145d20c34097a11b3",
+          };
+          JS
+          fi
+          # En dev no queremos que Google la indexe.
+          [ "$ENV" = "dev" ] && printf 'User-agent: *\nDisallow: /\n' > site/robots.txt || true
+      - name: Publicar
+        env:
+          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+        run: |
+          ENV="${{ inputs.env || 'dev' }}"
+          if [ "$ENV" = "prod" ]; then SA="$SA_PROD"; SITE=duelseat-web; else SA="$SA_DEV"; SITE=duelseat-dev-web; fi
+          [ -n "$SA" ] || { echo "::error::Falta la cuenta de servicio de $ENV"; exit 1; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT="duelseat-$ENV"
+          npx -y firebase-tools@latest hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
+            && echo "::notice::Creada la web $SITE" || echo "::notice::La web $SITE ya existía (o: $(tail -2 site.txt | tr '\n' ' '))"
+          npx -y firebase-tools@latest deploy --only hosting:web,firestore:rules --project "$PROJECT" \
+            --non-interactive --force > deploy.txt 2>&1 \
+            || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat site.txt deploy.txt; exit 1; }
+          grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true

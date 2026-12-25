@@ -213,6 +213,25 @@
           ]
         }
       ]
+    },
+    {
+      "target": "web",
+      "public": "site",
+      "cleanUrls": false,
+      "ignore": [
+        "**/.*"
+      ],
+      "headers": [
+        {
+          "source": "**/*.@(html|js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=600"
+            }
+          ]
+        }
+      ]
     }
   ],
   "firestore": {

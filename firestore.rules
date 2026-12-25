@@ -115,6 +115,19 @@ service cloud.firestore {
       allow get: if signedIn() && fUid == me();
     }
 
+    // Preregistro de la web pública: solo crear (una vez por email), nadie puede leer.
+    match /preregistrations/{email} {
+      allow create: if request.resource.data.keys().hasOnly(['email', 'city', 'device', 'lang', 'source', 'consent', 'at'])
+        && request.resource.data.email == email
+        && email.size() <= 120 && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.consent == true
+        && request.resource.data.city is string && request.resource.data.city.size() <= 40
+        && request.resource.data.device is string && request.resource.data.device.size() <= 20
+        && request.resource.data.lang is string && request.resource.data.lang.size() <= 20
+        && request.resource.data.source is string && request.resource.data.source.size() <= 120
+        && request.resource.data.at == request.time;
+    }
+
     // Medias anónimas por restaurante (solo existen con 5 personas o más).
     // Panel por restaurante (agregado, mínimo 5 personas): solo administradores.
     match /restaurantPanel/{rid} {
