@@ -107,7 +107,7 @@ jobs:
           grep -c ERROR compute.log | sed 's/^/::notice::Municipios con error: /' || true
           grep -E 'ERROR|Fallo' compute.log | head -5 | cut -c1-300 | sed 's/^/::warning::/' || true
       - name: Guardar zonas descargadas (aunque haya fallado)
-        if: always()
+        if: always() && hashFiles('wfs_cache/**') != ''
         uses: actions/cache/save@v4
         with:
           path: wfs_cache
