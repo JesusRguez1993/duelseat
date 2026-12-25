@@ -13,6 +13,7 @@ provinces.json (lista para la matriz de GitHub Actions).
 """
 import csv
 import io
+import glob
 import json
 import os
 import re
@@ -27,7 +28,7 @@ from shapely import STRtree
 from shapely.geometry import Point, shape
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sunlib import NO_CATASTRO, PROVINCES, norm  # noqa: E402
+from sunlib import NO_CATASTRO, PROVINCES, dist_m, norm  # noqa: E402
 
 UA = {"User-Agent": "DuelsEat/1.0 (github.com/JesusRguez1993/duelseat)"}
 FOOD = {"bar", "pub", "cafe", "restaurant", "biergarten", "fast_food", "ice_cream", "food_court"}
@@ -203,7 +204,7 @@ try:
         seen.add(key)
         name = (r.get(c_name) or "").strip() if c_name else ""
         terraces.append({
-            "id": f"B:{(r.get(c_id) or i) if c_id else i}", "src": "barcelona",
+            "id": f"B:{r.get(c_id)}" if c_id and r.get(c_id) else f"B:{round(lat, 5)},{round(lon, 5)}", "src": "barcelona",
             "name": name.title() if name.isupper() else name, "lat": lat, "lon": lon,
             "ubic": (r.get(c_tipus) or "").strip().capitalize() if c_tipus else "",
             "mesas": inum(r.get(c_t)) if c_t else 0,
@@ -377,15 +378,18 @@ for u in ATOMS:
         break
     except Exception as e:  # noqa: BLE001
         rep(f"Índice del Catastro no responde ({u}): {e}")
-if main is None:
-    sys.exit("Sin índice del Catastro")
+ZONES_ONLY = main is None
+if ZONES_ONLY:
+    # La web de descargas del Catastro no responde desde GitHub (pasa a veces): se calcula todo
+    # con su servicio de consulta por zonas (WFS), más lento pero en otro servidor.
+    rep("Catastro sin descargas: todo se calcula por zonas (WFS)")
 
 
 def links(xml):
     return [l.get("href") for l in etree.fromstring(xml).iter("{*}link") if l.get("href")]
 
 
-main_links = links(main)
+main_links = links(main) if main else []
 ARTICLES = {"la", "las", "el", "els", "los", "l", "les", "lo", "o", "os", "a", "as", "sa", "ses",
             "es", "s", "d", "de", "del", "y", "i"}
 
@@ -461,9 +465,45 @@ def guess(prov, ine):
     return None
 
 
+# ------------------------------------------- Reutilizar la versión anterior
+# El horizonte de una terraza solo depende de los edificios de alrededor, así que lo
+# calculado vale de un año a otro. Se reutiliza si la terraza ya estaba (mismo id, a menos
+# de 30 m) y se calculó con el método actual (con la segunda fachada de las esquinas).
+# Se recalcula todo con FULL=1 o si cambian los edificios del municipio (fecha del Catastro).
+METHOD_LEN = 17  # filas con hz2/tz2
+prev = {}
+if os.environ.get("FULL", "") != "1":
+    for f in glob.glob("previous/sun/*/t/*.json"):
+        for row in json.load(open(f, encoding="utf-8"))["p"]:
+            if len(row) >= METHOD_LEN and row[4]:
+                prev[str(row[0])] = row
+rep(f"Versión anterior: {len(prev):,} terrazas reutilizables")
+reuse = []
+
+
+def split_reuse(ts):
+    todo = []
+    for t in ts:
+        row = prev.get(str(t["id"]))
+        if row and dist_m(t["lat"], t["lon"], row[2], row[3]) <= 30:
+            r = {k: v for k, v in t.items() if k not in ("trees", "exact")}
+            r.update(lat=row[2], lon=row[3], hz=row[4], cat=row[5] or t.get("cat", ""), name=t.get("name") or row[1],
+                     tz=row[14], hz2=row[15], tz2=row[16], how="anterior", _prev=bool(row[5]))
+            reuse.append(r)
+        else:
+            todo.append(t)
+    return todo
+
+
 plan = defaultdict(list)
 stats = defaultdict(Counter)
 unmatched = []
+for ine in list(by_muni):
+    n0 = len(by_muni[ine])
+    by_muni[ine] = split_reuse(by_muni[ine])
+    stats[ine[:2]]["reutilizadas"] += n0 - len(by_muni[ine])
+    if not by_muni[ine]:
+        del by_muni[ine]
 for prov in sorted({ine[:2] for ine in by_muni}):
     munis_p = [ine for ine in by_muni if ine[:2] == prov]
     n = sum(len(by_muni[i]) for i in munis_p)
@@ -474,6 +514,12 @@ for prov in sorted({ine[:2] for ine in by_muni}):
         plan[prov].append({"code": prov, "name": PROVINCES.get(prov, prov), "zip": "", "ine": "",
                            "foral": prov, "terraces": [t for i in munis_p for t in by_muni[i]]})
         stats[prov]["a calcular"] += n
+        continue
+    if ZONES_ONLY:
+        for ine in munis_p:
+            plan[prov].append({"code": ine, "name": names[ine]["name"], "zip": "", "ine": ine,
+                               "wfs": True, "budget": 9000, "terraces": by_muni[ine]})
+            stats[prov]["a calcular"] += len(by_muni[ine])
         continue
     plinks = [l for l in main_links if re.search(rf"atom_{prov}\.xml$", l)]
     if not plinks:
@@ -502,7 +548,8 @@ for prov in sorted({ine[:2] for ine in by_muni}):
                            "terraces": by_muni[ine]})
         stats[prov]["a calcular"] += len(by_muni[ine])
 
-json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log},
+rep(f"Reutilizadas de la versión anterior: {len(reuse):,} · a calcular: {sum(len(m['terraces']) for p in plan.values() for m in p):,}")
+json.dump({"plan": plan, "stats": stats, "unmatched": unmatched, "log": log, "reuse": reuse},
           open("plan.json", "w", encoding="utf-8"), ensure_ascii=False)
 provs = sorted(plan.keys(), key=lambda p: -sum(len(m["terraces"]) for m in plan[p]))
 only = [p.strip().zfill(2) for p in os.environ.get("ONLY_PROVINCES", "").split(",") if p.strip()]

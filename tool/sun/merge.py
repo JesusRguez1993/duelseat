@@ -28,6 +28,9 @@ for f in sorted(glob.glob("results/**/results_*.jsonl", recursive=True) + glob.g
             stats.setdefault(r["prov"], Counter())["error de cálculo"] += r["n"]
         else:
             items.append(r)
+# Reutilizadas de la versión anterior (mismo sitio, calculadas con el método actual).
+items += P.get("reuse", [])
+print(f"Reutilizadas de la versión anterior: {len(P.get('reuse', [])):,}")
 seen = set()
 items = [r for r in items if not (r["id"] in seen or seen.add(r["id"]))]
 

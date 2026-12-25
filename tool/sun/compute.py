@@ -163,7 +163,7 @@ def foral_buildings(prov):
     return polys, np.array(heights), 25830
 
 
-def wfs_buildings(ts):
+def wfs_buildings(ts, budget=1500):
     """Edificios alrededor de las terrazas, por cuadrados de 500 m (+300 m de margen),
     con el WFS de edificios del Catastro (para municipios sin fichero de descarga)."""
     import io
@@ -175,12 +175,12 @@ def wfs_buildings(ts):
     polys, heights = [], []
     t_start = time.time()
     for cx, cy in cells:
-        if time.time() - t_start > 1500:
+        if time.time() - t_start > budget:
             raise TimeoutError(f"WFS demasiado lento ({len(cells)} zonas)")
         bb = f"{cx * 500 - 300},{cy * 500 - 300},{cx * 500 + 800},{cy * 500 + 800}"
         url = ("http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature"
                f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 r = requests.get(url, headers=UA, timeout=(15, 90))
                 r.raise_for_status()
@@ -189,9 +189,9 @@ def wfs_buildings(ts):
                 heights += list(h)
                 break
             except Exception:  # noqa: BLE001
-                if attempt == 2:
+                if attempt == 4:
                     raise
-                time.sleep(5 * (attempt + 1))
+                time.sleep(10 * (attempt + 1))
     print(f"WFS: {len(cells)} zonas, {len(polys):,} edificios", flush=True)
     return polys, np.array(heights), epsg
 
@@ -202,7 +202,7 @@ def run(m, last):
         if m.get("foral"):
             polys, heights, epsg = foral_buildings(m["foral"])
         elif m.get("wfs"):
-            polys, heights, epsg = wfs_buildings(m["terraces"])
+            polys, heights, epsg = wfs_buildings(m["terraces"], m.get("budget", 1500))
         else:
             path = f"bu_{m['code']}.zip"
             download(m["zip"], path)

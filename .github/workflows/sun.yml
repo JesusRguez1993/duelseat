@@ -13,6 +13,10 @@ on:
         description: "Solo estas provincias (códigos separados por comas, p. ej. 05,08). Vacío = todas."
         type: string
         default: ""
+      full:
+        description: "Recalcular todo (no reutilizar la versión anterior)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,13 +41,20 @@ jobs:
         run: |
           sudo apt-get install -y -qq osmium-tool >/dev/null
           pip install numpy shapely pyproj lxml requests
+      - name: Versión anterior (para reutilizar lo ya calculado)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous
+          gh release download sun -p sun-madrid.tar.gz -D "$RUNNER_TEMP" --clobber && tar xzf "$RUNNER_TEMP/sun-madrid.tar.gz" -C previous || echo "::warning::Sin versión anterior: se calcula todo"
       - name: Reunir terrazas y planificar
         id: plan
         env:
           ONLY_PROVINCES: ${{ inputs.provinces }}
+          FULL: ${{ inputs.full && '1' || '' }}
         run: |
           python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
-          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
+          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo|Catastro|Reutilizadas|Versión)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
           echo "provinces=$(cat provinces.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
