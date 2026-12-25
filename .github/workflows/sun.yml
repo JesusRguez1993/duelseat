@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: ${{ fromJSON(vars.SUN_PARALLEL || '6') }}
       matrix:
         prov: ${{ fromJSON(needs.prepare.outputs.provinces) }}
     steps:

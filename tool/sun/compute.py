@@ -182,6 +182,7 @@ def wfs_buildings(ts, budget=1500):
                f"&typeNames=BU:BuildingPart&bbox={bb}&srsName=EPSG::{epsg}")
         for attempt in range(5):
             try:
+                time.sleep(float(os.environ.get("WFS_PAUSE", "1.5")))  # sin saturar al Catastro
                 r = requests.get(url, headers=UA, timeout=(15, 90))
                 r.raise_for_status()
                 p, h, _ = read_buildings(io.BytesIO(r.content), target=epsg)
