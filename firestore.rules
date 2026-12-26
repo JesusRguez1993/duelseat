@@ -218,6 +218,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'invitedAt'])
         && request.resource.data.status in ['new', 'invited', 'tester', 'unsubscribed']
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
+    }
 
     // Altas de restaurantes desde la web ("¿Abres un restaurante?"). Cualquiera puede enviar
     // una; nadie puede leerlas desde fuera. Las revisa el administrador antes de publicarlas.
