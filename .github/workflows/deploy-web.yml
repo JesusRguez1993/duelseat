@@ -14,6 +14,10 @@ on:
       domain:
         description: "Dominio de la web (para enlaces y sitemap)"
         default: duelseat.com
+      rules:
+        description: "Publicar también las reglas de Firestore de ese entorno"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: ["tool/site/**", "site/**", "web/legal/**"]
@@ -54,8 +58,10 @@ jobs:
           SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
           SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
           IN_ENV: ${{ inputs.env || 'dev' }}
+          IN_RULES: ${{ inputs.rules == false && 'no' || 'si' }}
         run: |
           ENV="$IN_ENV"
+          ONLY="hosting:web"; [ "$IN_RULES" = "si" ] && ONLY="hosting:web,firestore:rules"
           if [ "$ENV" = "prod" ]; then SA="$SA_PROD"; SITE=duelseat-web; else SA="$SA_DEV"; SITE=duelseat-dev-web; fi
           [ -n "$SA" ] || { echo "::error::Falta la cuenta de servicio de $ENV"; exit 1; }
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
@@ -63,7 +69,7 @@ jobs:
           PROJECT="duelseat-$ENV"
           npx -y firebase-tools@16.0.1 hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive > site.txt 2>&1 \
             && echo "::notice::Creada la web $SITE" || echo "::notice::La web $SITE ya existía (o: $(tail -2 site.txt | tr '\n' ' '))"
-          npx -y firebase-tools@16.0.1 deploy --only hosting:web,firestore:rules --project "$PROJECT" \
+          npx -y firebase-tools@16.0.1 deploy --only "$ONLY" --project "$PROJECT" \
             --non-interactive --force > deploy.txt 2>&1 \
             || { grep -iE "error|denied|permission|failed|not found" deploy.txt | head -20 | sed 's/^/::error::/'; cat site.txt deploy.txt; exit 1; }
           grep -E "Hosting URL" deploy.txt | sed 's/^/::notice::/' || true
