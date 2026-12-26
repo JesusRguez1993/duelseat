@@ -509,7 +509,7 @@ const Map<String, String> kEn = {
   'Se borrará "{0}" con todas sus propuestas y notas, para todos.': '"{0}" will be deleted with all its proposals and scores, for everyone.',
   'Se borrará "{0}" para todos los miembros.': '"{0}" will be deleted for all members.',
   'Se borrará "{0}" y todas sus notas.': '"{0}" and all its scores will be deleted.',
-  'Se borrarán tu perfil y tus restaurantes personales. Esta acción no se puede deshacer.': 'Your profile and personal restaurants will be deleted. This can\'t be undone.',
+  'Se borrarán tu cuenta, tu perfil, tus amistades y todo lo que te identifica. Si tu email está verificado, tus notas y visitas se guardarán de forma anónima (sin tu nombre ni tus textos) para que sigan contando en la Media DuelsEat. No se puede deshacer.': 'Your account, profile, friendships and everything that identifies you will be deleted. If your email is verified, your ratings and visits will be kept anonymously (without your name or your texts) so they keep counting in the DuelsEat average. This can\'t be undone.',
   'Se calculan una vez al día. También puedes lanzarlas a mano en GitHub: Actions → Métricas diarias → Run workflow.': 'They\'re calculated once a day. You can also run them manually on GitHub: Actions → Métricas diarias → Run workflow.',
   'Se lleva: {0}': 'Takes home: {0}',
   'Se quitará la visita del {0}.': 'The visit on {0} will be removed.',

@@ -169,3 +169,18 @@ test('ataque: leer la lista de preregistro', async () => {
 test('ataque: preregistro sin consentimiento', async () => {
   await assertFails(setDoc(doc(anon(), 'preregistrations', 'b@example.com'), { email: 'b@example.com', city: '', device: '', lang: '', source: '', consent: false, at: serverTimestamp() }));
 });
+
+// ------------------------------------------------------------ Borrado de cuenta
+test('borrado: dejar la petición con el estado real del email', async () => {
+  await assertSucceeds(setDoc(doc(db(B, tok('bob@example.com', true)), 'deletionRequests', B), { verified: true, at: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(db(C, tok('carol@example.com', false)), 'deletionRequests', C), { verified: false, at: serverTimestamp() }));
+});
+test('ataque: decir que estaba verificado sin estarlo', async () => {
+  await assertFails(setDoc(doc(db(C, tok('carol@example.com', false)), 'deletionRequests', C), { verified: true, at: serverTimestamp() }));
+});
+test('ataque: pedir el borrado de otra persona', async () => {
+  await assertFails(setDoc(doc(db(B), 'deletionRequests', A), { verified: true, at: serverTimestamp() }));
+});
+test('ataque: inventar notas anónimas', async () => {
+  await assertFails(addDoc(collection(db(B), 'anonRatings'), { osmId: 'ov/1', scores: { comida: 5 } }));
+});

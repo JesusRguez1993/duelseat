@@ -30,8 +30,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await confirmDialog(
       context,
       title: tr('Eliminar cuenta'),
-      message: tr('Se borrarán tu perfil y tus restaurantes personales. '
-          'Esta acción no se puede deshacer.'),
+      message: tr('Se borrarán tu cuenta, tu perfil, tus amistades y todo lo que te identifica. '
+          'Si tu email está verificado, tus notas y visitas se guardarán de forma anónima '
+          '(sin tu nombre ni tus textos) para que sigan contando en la Media DuelsEat. '
+          'No se puede deshacer.'),
       confirm: tr('Eliminar'),
       destructive: true,
     );

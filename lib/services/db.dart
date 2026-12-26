@@ -306,15 +306,20 @@ class Db {
     return [for (final d in q.docs.reversed) {...d.data(), 'day': d.id}];
   }
 
-  /// Borra todo lo tuyo (derecho de supresión y requisito de Google Play). Lo que no se
-  /// puede borrar desde la app (registros de uso, avisos de cierre) lo limpia el proceso
-  /// diario cuando la cuenta ya no existe.
+  /// Borra todo lo tuyo (derecho de supresión y requisito de Google Play).
+  /// Lo que te identifica se borra ya. Tus sitios, notas y visitas los recoge el proceso
+  /// diario (en 24 horas como mucho): si tu email estaba verificado, guarda tus notas y
+  /// visitas de forma ANÓNIMA (sin tu cuenta, sin tus textos, solo el mes de cada visita)
+  /// para que sigan contando en la Media DuelsEat, y borra todo lo demás.
   static Future<void> deleteMyData() async {
     final me = uid;
-    final mine = await _mine.get();
+    final user = FirebaseAuth.instance.currentUser;
+    await fs.collection('deletionRequests').doc(me).set({
+      'verified': user?.emailVerified == true,
+      'at': FieldValue.serverTimestamp(),
+    });
     final friends = await friendshipsQuery().get();
     final refs = <DocumentReference<Map<String, dynamic>>>[
-      ...mine.docs.map((d) => d.reference),
       ...friends.docs.map((d) => d.reference),
     ];
     for (final sub in ['reservations', 'notifications', 'private', 'suggestions']) {
@@ -323,8 +328,8 @@ class Db {
         refs.addAll(q.docs.map((d) => d.reference));
       } catch (_) {}
     }
-    // Listas y duelos: las tuyas se borran enteras; en las de otros se borran tus notas y
-    // sales de ellas (si se puede).
+    // Listas y duelos: las tuyas se borran enteras; de las de otros sales (si se puede).
+    // Tus notas en ellas las recoge el proceso diario.
     try {
       final lists = await fs.collection('lists').where('memberIds', arrayContains: me).get();
       for (final d in lists.docs) {
@@ -334,8 +339,6 @@ class Db {
             await deleteList(l);
             continue;
           }
-          final mineR = await listRatings(l.id).where('uid', isEqualTo: me).get();
-          await _deleteInChunks(mineR.docs.map((x) => x.reference).toList());
           await leaveList(l.id);
         } catch (_) {}
       }

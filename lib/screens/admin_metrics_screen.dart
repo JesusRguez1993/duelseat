@@ -811,8 +811,10 @@ class _DataTabState extends State<_DataTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           KpiGrid([
-            KpiTile(label: 'Cuentas aún sin confianza', value: fmtInt(sec['untrusted'] as num?),
-                hint: 'Sin verificar o de menos de 2 días: no cuentan en medias'),
+            KpiTile(label: 'Cuentas sin verificar', value: fmtInt(sec['untrusted'] as num?),
+                hint: 'No cuentan en medias ni en el panel hasta verificar'),
+            KpiTile(label: 'Cuentas borradas (anónimas)', value: fmtInt(_m(sec['deletions'])['anonymized'] as num?),
+                hint: 'Notas guardadas sin identificar a nadie'),
             KpiTile(label: 'Restos de cuentas borradas', value: fmtInt(orphans.values.whereType<num>().fold<num>(0, (a, b) => a + b)),
                 hint: 'Limpieza: ${sec['cleanup'] ?? '—'}'),
           ]),
@@ -825,6 +827,7 @@ class _DataTabState extends State<_DataTab> {
                 'eventos' => 'Una cuenta envió ${a['n']} eventos el ${a['day']}',
                 'sitios' => 'Una cuenta tiene ${a['n']} sitios guardados',
                 'altas' => '${a['n']} altas en 24 horas',
+                'nuevas' => '${a['n']} cuentas nuevas han puntuado ${a['name'] ?? a['osmId']}: revisar',
                 _ => a.toString(),
               }),
               subtitle: a['uid'] == null ? null : Text('uid ${a['uid']}'),

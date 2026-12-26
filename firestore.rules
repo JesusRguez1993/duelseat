@@ -185,6 +185,16 @@ service cloud.firestore {
       allow get: if signedIn() && fUid == me();
     }
 
+    // Petición de borrado de cuenta: la deja la propia persona justo antes de borrarse. El
+    // proceso diario guarda anónimas sus notas (si estaba verificada) y borra todo lo demás.
+    // anonRatings no tiene reglas: solo lo escribe y lee el servidor.
+    match /deletionRequests/{uid} {
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['verified', 'at'])
+        && request.resource.data.verified == (request.auth.token.email_verified == true)
+        && request.resource.data.at == request.time;
+    }
+
     // Preregistro de la web pública: solo crear (una vez por email), nadie puede leer.
     match /preregistrations/{email} {
       allow create: if request.resource.data.keys().hasOnly(['email', 'city', 'device', 'lang', 'source', 'consent', 'at'])

@@ -63,7 +63,7 @@ do {
   pageToken = page.pageToken;
 } while (pageToken);
 
-const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs, eventsRaw] =
+const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs, eventsRaw, anonRatings, deletionRequests] =
   await Promise.all([
     all(db.collection('users')),
     all(db.collection('activity').where('day', '>=', dayKey(daysAgo(130)))),
@@ -73,12 +73,20 @@ const [profiles, activity, friendships, lists, restaurants, ratings, privateDocs
     all(db.collectionGroup('ratings')),
     all(db.collectionGroup('private')),
     all(db.collection('events').where('at', '>=', Timestamp.fromDate(daysAgo(30)))),
+    all(db.collection('anonRatings')),
+    all(db.collection('deletionRequests')),
   ]);
 
 // ------------------------------------------------------------ Seguridad
-// Cuentas de confianza: email verificado (o Google), con al menos 2 días, o los bots de
-// prueba. Las demás no cuentan en medias, cifras de restaurantes ni avisos de cierre, para
-// que nadie manipule la Media DuelsEat o el panel creando cuentas falsas.
+// Cuentas de confianza: email verificado (o Google) o los bots de prueba. Cuentan desde el
+// primer momento; las cuentas sin verificar no cuentan en medias, cifras de restaurantes ni
+// avisos de cierre (para que nadie manipule la Media DuelsEat creando cuentas falsas). Las
+// cuentas nuevas sí cuentan, pero si varias nuevas puntúan el mismo sitio se avisa en el
+// panel para revisarlo.
+const newAccount = (uid) => {
+  const u = authById.get(uid);
+  return !!u && Date.parse(u.metadata.creationTime) > now.getTime() - 2 * DAY;
+};
 const BOT_BASE = (process.env.BOT_BASE_EMAIL || ADMIN_EMAILS[0] || '').split('@');
 const isBot = (email) => !!email && BOT_BASE.length === 2
   && new RegExp(`^${BOT_BASE[0].replace(/[.+]/g, '\\$&')}\\+bot\\d+@${BOT_BASE[1].replace(/\./g, '\\.')}$`, 'i').test(email);
@@ -86,9 +94,8 @@ const authById = new Map(authUsers.map((u) => [u.uid, u]));
 const untrusted = new Set();
 for (const u of authUsers) {
   const google = (u.providerData || []).some((p) => p.providerId === 'google.com');
-  const old = Date.parse(u.metadata.creationTime) <= now.getTime() - 2 * DAY;
   if (isBot(u.email)) continue;
-  if (!(u.emailVerified || google) || !old) untrusted.add(u.uid);
+  if (!(u.emailVerified || google)) untrusted.add(u.uid);
 }
 const knownUid = (uid) => authById.has(uid);
 
@@ -208,6 +215,12 @@ for (const p of privateDocs) {
 }
 const optOutReal = optOut.size;
 for (const u of untrusted) optOut.add(u);
+// Datos de cuentas que ya no existen (pendientes de anonimizar y borrar): no cuentan.
+for (const r of restaurants) {
+  const parent = r.ref.parent.parent;
+  if (parent?.parent?.id === 'users' && !authById.has(parent.id)) optOut.add(parent.id);
+}
+for (const r of ratings) if (r.data().uid && !authById.has(r.data().uid)) optOut.add(r.data().uid);
 
 let saved = 0, visited = 0, withLocation = 0, personalTotal = 0;
 const nameByOsm = new Map();
@@ -264,6 +277,11 @@ for (const r of ratings) {
   const b = bucket(lr.osmId);
   b.lists.add(listId);
   if (info.type === 'duel') b.duels.add(listId);
+}
+// Notas anónimas que dejaron cuentas verificadas al borrarse (sin nada que identifique).
+for (const a of anonRatings) {
+  const m = a.data();
+  if (m.osmId) addVector(m.osmId, `anon:${a.id}`, m.scores);
 }
 
 const restaurantStats = [];
@@ -391,6 +409,21 @@ for (const r of ratings) {
   b.people.add(m.uid);
   b.lists.add(listId);
   if (info.type === 'duel') b.duels.add(listId);
+}
+
+for (const a of anonRatings) {
+  const m = a.data();
+  if (!m.osmId) continue;
+  const b = P(m.osmId);
+  const id = `anon:${a.id}`;
+  b.people.add(id);
+  if (m.visited) b.visited.add(id);
+  if (m.favorite) b.favorites.add(id);
+  for (const [mk, n] of Object.entries(m.visitsByMonth || {})) {
+    b.visits += n;
+    if (mk >= from12m) inc(b.months, mk, n);
+  }
+  if (!b.name && m.name) b.name = m.name;
 }
 
 // Eventos de los últimos 30 días.
@@ -670,7 +703,8 @@ await batchWrites([
 // email sin verificar. Por defecto SOLO cuenta lo que borraría; con CLEANUP=1 lo borra.
 const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1' ? 'borrado' : 'solo contar' };
 {
-  const gone = (uid) => uid && !knownUid(uid);
+  const reqUids = new Set(deletionRequests.map((d) => d.id)); // esos se tratan abajo
+  const gone = (uid) => uid && !knownUid(uid) && !reqUids.has(uid);
   const del = [];
   const note = (k, ref) => { security.orphans[k] = (security.orphans[k] || 0) + 1; del.push(ref); };
   for (const p of profiles) if (gone(p.id)) note('perfiles', p.ref);
@@ -702,6 +736,59 @@ const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1'
     const parent = p.ref.parent.parent;
     if (parent?.parent?.id === 'users' && gone(parent.id)) note('ajustes', p.ref);
   }
+  // Peticiones de borrado (la persona lo pidió desde la app): se hace siempre. Si la cuenta
+  // estaba verificada, sus notas y visitas se guardan ANÓNIMAS (sin uid, sin textos, solo el
+  // mes de cada visita) para que sigan contando en la Media DuelsEat. Después se borra todo.
+  let anonymized = 0, erased = 0;
+  for (const req of deletionRequests) {
+    const uid = req.id;
+    if (knownUid(uid)) continue; // la cuenta aún existe: se hará cuando se borre
+    const verifiedReq = req.data().verified === true;
+    const mine = restaurants.filter((r) => r.ref.parent.parent?.id === uid && r.ref.parent.parent?.parent?.id === 'users');
+    const writes = [];
+    if (verifiedReq) {
+      for (const r of mine) {
+        const m = r.data();
+        const sc = cleanScores(m.scores);
+        if (!m.osmId || (!sc && !(m.visits || []).length)) continue;
+        const byMonth = {};
+        for (const v of (m.visits || []).map(toDate).filter(Boolean)) {
+          const mk = v.toISOString().slice(0, 7);
+          byMonth[mk] = (byMonth[mk] || 0) + 1;
+        }
+        writes.push((b) => b.set(db.collection('anonRatings').doc(), {
+          osmId: m.osmId, name: (m.name || '').slice(0, 200), cuisine: (m.cuisine || '').slice(0, 60),
+          scores: m.status === 'visited' ? sc : null, visited: m.status === 'visited' || !!(m.visits || []).length,
+          favorite: m.favorite === true, visitsByMonth: byMonth, source: 'personal', at: FieldValue.serverTimestamp(),
+        }));
+        anonymized++;
+      }
+      for (const r of ratings) {
+        const m = r.data();
+        if (m.uid !== uid) continue;
+        const lr = listRestaurant.get(`${r.ref.parent.parent?.id}/${m.restaurantId}`);
+        const sc = cleanScores(m.scores);
+        if (!lr?.osmId || !sc) continue;
+        writes.push((b) => b.set(db.collection('anonRatings').doc(), {
+          osmId: lr.osmId, name: nameByOsm.get(lr.osmId) || '', scores: sc, visited: true,
+          visitsByMonth: {}, source: 'list', at: FieldValue.serverTimestamp(),
+        }));
+        anonymized++;
+      }
+    }
+    const gone = [
+      ...mine.map((r) => r.ref),
+      ...ratings.filter((r) => r.data().uid === uid).map((r) => r.ref),
+      ...activity.filter((a) => a.data().uid === uid).map((a) => a.ref),
+      ...events.filter((e) => e.data().uid === uid).map((e) => e.ref),
+      req.ref,
+    ];
+    erased += gone.length;
+    await batchWrites([...writes, ...gone.map((ref) => (b) => b.delete(ref))]);
+  }
+  security.deletions = { requests: deletionRequests.length, anonymized, erased };
+  if (deletionRequests.length) console.log(`Borrados pedidos: ${JSON.stringify(security.deletions)}`);
+
   if (process.env.CLEANUP === '1' && del.length) {
     await batchWrites(del.map((ref) => (b) => b.delete(ref)));
   }
@@ -717,6 +804,17 @@ const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1'
     if (parent?.parent?.id === 'users') perUser.set(parent.id, (perUser.get(parent.id) || 0) + 1);
   }
   for (const [uid, n] of perUser) if (n > 2000) security.alerts.push({ kind: 'sitios', uid, n });
+  const newRaters = new Map(); // sitio -> cuentas nuevas que lo han puntuado
+  for (const r of restaurants) {
+    const parent = r.ref.parent.parent;
+    const m = r.data();
+    if (parent?.parent?.id !== 'users' || !m.osmId || !m.scores || !newAccount(parent.id)) continue;
+    if (!newRaters.has(m.osmId)) newRaters.set(m.osmId, { name: m.name || '', uids: new Set() });
+    newRaters.get(m.osmId).uids.add(parent.id);
+  }
+  for (const [osmId, v] of newRaters) {
+    if (v.uids.size >= 3) security.alerts.push({ kind: 'nuevas', osmId, name: v.name, n: v.uids.size });
+  }
   const new24 = authUsers.filter((u) => Date.parse(u.metadata.creationTime) > now.getTime() - DAY).length;
   if (new24 > 50) security.alerts.push({ kind: 'altas', n: new24 });
   security.untrusted = untrusted.size;
