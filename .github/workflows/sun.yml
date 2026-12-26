@@ -17,6 +17,10 @@ on:
         description: "Recalcular todo (no reutilizar la versión anterior)"
         type: boolean
         default: false
+      plan_only:
+        description: "Solo ver qué falta (sin calcular ni publicar)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -65,7 +69,7 @@ jobs:
           FULL: ${{ inputs.full && '1' || '' }}
         run: |
           python tool/sun/prepare.py > prepare.log 2>&1 || { echo "::error::$(tail -c 1800 prepare.log | tr '\n' ' ')"; exit 1; }
-          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo|Catastro|Reutilizadas|Versión)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
+          grep -E "^(Madrid|Barcelona|OpenStreetMap|Municipios|Provincias|Catálogo|Catastro|Reutilizadas|Versión|Sin sol|Sin dato|Edificios subidos|A\.ES|No sé)" prepare.log | sed 's/^/::notice::/' | cut -c1-400
           echo "provinces=$(cat provinces.json)" >> "$GITHUB_OUTPUT"
       - name: Guardar copia de los censos descargados
         env:
@@ -80,6 +84,7 @@ jobs:
 
   compute:
     needs: prepare
+    if: ${{ !inputs.plan_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -127,7 +132,7 @@ jobs:
 
   merge:
     needs: [prepare, compute]
-    if: always() && needs.prepare.result == 'success'
+    if: always() && needs.prepare.result == 'success' && !inputs.plan_only
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

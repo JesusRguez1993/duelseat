@@ -559,8 +559,16 @@ for row in prev_rows:
     hits = mtree.query(Point(row[3], row[2]), predicate="within")
     if len(hits):
         prev_ine[str(row[0])] = max((munis[int(h)] for h in hits), key=lambda x: x["area"])["ine"]
+have_any = {str(r[0]) for r in prev_rows if len(r) > 4 and r[4]}
 del prev_rows
 rep(f"Versión anterior: {len(prev_ine):,} terrazas, {len(prev):,} reutilizables")
+# Municipios con terrazas que aún no tienen sol calculado (para saber qué zips bajar a mano).
+missing = sorted(((ine, sum(1 for t in ts if str(t["id"]) not in have_any)) for ine, ts in by_muni.items()),
+                 key=lambda x: -x[1])
+missing = [(i, n) for i, n in missing if n > 0]
+rep(f"Sin sol calculado: {sum(n for _, n in missing):,} terrazas en {len(missing):,} municipios")
+for ine, n in missing[:80]:
+    rep(f"Sin dato: {ine} {names[ine]['name'] if ine in names else ''} · {n}")
 reuse = []
 
 
