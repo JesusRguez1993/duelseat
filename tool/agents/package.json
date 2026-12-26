@@ -4,8 +4,8 @@
   "type": "module",
   "description": "Cinco cuentas de prueba que usan la app de prueba entre ellas y comprueban que todo responde como debe",
   "dependencies": {
-    "firebase": "^11.0.0",
-    "firebase-admin": "^13.0.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "playwright": "^1.49.0"
   }
 }

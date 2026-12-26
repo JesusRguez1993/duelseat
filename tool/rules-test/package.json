@@ -5,7 +5,7 @@
   "description": "Pruebas de las reglas de Firestore con el emulador (incluidas pruebas de ataque)",
   "scripts": { "test": "node --test rules.test.mjs" },
   "dependencies": {
-    "@firebase/rules-unit-testing": "4.0.1",
-    "firebase": "11.10.0"
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.1"
   }
 }

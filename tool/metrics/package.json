@@ -4,6 +4,6 @@
   "type": "module",
   "description": "Cálculo diario de métricas agregadas y medias anónimas de restaurantes",
   "dependencies": {
-    "firebase-admin": "^13.0.0"
+    "firebase-admin": "^14.7.0"
   }
 }
