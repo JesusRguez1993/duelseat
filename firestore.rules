@@ -214,6 +214,23 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // Altas de restaurantes desde la web ("¿Abres un restaurante?"). Cualquiera puede enviar
+    // una; nadie puede leerlas desde fuera. Las revisa el administrador antes de publicarlas.
+    match /openings/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'address', 'city', 'cuisine', 'opening', 'role', 'web', 'email', 'source', 'consent', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
+        && request.resource.data.address is string && request.resource.data.address.size() >= 5 && request.resource.data.address.size() <= 200
+        && request.resource.data.city is string && request.resource.data.city.size() >= 2 && request.resource.data.city.size() <= 60
+        && request.resource.data.cuisine is string && request.resource.data.cuisine.size() <= 60
+        && request.resource.data.opening is string && (request.resource.data.opening == '' || request.resource.data.opening.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && request.resource.data.role in ['', 'owner', 'staff', 'agency', 'fan']
+        && request.resource.data.web is string && request.resource.data.web.size() <= 200
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120 && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.source is string && request.resource.data.source.size() <= 120
+        && request.resource.data.consent == true
+        && request.resource.data.at == request.time;
+    }
+
     // Medias anónimas por restaurante (solo existen con 5 personas o más).
     // Panel por restaurante (agregado, mínimo 5 personas): solo administradores.
     match /restaurantPanel/{rid} {

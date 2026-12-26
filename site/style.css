@@ -111,3 +111,19 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: cent
 footer a { color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--aub); }
 footer .copy { margin-right: auto; }
+
+/* Para restaurantes */
+.hero.owners { padding-bottom: 28px; }
+.signup.owners { grid-template-columns: 1fr 1.1fr; }
+form.pre .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { form.pre .two { grid-template-columns: 1fr; } }
+form.pre textarea { width: 100%; padding: 15px 16px; border-radius: 14px; border: 0; font: 16px inherit; color: var(--ink); min-height: 90px; resize: vertical; }
+.toc { background: var(--lav); border-radius: 18px; padding: 16px 22px; margin: 22px 0; }
+.toc ol { margin: 6px 0 0; padding-left: 20px; } .toc a { text-decoration: none; }
+.check li { list-style: none; position: relative; padding-left: 30px; margin: 6px 0; }
+.check li::before { content: "✓"; position: absolute; left: 0; color: var(--aub2); font-weight: 800; }
+.check { padding-left: 4px; }
+table.doc { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 15.5px; }
+table.doc th, table.doc td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.doc th { color: var(--aub); }
+.note { font-size: 14px; color: var(--muted); }

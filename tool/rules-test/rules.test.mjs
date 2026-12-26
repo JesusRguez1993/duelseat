@@ -192,3 +192,17 @@ test('altas: cualquiera con sesión las lee', async () => {
 test('ataque: inventar un alta de la comunidad', async () => {
   await assertFails(setDoc(doc(db(B), 'communityPlaces', 'falso-madrid'), { name: 'Falso', words: ['falso'] }));
 });
+
+// ------------------------------------------------------------ Altas desde la web
+const opening = (o = {}) => ({ name: 'Chalaco', address: 'Calle de Salustiano Olózaga 1', city: 'Madrid', cuisine: 'Peruana', opening: '2027-01-15', role: 'owner', web: '', email: 'hola@example.com', source: '', consent: true, at: serverTimestamp(), ...o });
+test('alta web: enviar un restaurante', async () => {
+  await assertSucceeds(addDoc(collection(anon(), 'openings'), opening()));
+});
+test('ataque: leer las altas de la web', async () => {
+  await assertFails(getDoc(doc(anon(), 'openings', 'x')));
+});
+test('ataque: alta web con campos inventados o sin consentimiento', async () => {
+  await assertFails(addDoc(collection(anon(), 'openings'), opening({ approved: true })));
+  await assertFails(addDoc(collection(anon(), 'openings'), opening({ consent: false })));
+  await assertFails(addDoc(collection(anon(), 'openings'), opening({ name: 'x'.repeat(121) })));
+});
