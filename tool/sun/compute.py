@@ -323,15 +323,28 @@ def mark(kind, m):
     out.flush()
 
 
+WFS_DOWN = 0  # municipios seguidos en los que el Catastro no respondió
+
+
 def run(m, last):
-    global CITY, FWD, BACK, PROJ, done
+    global CITY, FWD, BACK, PROJ, done, WFS_DOWN
+    if m.get("wfs") and WFS_DOWN >= 3:
+        # El Catastro está bloqueando: no se insiste (empeoraría el bloqueo). Se marca como
+        # error para que merge conserve lo anterior y se intente en otra ejecución.
+        out.write(json.dumps({"error": "Catastro bloqueado: no se ha pedido", "muni": m["name"], "prov": prov[:2],
+                              "ine": m.get("ine", ""), "n": len(m["terraces"])}, ensure_ascii=False) + "\n")
+        out.flush()
+        return
     if m.get("wfs"):
         mark("started", m)
         try:
             run_wfs(m, last)
             mark("finished", m)
+            WFS_DOWN = 0
             return
         except Exception as e:  # noqa: BLE001
+            if "Catastro" in str(e):
+                WFS_DOWN += 1
             # Lo calculado ya está escrito; las zonas, guardadas. No se reintenta a los 3 minutos
             # (si el Catastro ha cortado, insistir empeora): la próxima ejecución sigue desde aquí.
             out.write(json.dumps({"error": str(e)[:200], "muni": m["name"], "prov": prov[:2],
