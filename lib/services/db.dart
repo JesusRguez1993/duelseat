@@ -448,6 +448,20 @@ class Db {
     return out;
   }
 
+  // -------------------------------------------- Altas de la comunidad
+
+  /// Sitios nuevos que varias personas han añadido a mano y aún no están en el catálogo.
+  /// [word]: una palabra normalizada del nombre o la zona.
+  static Future<List<Map<String, dynamic>>> communityPlaces(String word) async {
+    final q = await fs
+        .collection('communityPlaces')
+        .where('words', arrayContains: word)
+        .limit(20)
+        .get()
+        .timeout(const Duration(seconds: 6));
+    return [for (final d in q.docs) {'id': d.id, ...d.data()}];
+  }
+
   // -------------------------------------------- Restaurantes personales
 
   static CollectionReference<Map<String, dynamic>> get _mine =>

@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
 import 'catalog_service.dart';
+import 'db.dart';
 import 'location_service.dart';
 
 /// Resultado del buscador de lugares (OpenStreetMap).
@@ -142,10 +144,56 @@ class PlacesService {
   static const _osmType = {'N': 'node', 'W': 'way', 'R': 'relation'};
 
   /// Busca bares y restaurantes. Con [onlyFood] = false busca cualquier lugar.
+  /// Las altas de la comunidad (sitios nuevos aún sin catálogo) van delante.
   static Future<List<PlaceResult>> search(String query,
       {SearchArea area = SearchArea.spain, bool onlyFood = true}) async {
     final q = query.trim();
     if (q.length < 2) return const [];
+    if (!onlyFood) return _search(q, area: area, onlyFood: false);
+    final results = await Future.wait([
+      _community(q).catchError((_) => const <PlaceResult>[]),
+      _search(q, area: area, onlyFood: true),
+    ]);
+    final community = results[0];
+    if (community.isEmpty) return results[1];
+    // Si el catálogo ya trae el mismo sitio (mismo nombre a menos de 300 m), sobra el alta.
+    bool dup(PlaceResult c) => results[1].any((p) =>
+        CatalogService.normalize(p.name) == CatalogService.normalize(c.name) &&
+        (c.lat == 0 || _km(p.lat, p.lng, c.lat, c.lng) < 0.3));
+    return [...community.where((c) => !dup(c)), ...results[1]];
+  }
+
+  static double _km(double a, double b, double c, double d) {
+    final dy = (c - a) * 111.0, dx = (d - b) * 111.0 * math.cos(a * math.pi / 180);
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  /// Altas de la comunidad cuyo nombre o zona contiene todas las palabras buscadas.
+  static Future<List<PlaceResult>> _community(String q) async {
+    final words = CatalogService.normalize(q).split(' ').where((w) => w.length >= 3).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (words.isEmpty) return const [];
+    final docs = await Db.communityPlaces(words.first);
+    String stem(String w) => w.length >= 5 ? w.substring(0, w.length - 1) : w;
+    final out = <PlaceResult>[];
+    for (final d in docs) {
+      final all = ' ${CatalogService.normalize('${d['name']} ${d['zone']} ${d['address']}')} ';
+      if (!words.every((w) => all.contains(' ${stem(w)}'))) continue;
+      out.add(PlaceResult(
+        osmId: 'cp/${d['id']}',
+        name: (d['name'] ?? '').toString(),
+        address: (d['address'] ?? '').toString(),
+        zone: (d['zone'] ?? '').toString(),
+        lat: (d['lat'] as num?)?.toDouble() ?? 0,
+        lng: (d['lng'] as num?)?.toDouble() ?? 0,
+        kind: 'restaurant',
+      ));
+    }
+    return out;
+  }
+
+  static Future<List<PlaceResult>> _search(String q,
+      {SearchArea area = SearchArea.spain, bool onlyFood = true}) async {
     final here = LocationService.last;
     // Cerca de mí: primero el catálogo propio (sin límites de uso).
     if (area == SearchArea.nearMe && here != null && onlyFood) {
@@ -230,7 +278,7 @@ class PlacesService {
 
   /// Completa teléfono, web, email y cocina con Nominatim (máx. 1 petición/s).
   static Future<PlaceResult> details(PlaceResult p) async {
-    if (p.osmId.startsWith('ov/')) return p; // el catálogo ya trae los datos
+    if (p.osmId.startsWith('ov/') || p.osmId.startsWith('cp/')) return p; // ya trae los datos
     final parts = p.osmId.split('/');
     if (parts.length != 2) return p;
     final letter = {'node': 'N', 'way': 'W', 'relation': 'R'}[parts[0]] ?? 'N';

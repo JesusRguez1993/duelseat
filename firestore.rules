@@ -180,6 +180,12 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // Altas de la comunidad (sitios nuevos que aún no están en el catálogo). Solo las escribe
+    // el proceso diario; no llevan quién los añadió.
+    match /communityPlaces/{pid} {
+      allow read: if signedIn();
+    }
+
     // Funciones restringidas (p. ej. precarga de visitas). Solo las escribe el proceso diario.
     match /features/{fUid} {
       allow get: if signedIn() && fUid == me();

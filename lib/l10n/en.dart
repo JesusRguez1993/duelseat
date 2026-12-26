@@ -169,6 +169,7 @@ const Map<String, String> kEn = {
   'Cómo cambian tus notas': 'How your scores change',
   'Cómo llegar': 'Directions',
   'Datos del restaurante': 'Restaurant details',
+  'Nuevo · añadido por la comunidad': 'New · added by the community',
   'Datos: catálogo DuelsEat (Overture Maps Foundation) y OpenStreetMap. Si hay varios con el mismo nombre, añade la ciudad. Si no aparece, rellénalo a mano.': 'Data: DuelsEat catalogue (Overture Maps Foundation) and OpenStreetMap. If there are several with the same name, add the city. If it doesn\'t show up, fill it in manually.',
   'Datos: {0}': 'Data: {0}',
   'Dejará de estar en Visitados (tu valoración se guarda). ¿Lo dejo en "Quiero ir"?': 'It will no longer be in Visited (your rating is kept). Keep it in "Want to go"?',

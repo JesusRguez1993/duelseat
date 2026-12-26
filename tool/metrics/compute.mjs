@@ -881,6 +881,79 @@ if (ADMIN_EMAILS.length) {
   console.log(`Sitios con avisos de cierre: ${status.size}`);
 }
 
+// Altas de la comunidad: sitios añadidos a mano (sin ficha del catálogo) por al menos dos
+// personas de confianza distintas. Se publican en communityPlaces para que el buscador los
+// encuentre antes de que lleguen a Overture/OpenStreetMap. Solo nombre, zona, dirección y
+// posición del local: nada de quién lo añadió ni sus notas.
+{
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9ñ]+/g, ' ').replace(/\b(restaurante|restaurant|bar|cafeteria|cafe|taberna|el|la|los|las|de|del)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const km = (a, b) => {
+    const r = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return 2 * r * Math.asin(Math.sqrt(x));
+  };
+  const byName = new Map();
+  for (const r of restaurants) {
+    const d = r.data();
+    if (d.osmId || !d.name || d.demo) continue;
+    const parent = r.ref.parent.parent;
+    const uid = parent?.parent?.id === 'users' ? parent.id : d.proposedBy;
+    if (!uid || optOut.has(uid) || !authById.has(uid)) continue;
+    const key = norm(d.name);
+    if (key.length < 3) continue;
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v !== 0;
+    const e = {
+      uid, name: String(d.name).trim().slice(0, 120), zone: String(d.zone || '').trim().slice(0, 80),
+      address: String(d.address || '').trim().slice(0, 200),
+      lat: ok(d.lat) ? d.lat : null, lng: ok(d.lng) ? d.lng : null,
+      at: toDate(d.createdAt) || toDate(d.visitedAt) || now,
+    };
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(e);
+  }
+  const zoneWords = (e) => new Set(norm(`${e.zone} ${e.address}`).split(' ').filter((w) => w.length >= 4 && !/^\d+$/.test(w)));
+  const places = new Map();
+  for (const [key, list] of byName) {
+    // Mismo nombre: mismo sitio si están a menos de 500 m o comparten ciudad/barrio.
+    const groups = [];
+    for (const e of list) {
+      const g = groups.find((g) => g.some((o) =>
+        (e.lat != null && o.lat != null) ? km(e, o) < 0.5 : [...zoneWords(e)].some((w) => zoneWords(o).has(w))));
+      if (g) g.push(e); else groups.push([e]);
+    }
+    for (const g of groups) {
+      const uids = new Set(g.map((e) => e.uid));
+      if (uids.size < 2) continue;
+      const pick = (f) => {
+        const c = new Map();
+        for (const e of g) if (e[f]) c.set(e[f], (c.get(e[f]) || 0) + 1);
+        return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+      };
+      const pts = g.filter((e) => e.lat != null);
+      const mid = (arr) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+      const zone = pick('zone');
+      const id = `${key}-${norm(zone).split(' ')[0] || 'x'}`.replace(/[^a-z0-9ñ-]+/g, '-').slice(0, 80);
+      places.set(id, {
+        name: pick('name'), zone, address: pick('address'),
+        lat: pts.length ? mid(pts.map((e) => e.lat)) : null,
+        lng: pts.length ? mid(pts.map((e) => e.lng)) : null,
+        words: [...new Set(norm(`${pick('name')} ${zone}`).split(' ').filter((w) => w.length >= 3))].slice(0, 12),
+        since: Timestamp.fromDate(new Date(Math.min(...g.map((e) => +e.at)))),
+        people: uids.size >= 5 ? '5+' : 'varias',
+      });
+    }
+  }
+  const current = await all(db.collection('communityPlaces'));
+  await batchWrites([
+    ...[...places].map(([k, v]) => (b) => b.set(db.collection('communityPlaces').doc(k), { ...v, updated: FieldValue.serverTimestamp() })),
+    ...current.filter((d) => !places.has(d.id)).map((d) => (b) => b.delete(d.ref)),
+  ]);
+  stats.communityPlaces = places.size;
+  console.log(`Altas de la comunidad publicadas: ${places.size}`);
+}
+
 // Precarga de visitas (reservas y cronología): solo para quien esté autorizado.
 // Emails de PRELOAD_EMAILS (variable de GitHub) y los administradores.
 {

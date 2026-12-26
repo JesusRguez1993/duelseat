@@ -184,3 +184,11 @@ test('ataque: pedir el borrado de otra persona', async () => {
 test('ataque: inventar notas anónimas', async () => {
   await assertFails(addDoc(collection(db(B), 'anonRatings'), { osmId: 'ov/1', scores: { comida: 5 } }));
 });
+
+// ------------------------------------------------------------ Altas de la comunidad
+test('altas: cualquiera con sesión las lee', async () => {
+  await assertSucceeds(getDoc(doc(db(B), 'communityPlaces', 'chalaco-madrid')));
+});
+test('ataque: inventar un alta de la comunidad', async () => {
+  await assertFails(setDoc(doc(db(B), 'communityPlaces', 'falso-madrid'), { name: 'Falso', words: ['falso'] }));
+});

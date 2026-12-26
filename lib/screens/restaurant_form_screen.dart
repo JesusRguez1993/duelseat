@@ -411,9 +411,10 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
                         [
+                          if (p.osmId.startsWith('cp/')) tr('Nuevo · añadido por la comunidad'),
                           if (p.cuisine.isNotEmpty) p.cuisine,
                           p.address,
-                        ].join(' · '),
+                        ].where((e) => e.isNotEmpty).join(' · '),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
