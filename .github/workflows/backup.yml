@@ -35,7 +35,7 @@ jobs:
         working-directory: tool/metrics
         env:
           BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
-          SA: ${{ matrix.env == 'prod' && secrets.FIREBASE_SA_PROD || secrets.FIREBASE_SA_DEV }}
+          SA: ${{ matrix.env == 'prod' && (secrets.FIREBASE_SA_DATA_PROD || secrets.FIREBASE_SA_PROD) || (secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV) }}
           PROJECT_ID: duelseat-${{ matrix.env }}
         run: |
           if [ -z "$BACKUP_KEY" ]; then echo "::warning::Falta el secreto BACKUP_KEY: no se hace la copia"; exit 0; fi

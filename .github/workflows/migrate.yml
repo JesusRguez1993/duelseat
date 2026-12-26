@@ -28,8 +28,8 @@ jobs:
       - name: Mudanza
         working-directory: tool/migrate
         env:
-          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
-          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_DATA_PROD || secrets.FIREBASE_SA_PROD }}
           MIGRATE_EMAILS: ${{ secrets.MIGRATE_EMAILS }}
           DRY_RUN: ${{ inputs.modo != 'copiar' }}
         run: |

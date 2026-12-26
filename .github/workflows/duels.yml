@@ -29,8 +29,8 @@ jobs:
         run: npm ci --no-audit --no-fund --silent
       - name: Cerrar duelos y avisar
         env:
-          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
-          SA_PROD: ${{ secrets.FIREBASE_SA_PROD }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_DATA_PROD || secrets.FIREBASE_SA_PROD }}
         working-directory: tool/metrics
         run: |
           for ENV in dev prod; do

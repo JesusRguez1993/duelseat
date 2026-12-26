@@ -45,7 +45,7 @@ jobs:
         working-directory: tool/metrics
         env:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
-          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
         run: |
           printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node verify-bots.mjs

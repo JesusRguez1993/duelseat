@@ -45,7 +45,7 @@ jobs:
           BOT3_PASSWORD: ${{ secrets.BOT3_PASSWORD }}
           BOT4_PASSWORD: ${{ secrets.BOT4_PASSWORD }}
           BOT5_PASSWORD: ${{ secrets.BOT5_PASSWORD }}
-          SA_DEV: ${{ secrets.FIREBASE_SA_DEV }}
+          SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
         run: |
           if [ -n "$SA_DEV" ]; then printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"; fi
           (cd ../metrics && node verify-bots.mjs) || echo "::warning::No se pudo verificar el email de los bots"
