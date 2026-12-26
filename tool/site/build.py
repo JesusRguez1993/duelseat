@@ -30,7 +30,13 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{base}/img/icon-512.png">
+<meta property="og:image" content="{base}{image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="DuelsEat">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#2A1533">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/img/icon-192.png">
@@ -64,11 +70,11 @@ FOOT = """
 """
 
 
-def page(path, title, desc, body, extra=""):
+def page(path, title, desc, body, extra="", image="/img/og.png"):
     url = BASE + "/" + (path[:-10] if path.endswith("index.html") else path)
     ads = (f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE}" '
            f'crossorigin="anonymous"></script>\n') if ADSENSE else ""
-    s = HEAD.format(title=html.escape(title), desc=html.escape(desc), url=url, base=BASE, adsense=ads, extra=extra)
+    s = HEAD.format(title=html.escape(title), desc=html.escape(desc), url=url, base=BASE, adsense=ads, extra=extra, image=image)
     s += body + FOOT.format(year=datetime.date.today().year)
     full = os.path.join(OUT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -286,7 +292,12 @@ cards = '<div class="cards">' + "".join(
     for slug, t, d, tag, _ in GUIDES[:3]) + "</div>"
 page("index.html", "DuelsEat · Puntúa restaurantes, comparte listas y reta a tus amigos",
      "Apunta los restaurantes a los que vas, puntúalos por apartados, comparte listas con tu pareja, reta a tus amigos y encuentra terrazas al sol.",
-     HOME.replace("{cards}", cards))
+     HOME.replace("{cards}", cards),
+     extra='<script type="application/ld+json">' + json.dumps([
+         {"@context": "https://schema.org", "@type": "Organization", "name": "DuelsEat", "url": BASE + "/",
+          "logo": BASE + "/img/icon-512.png", "email": "hola@" + DOMAIN},
+         {"@context": "https://schema.org", "@type": "WebSite", "name": "DuelsEat", "url": BASE + "/", "inLanguage": "es-ES"},
+     ], ensure_ascii=False) + '</script>\n')
 
 idx = '<article class="doc"><h1>Guías</h1><p class="meta">Consejos para comer fuera mejor.</p><div class="cards" style="grid-template-columns:1fr">' + "".join(
     f'<a href="/guias/{slug}.html"><span class="tag">{tag}</span><h3>{html.escape(t)}</h3><p>{html.escape(d)}</p></a>'
@@ -640,7 +651,7 @@ page("abrir-un-restaurante/index.html", main_title, main_desc,
      OWNERS_HTML.replace("{today}", TODAY).replace("{faq}", faq_html).replace("{hygiene}", COMMON_HYGIENE)
      .replace("{regions}", "".join(region_summary(r) for r in REGIONS)).replace("{promote}", PROMOTE)
      .replace("{form}", FORM_HTML.replace("{city}", "")),
-     extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
+     extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n', image="/img/og-restaurantes.png")
 
 for r in REGIONS:
     if not r.get("page"):
@@ -664,7 +675,7 @@ for r in REGIONS:
     ld = [ld_article(f"Cómo abrir un restaurante en {r['short']}", desc, url),
           ld_crumbs([("DuelsEat", BASE + "/"), ("Abrir un restaurante", main_url), (r["short"], url)])]
     page(f"abrir-un-restaurante/{r['slug']}/index.html", title, desc, body,
-         extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
+         extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n', image="/img/og-restaurantes.png")
 
 with open(os.path.join(OUT, "openings.js"), "w", encoding="utf-8") as f:
     f.write(OPENINGS_JS)
