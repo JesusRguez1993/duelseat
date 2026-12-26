@@ -201,7 +201,7 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
-    // Preregistro de la web pública: solo crear (una vez por email), nadie puede leer.
+    // Preregistro de la web pública: crear una vez por email; solo el administrador lo lee.
     match /preregistrations/{email} {
       allow create: if request.resource.data.keys().hasOnly(['email', 'city', 'device', 'lang', 'source', 'consent', 'at'])
         && request.resource.data.email == email
@@ -212,7 +212,12 @@ service cloud.firestore {
         && request.resource.data.lang is string && request.resource.data.lang.size() <= 20
         && request.resource.data.source is string && request.resource.data.source.size() <= 120
         && request.resource.data.at == request.time;
-    }
+      // El administrador ve la lista para avisar de la prueba y marca a quién ha invitado.
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'invitedAt'])
+        && request.resource.data.status in ['new', 'invited', 'tester', 'unsubscribed']
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
 
     // Altas de restaurantes desde la web ("¿Abres un restaurante?"). Cualquiera puede enviar
     // una; nadie puede leerlas desde fuera. Las revisa el administrador antes de publicarlas.
@@ -229,6 +234,12 @@ service cloud.firestore {
         && request.resource.data.source is string && request.resource.data.source.size() <= 120
         && request.resource.data.consent == true
         && request.resource.data.at == request.time;
+      // El administrador las revisa: solo cambia el estado y sus notas.
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'reviewedAt'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected']
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
     }
 
     // Medias anónimas por restaurante (solo existen con 5 personas o más).

@@ -945,6 +945,17 @@ if (ADMIN_EMAILS.length) {
       });
     }
   }
+  // Altas enviadas desde la web ("¿Abres un restaurante?") que el administrador ha aprobado.
+  for (const o of await all(db.collection('openings').where('status', '==', 'approved'))) {
+    const d = o.data();
+    places.set(`op-${o.id}`.slice(0, 80), {
+      name: String(d.name || '').slice(0, 120), zone: String(d.city || '').slice(0, 80), address: String(d.address || '').slice(0, 200),
+      lat: null, lng: null, cuisine: String(d.cuisine || '').slice(0, 60), web: String(d.web || '').slice(0, 200),
+      opening: String(d.opening || ''), owner: true,
+      words: [...new Set(norm(`${d.name} ${d.city}`).split(' ').filter((w) => w.length >= 3))].slice(0, 12),
+      since: d.at || Timestamp.now(), people: 'restaurante',
+    });
+  }
   const current = await all(db.collection('communityPlaces'));
   await batchWrites([
     ...[...places].map(([k, v]) => (b) => b.set(db.collection('communityPlaces').doc(k), { ...v, updated: FieldValue.serverTimestamp() })),

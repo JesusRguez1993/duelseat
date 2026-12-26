@@ -206,3 +206,29 @@ test('ataque: alta web con campos inventados o sin consentimiento', async () => 
   await assertFails(addDoc(collection(anon(), 'openings'), opening({ consent: false })));
   await assertFails(addDoc(collection(anon(), 'openings'), opening({ name: 'x'.repeat(121) })));
 });
+
+// ------------------------------------------------------------ Panel: altas y preregistros
+const seedReview = async () => env.withSecurityRulesDisabled(async (ctx) => {
+  const f = ctx.firestore();
+  await setDoc(doc(f, 'admins', C), { since: 1 });
+  await setDoc(doc(f, 'openings', 'O1'), { name: 'Chalaco', status: 'pending' });
+  await setDoc(doc(f, 'preregistrations', 'ana@example.com'), { email: 'ana@example.com', consent: true });
+});
+test('panel: el administrador lee y aprueba altas', async () => {
+  await seedReview();
+  await assertSucceeds(getDoc(doc(db(C), 'openings', 'O1')));
+  await assertSucceeds(updateDoc(doc(db(C), 'openings', 'O1'), { status: 'approved', reviewedAt: serverTimestamp() }));
+});
+test('panel: el administrador marca un preregistro como invitado', async () => {
+  await seedReview();
+  await assertSucceeds(updateDoc(doc(db(C), 'preregistrations', 'ana@example.com'), { status: 'invited', invitedAt: serverTimestamp() }));
+});
+test('ataque: un usuario normal lee preregistros o aprueba altas', async () => {
+  await seedReview();
+  await assertFails(getDoc(doc(db(B), 'preregistrations', 'ana@example.com')));
+  await assertFails(updateDoc(doc(db(B), 'openings', 'O1'), { status: 'approved' }));
+});
+test('ataque: el administrador cambia el nombre de un alta', async () => {
+  await seedReview();
+  await assertFails(updateDoc(doc(db(C), 'openings', 'O1'), { name: 'Otro', status: 'approved' }));
+});

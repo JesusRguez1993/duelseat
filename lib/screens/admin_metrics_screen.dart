@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/admin_charts.dart';
 import '../widgets/common.dart';
+import 'admin_inbox.dart';
 import 'admin_restaurant_screen.dart';
 
 /// Panel de administración: cifras de negocio, usuarios, uso, restaurantes, ingresos y
@@ -52,10 +53,10 @@ List<String> _days(List<Map<String, dynamic>> s, [int last = 30]) =>
 
 class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTickerProviderStateMixin {
   late final Stream<Map<String, dynamic>?> _stream = Db.latestStatsStream();
-  late final TabController _tabs = TabController(length: 6, vsync: this);
+  late final TabController _tabs = TabController(length: 8, vsync: this);
   int _range = 30;
 
-  static const _tabNames = ['Resumen', 'Usuarios', 'Uso', 'Restaurantes', 'Ingresos', 'Datos'];
+  static const _tabNames = ['Resumen', 'Usuarios', 'Uso', 'Restaurantes', 'Ingresos', 'Datos', 'Altas web', 'Prueba'];
 
   @override
   void dispose() {
@@ -102,6 +103,8 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
               _RestaurantsTab(stats: s),
               _page(s, _revenue),
               _DataTab(stats: s),
+              const AdminOpeningsTab(),
+              const AdminSignupsTab(),
             ],
           );
         },
