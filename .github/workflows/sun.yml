@@ -60,6 +60,7 @@ jobs:
       - name: Reunir terrazas y planificar
         id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           ONLY_PROVINCES: ${{ inputs.provinces }}
           FULL: ${{ inputs.full && '1' || '' }}
         run: |

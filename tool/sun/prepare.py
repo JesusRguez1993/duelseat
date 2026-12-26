@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import zipfile
 import sys
 from collections import Counter, defaultdict
 
@@ -404,6 +405,38 @@ ZONES_ONLY = main is None
 CAPITAL_INE = {"08": "08019", "28": "28079", "46": "46250", "41": "41091", "29": "29067",
                "48": "48020", "50": "50297", "03": "03014", "07": "07040", "15": "15030"}
 MANUAL = {}
+
+
+def zip_ine(name):
+    """Municipio (INE) de un zip de edificios del Catastro, por la posición de sus edificios."""
+    try:
+        os.makedirs("inputs/bu", exist_ok=True)
+        path = f"inputs/bu/{name}"
+        subprocess.run(["gh", "release", "download", "sun", "-p", name, "-O", path, "--clobber"],
+                       check=True, capture_output=True)
+        zf = zipfile.ZipFile(path)
+        gml = [n for n in zf.namelist() if n.lower().endswith(".gml")]
+        gml.sort(key=lambda n: ("part" in n.lower(), n))
+        head = zf.open(gml[0]).read(4_000_000).decode("utf-8", "ignore")
+        epsg = re.search(r"EPSG::?(\d{4,5})", head)
+        tr = Transformer.from_crs(f"EPSG:{epsg.group(1) if epsg else 25830}", "EPSG:4326", always_xy=True)
+        votes = Counter()
+        for mm in re.finditer(r"<gml:pos(?:List)?[^>]*>\s*([-\d.]+)\s+([-\d.]+)", head):
+            lon, lat = tr.transform(float(mm.group(1)), float(mm.group(2)))
+            for h in mtree.query(Point(lon, lat), predicate="within"):
+                votes[munis[int(h)]["ine"]] += 1
+            if sum(votes.values()) >= 400:
+                break
+        os.remove(path)
+        if votes:
+            ine, n = votes.most_common(1)[0]
+            rep(f"{name} → municipio {ine} ({n} de {sum(votes.values())} puntos)")
+            return ine
+    except Exception as e:  # noqa: BLE001
+        rep(f"{name}: no se pudo leer ({e})")
+    return None
+
+
 if os.path.exists("inputs/manual_zips.txt"):
     for name in open("inputs/manual_zips.txt").read().split():
         m1 = re.fullmatch(r"A\.ES\.SDGC\.BU\.(\d{2})(\d{3})\.zip", name)
@@ -413,7 +446,13 @@ if os.path.exists("inputs/manual_zips.txt"):
         elif m1 and m1.group(2) == "900" and m1.group(1) in CAPITAL_INE:
             MANUAL[CAPITAL_INE[m1.group(1)]] = name
         elif m1:
-            MANUAL[m1.group(1) + m1.group(2)] = name  # a veces coincide con el INE
+            # El código del Catastro no es el del INE: se averigua el municipio mirando dónde
+            # caen los edificios del fichero (sin tener que renombrarlo a mano).
+            ine = zip_ine(name)
+            if ine:
+                MANUAL[ine] = name
+            else:
+                rep(f"No sé de qué municipio es {name}: se ignora")
     if MANUAL:
         rep(f"Edificios subidos a mano: {', '.join(f'{k} ({v})' for k, v in sorted(MANUAL.items()))}")
 if ZONES_ONLY:
