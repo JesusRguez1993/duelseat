@@ -679,10 +679,11 @@ if (!admin) {
 sec('Limpieza');
 await ok('Borrar la lista compartida (dueña)', () => deleteDoc(D(b3, 'lists', L.id)).then(() => deleteDoc(D(b3, 'invites', L.code))));
 await ok('Borrar todo lo creado por los bots', () => cleanup());
-await ok('No queda nada de los bots', async () => {
+await ok('No queda nada de las pruebas (solo la demostración)', async () => {
   for (const b of bots) {
     const s = await getDocs(mine(b));
-    assert(s.size === 0, `${b.alias} tiene ${s.size} sitios`);
+    const left = s.docs.filter((d) => d.data().demo !== true).length;
+    assert(left === 0, `${b.alias} tiene ${left} sitios de prueba`);
   }
 });
 for (const b of bots) { await signOut(b.auth).catch(() => {}); await terminate(b.db).catch(() => {}); }
