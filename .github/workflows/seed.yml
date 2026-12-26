@@ -48,6 +48,7 @@ jobs:
           SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
         run: |
           printf '%s' "$SA_DEV" > "$RUNNER_TEMP/sa.json"
+          echo "::notice::Cuenta de servicio: $(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['client_email'].split('@')[0])" "$RUNNER_TEMP/sa.json")"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node verify-bots.mjs
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Crear la demostración
