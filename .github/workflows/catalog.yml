@@ -4,11 +4,11 @@ name: Catálogo de restaurantes
 # Reino Unido, Italia y EE. UU.) a partir de Overture Maps
 # (gratis, sin registro) y lo deja como fichero en la release "catalog".
 # Los despliegues lo descargan y lo publican en Firebase Hosting (/catalog/...).
-# No toca Firestore. Se ejecuta el día 3 de enero, abril, julio y octubre, o a mano
-# (los restaurantes cambian despacio; así gasta menos minutos).
+# No toca Firestore. Se ejecuta cada mes (día 28, tras la versión mensual de Overture), o a mano
+# (en Madrid y Barcelona abren sitios cada semana; tarda ~15 min y es gratis: repo público).
 on:
   schedule:
-    - cron: "23 5 3 1,4,7,10 *"
+    - cron: "23 5 28 * *"
   workflow_dispatch:
     inputs:
       release:
