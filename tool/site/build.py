@@ -299,145 +299,92 @@ for slug, t, d, tag, body in GUIDES:
          f'<p style="margin-top:34px"><a class="btn" href="/#apuntarme">Apúntate a la prueba de DuelsEat</a></p></article>')
 
 # ------------------------------------------------------ Para restaurantes
-# Página pensada para quien va a abrir (o acaba de abrir) un restaurante: guía de trámites +
-# formulario para añadirlo gratis. Es la puerta de entrada de las aperturas y de los restaurantes.
-OWNER_FAQ = [
-    ("¿Cuánto cuesta añadir mi restaurante a DuelsEat?",
-     "Nada. Añadir el restaurante es gratis y lo seguirá siendo. Las notas las ponen los clientes y no se pueden comprar."),
-    ("¿Cuándo aparece mi restaurante?",
-     "Revisamos cada alta a mano para evitar fichas falsas. Lo normal es que aparezca en el buscador de DuelsEat en uno o dos días, aunque todavía no hayas abierto: lo marcamos como próxima apertura."),
-    ("¿Necesito licencia para abrir un restaurante en Madrid?",
-     "Depende del local y de las obras. En Madrid muchas actividades se tramitan con una declaración responsable y otras, más complejas, con licencia. Además hay que presentar la declaración responsable de inicio de actividad de restauración en la Comunidad de Madrid y la inscripción en el registro sanitario que corresponda. Lo explicamos paso a paso más arriba."),
-    ("¿Es obligatorio informar de los alérgenos?",
-     "Sí. Los restaurantes deben informar de los 14 alérgenos de declaración obligatoria en cada plato. En España se puede dar la información de palabra, siempre que haya un cartel visible que indique dónde y cómo consultarla y que esté también por escrito."),
-    ("¿Puedo dar de alta el restaurante antes de abrir?",
-     "Sí, y es lo recomendable. Cuanto antes estés en Google, TripAdvisor y DuelsEat, antes te encontrará la gente que busca sitios nuevos. Indica la fecha de apertura prevista y la actualizamos cuando abras."),
-    ("¿Qué datos publicáis de mi restaurante?",
-     "Solo los del local: nombre, dirección, tipo de cocina, web y redes. El email de contacto es para hablar contigo y no se publica."),
+# Puerta de entrada de las aperturas: guía general para abrir un restaurante en España, con un
+# apartado por comunidad autónoma (desplegable) y páginas propias para las que tienen datos
+# comprobados. Todas llevan el formulario para añadir el restaurante gratis.
+# Comunidades autónomas para "Abrir un restaurante". Cada una tiene un resumen (desplegable en
+# la página general) y, las que tienen datos propios comprobados, una página propia.
+# Solo afirmamos lo que está en fuentes oficiales enlazadas; el resto remite a la sede oficial.
+REGIONS = [
+    {"slug": "madrid", "name": "Comunidad de Madrid", "short": "Madrid", "page": True,
+     "cities": "Madrid, Alcalá de Henares, Móstoles, Getafe o Alcobendas",
+     "local": "En la ciudad de Madrid el control del local lo lleva la Agencia de Actividades. Según la actividad y las obras, puede no hacer falta comunicar nada, bastar una declaración responsable o requerir una licencia.",
+     "local_link": ("Decálogo de licencias y declaraciones responsables (Ayuntamiento de Madrid)", "https://www.madrid.es/UnidadesDescentralizadas/AgenciaActividades/Ficheros/DecalogoGeneral_OLDRUAM.pdf"),
+     "tourism": "Los establecimientos de restauración presentan una declaración responsable de inicio de actividad ante la Comunidad de Madrid, en su sede electrónica. No tiene tasas.",
+     "tourism_link": ("Inicio de actividad de establecimientos de restauración", "https://sede.comunidad.madrid/comunicaciones-declaraciones/inicio-actividad-restauracion"),
+     "health": "Los bares y restaurantes se inscriben en el Registro de Empresas Alimentarias de Comercio al por Menor de la Comunidad de Madrid, creado en 2026 (Decreto 26/2026). Los que deban estar en el registro nacional (RGSEAA) siguen inscribiéndose en él.",
+     "health_link": ("Registros de empresas alimentarias (Comunidad de Madrid)", "https://www.comunidad.madrid/node/73681")},
+    {"slug": "cataluna", "name": "Cataluña", "short": "Cataluña", "page": True,
+     "cities": "Barcelona, L'Hospitalet, Badalona, Terrassa, Sabadell, Girona, Tarragona o Lleida",
+     "local": "La apertura se tramita en el ayuntamiento. Para establecimientos con proyecto técnico existe la comunicación previa de inicio de actividad (trámite FUE municipal), que se presenta a través de la Generalitat o del propio ayuntamiento.",
+     "local_link": ("Comunicació prèvia d'obertura (Generalitat de Catalunya)", "https://tramits.gencat.cat/es/tramits/tramits-temes/Comunicacio-previa-dobertura-00001"),
+     "tourism": "",
+     "tourism_link": None,
+     "health": "Las industrias alimentarias se inscriben en el Registre Sanitari d'Indústries i Productes Alimentaris de Catalunya (RSIPAC). Los restaurantes, como establecimientos minoristas, se inscriben en el registro municipal que corresponda; en Barcelona, en el Registre d'Establiments Minoristes d'Alimentació (REMAB).",
+     "health_link": ("Criterios de registro sanitario (Salut Pública, Generalitat)", "https://salutpublica.gencat.cat/web/shared/OVT/Departaments/SLT/Documents/Formularis_pdf/SAL011_RSIPAC-Criteris-per-al-registre-de-les-empreses-que-comercialitzin-aliments-per-Internet.pdf")},
+    {"slug": "andalucia", "name": "Andalucía", "short": "Andalucía", "page": True,
+     "cities": "Sevilla, Málaga, Córdoba, Granada, Almería, Cádiz, Huelva, Jaén, Marbella o Jerez",
+     "local": "El local se tramita en el ayuntamiento, que según la actividad pedirá declaración responsable o licencia.",
+     "local_link": None,
+     "tourism": "Los establecimientos de restauración turística deben figurar en el Registro de Turismo de Andalucía (RTA). La inscripción se hace con una declaración responsable ante la Consejería de Turismo, y presentarla basta para entender cumplido el deber de inscripción y empezar la actividad.",
+     "tourism_link": ("Registro de Turismo de Andalucía: cómo presentar la declaración responsable", "https://www.juntadeandalucia.es/sites/default/files/inline-files/2024/03/Gu%C3%ADa%20de%20presentaci%C3%B3n%20con%20certificado.pdf"),
+     "health": "Bares y restaurantes se censan en el Registro Sanitario de Empresas y Establecimientos Alimentarios de Andalucía, que gestionan los distritos sanitarios.",
+     "health_link": ("Aspectos relevantes de la normativa de registro (Junta de Andalucía)", "https://cdn.juntadeandalucia.es/export/drupaljda/salud_5aeb2cc711fd2_aspectos_relevantes_normativa.pdf")},
+    {"slug": "comunidad-valenciana", "name": "Comunitat Valenciana", "short": "Comunitat Valenciana", "page": True,
+     "cities": "València, Alicante, Elche, Castellón, Benidorm, Torrevieja o Gandia",
+     "local": "El local se tramita en el ayuntamiento con declaración responsable o licencia, según la actividad y las obras.",
+     "local_link": None,
+     "tourism": "La inscripción de los restaurantes en el Registro de Turismo de la Comunitat Valenciana es voluntaria y se hace por declaración responsable, solo por vía electrónica.",
+     "tourism_link": None,
+     "health": "Los establecimientos alimentarios menores, como la mayoría de bares y restaurantes, se inscriben en el Registro Sanitario de Establecimientos Alimentarios Menores (REM), regulado por el Decreto 13/2025. Los demás, en el registro nacional (RGSEAA).",
+     "health_link": ("Certificados de RGSEAA y REM (Generalitat Valenciana)", "https://www.gva.es/pdf/PR14039_es_amp.pdf")},
+    {"slug": "baleares", "name": "Illes Balears", "short": "Baleares", "page": True,
+     "cities": "Palma, Ibiza, Manacor, Calvià, Maó, Ciutadella o Santa Eulària",
+     "local": "El local se tramita en el ayuntamiento, según la ley balear de actividades.",
+     "local_link": None,
+     "tourism": "La restauración es actividad turística en Baleares: antes de empezar hay que presentar la declaración responsable de inicio de actividad turística (DRIAT), y el restaurante queda inscrito en el registro insular de empresas y establecimientos turísticos.",
+     "tourism_link": None,
+     "health": "Las empresas alimentarias presentan una declaración responsable de inicio de actividad para inscribirse en el Registro de Empresas, Establecimientos y Productos del Sector Alimentario de las Illes Balears (Decreto 99/2012).",
+     "health_link": ("Modelo de declaración responsable del registro alimentario balear", "https://www.caib.es/seucaib/ca/arxiuServlet?id=6425202")},
+    {"slug": "canarias", "name": "Canarias", "short": "Canarias", "page": True,
+     "cities": "Las Palmas de Gran Canaria, Santa Cruz de Tenerife, San Bartolomé de Tirajana, Adeje o Arrecife",
+     "local": "El local se tramita en el ayuntamiento, según la normativa canaria de actividades clasificadas.",
+     "local_link": None,
+     "tourism": "En Canarias la restauración es una actividad turística regulada por el Decreto 90/2010, que fija los tipos de establecimiento y el inicio de la actividad mediante declaración responsable.",
+     "tourism_link": None,
+     "health": "Las empresas alimentarias se inscriben en el Registro de Empresas Alimentarias de Canarias, creado en 2021, mediante comunicación previa o autorización sanitaria según la actividad.",
+     "health_link": None},
+    {"slug": "pais-vasco", "name": "País Vasco / Euskadi", "short": "País Vasco", "page": True,
+     "cities": "Bilbao, Donostia / San Sebastián, Vitoria-Gasteiz, Getxo o Barakaldo",
+     "local": "El local se tramita en el ayuntamiento con comunicación previa o licencia de actividad.",
+     "local_link": None,
+     "tourism": "",
+     "tourism_link": None,
+     "health": "Todos los establecimientos alimentarios de Euskadi deben inscribirse en el Registro de Establecimientos Alimentarios de la Comunidad Autónoma Vasca (REACAV). En comedores y cocinas de platos preparados no industriales, la comunicación al Departamento de Salud supone la inscripción.",
+     "health_link": ("Registro de establecimientos alimentarios (Euskadi)", "https://www.euskadi.eus/registro/registro-de-establecimientos-alimentarios/web01-tramite/es/")},
+    {"slug": "", "name": "Castilla-La Mancha", "short": "Castilla-La Mancha", "page": False,
+     "health": "El Decreto 56/2021 regula el Registro Sanitario de Empresas y Establecimientos Alimentarios de Castilla-La Mancha (RSEA-CLM), con procedimientos de comunicación previa y autorización.",
+     "site": "https://www.castillalamancha.es"},
+    {"slug": "", "name": "Castilla y León", "short": "Castilla y León", "page": False,
+     "health": "Las empresas alimentarias se inscriben a través de la Junta, que tramita también la inscripción en el registro nacional cuando corresponde.",
+     "site": "https://www.saludcastillayleon.es"},
+    {"slug": "", "name": "Galicia", "short": "Galicia", "page": False,
+     "health": "Las empresas que no van al registro nacional se inscriben en el Registro Gallego Sanitario de Empresas y Establecimientos Alimentarios (REGASA).",
+     "site": "https://sede.xunta.gal"},
+    {"slug": "", "name": "Región de Murcia", "short": "Murcia", "page": False,
+     "health": "La Región está regulando su registro autonómico de establecimientos y empresas alimentarias, complementario del registro nacional. Consulta en la Consejería de Salud el procedimiento vigente.",
+     "site": "https://www.carm.es"},
+    {"slug": "", "name": "Extremadura", "short": "Extremadura", "page": False,
+     "health": "La Junta tramita la inscripción en el registro sanitario de empresas alimentarias.",
+     "site": "https://www.juntaex.es"},
+    {"slug": "", "name": "Aragón", "short": "Aragón", "page": False, "health": "", "site": "https://www.aragon.es"},
+    {"slug": "", "name": "Principado de Asturias", "short": "Asturias", "page": False, "health": "", "site": "https://sede.asturias.es"},
+    {"slug": "", "name": "Cantabria", "short": "Cantabria", "page": False, "health": "", "site": "https://sede.cantabria.es"},
+    {"slug": "", "name": "Comunidad Foral de Navarra", "short": "Navarra", "page": False, "health": "", "site": "https://www.navarra.es"},
+    {"slug": "", "name": "La Rioja", "short": "La Rioja", "page": False, "health": "", "site": "https://www.larioja.org"},
+    {"slug": "", "name": "Ceuta", "short": "Ceuta", "page": False, "health": "", "site": "https://www.ceuta.es"},
+    {"slug": "", "name": "Melilla", "short": "Melilla", "page": False, "health": "", "site": "https://www.melilla.es"},
 ]
-
-OWNERS_HTML = """
-<section class="hero owners"><div class="wrap" style="grid-template-columns:1fr">
-  <div>
-    <span class="eyebrow">Para restaurantes · gratis</span>
-    <h1>Cómo abrir un restaurante <em>y que te encuentren desde el primer día</em></h1>
-    <p class="lead">La guía de trámites para abrir un restaurante en España (con el caso de Madrid paso a paso) y la forma más rápida de que los clientes te descubran: añádelo gratis a DuelsEat, incluso antes de abrir.</p>
-    <a class="btn peach" href="#anadir">Añadir mi restaurante gratis</a>
-  </div>
-</div></section>
-
-<article class="doc">
-<p class="meta">Equipo de DuelsEat · actualizado el {today}</p>
-
-<div class="toc"><strong>En esta guía</strong><ol>
-  <li><a href="#antes">Antes de firmar el local</a></li>
-  <li><a href="#altas">Empresa, Hacienda y Seguridad Social</a></li>
-  <li><a href="#licencia">Licencia o declaración responsable del local</a></li>
-  <li><a href="#madrid">Inicio de actividad en la Comunidad de Madrid</a></li>
-  <li><a href="#sanitario">Registro sanitario, higiene y alérgenos</a></li>
-  <li><a href="#terraza">Terraza</a></li>
-  <li><a href="#checklist">Lista de comprobación</a></li>
-  <li><a href="#darte-a-conocer">Cómo darte a conocer antes de abrir</a></li>
-  <li><a href="#anadir">Añade tu restaurante a DuelsEat</a></li>
-</ol></div>
-
-<h2 id="antes">1. Antes de firmar el local</h2>
-<p>El error más caro al abrir un restaurante es firmar un alquiler en un local donde no se puede ejercer la actividad, o donde adaptarlo cuesta más de lo previsto. Antes de firmar, comprueba con el ayuntamiento o con un técnico:</p>
-<ul class="check">
-  <li>Que el planeamiento urbanístico permite el uso de restauración en ese local y en esa calle.</li>
-  <li>Qué tipo de trámite necesitarás: en Madrid, según la actividad y las obras, puede no hacer falta comunicar nada, bastar una declaración responsable o requerir una licencia.</li>
-  <li>Si el local cumple ya lo básico: salida de humos, ventilación, accesibilidad, aseos, aislamiento acústico y protección contra incendios.</li>
-  <li>Si hay licencia anterior de la misma actividad: un cambio de titularidad suele ser más sencillo que una actividad nueva.</li>
-</ul>
-<p class="note">Referencia: <a href="https://www.madrid.es/UnidadesDescentralizadas/AgenciaActividades/Ficheros/DecalogoGeneral_OLDRUAM.pdf" rel="nofollow">Ayuntamiento de Madrid, decálogo de la ordenanza de licencias y declaraciones responsables</a>.</p>
-
-<h2 id="altas">2. Empresa, Hacienda y Seguridad Social</h2>
-<p>Como cualquier negocio, necesitas elegir la forma jurídica (autónomo o sociedad), darte de alta en Hacienda en el censo de empresarios y en la Seguridad Social, y contratar un seguro de responsabilidad civil. Si vas a tener personal, también hay que darlo de alta antes de que empiece a trabajar. Una gestoría puede llevar todo esto en pocos días.</p>
-
-<h2 id="licencia">3. Licencia o declaración responsable del local</h2>
-<p>El control del local lo hace el ayuntamiento. En la ciudad de Madrid se encarga la Agencia de Actividades, y la mayoría de restaurantes se tramitan con una <strong>declaración responsable</strong>: presentas la documentación técnica firmada y puedes empezar, y el ayuntamiento comprueba después. Las actuaciones más complejas o delicadas requieren una <strong>licencia</strong> previa. En otras ciudades el sistema es parecido, pero cada ayuntamiento tiene su ordenanza: consulta la de tu municipio.</p>
-<div class="callout"><strong>Consejo:</strong> si tienes que hacer obras, el proyecto técnico debe recoger desde el principio la actividad de restaurante (cocina, extracción de humos, aforo). Así no tendrás que modificarlo después.</div>
-
-<h2 id="madrid">4. Inicio de actividad en la Comunidad de Madrid</h2>
-<p>Además del trámite municipal, en la Comunidad de Madrid los establecimientos de restauración presentan una <strong>declaración responsable de inicio de actividad</strong> ante la Comunidad. Se hace en la sede electrónica y no tiene tasas.</p>
-<p class="note">Trámite oficial: <a href="https://sede.comunidad.madrid/comunicaciones-declaraciones/inicio-actividad-restauracion" rel="nofollow">Inicio de actividad de establecimientos de restauración (Comunidad de Madrid)</a>. En otras comunidades autónomas existe un trámite equivalente en su sede de turismo.</p>
-
-<h2 id="sanitario">5. Registro sanitario, higiene y alérgenos</h2>
-<p>Todo negocio que elabora o sirve comida debe estar inscrito en un registro sanitario. Según la actividad, es el <strong>Registro General Sanitario de Empresas Alimentarias y Alimentos</strong> (RGSEAA, regulado por el Real Decreto 191/2011) o un registro autonómico. En la Comunidad de Madrid, los bares y restaurantes de venta directa al consumidor se inscriben en el nuevo <strong>Registro de Empresas Alimentarias de Comercio al por Menor</strong>, creado en 2026.</p>
-<p>Además necesitas:</p>
-<ul class="check">
-  <li>Un sistema de autocontrol de higiene basado en el análisis de peligros (APPCC) adaptado al tamaño del local.</li>
-  <li>Formación en higiene alimentaria para el personal que manipula alimentos.</li>
-  <li>Información de alérgenos: hay que informar de los 14 alérgenos de declaración obligatoria en cada plato. En España se puede dar de palabra, pero con un cartel visible que indique cómo consultarla y con la información también por escrito.</li>
-  <li>Hojas de reclamaciones a disposición de los clientes y el cartel que lo anuncia.</li>
-</ul>
-<p class="note">Referencias: <a href="https://aesan.gob.es/fr/registro-sanitario" rel="nofollow">AESAN, Registro General Sanitario</a> · <a href="https://www.comunidad.madrid/node/73681" rel="nofollow">Comunidad de Madrid, registros de empresas alimentarias</a> · <a href="https://www.boe.es/eli/es/rd/2015/02/27/126/con" rel="nofollow">Real Decreto 126/2015, información alimentaria y alérgenos</a>.</p>
-
-<h2 id="terraza">6. Terraza</h2>
-<p>La terraza en la vía pública se autoriza aparte de la actividad del local, con su propia solicitud ante el ayuntamiento, y suele tener condiciones de horario, superficie y mobiliario. Si la terraza es importante para tu negocio, pídela con tiempo. Y un detalle que tus clientes valoran: en DuelsEat calculamos a qué horas le da el sol a cada terraza.</p>
-
-<h2 id="checklist">7. Lista de comprobación</h2>
-<table class="doc">
-  <tr><th>Trámite</th><th>Dónde</th><th>Cuándo</th></tr>
-  <tr><td>Comprobar que el local admite restauración</td><td>Ayuntamiento / técnico</td><td>Antes de firmar</td></tr>
-  <tr><td>Forma jurídica, alta en Hacienda y Seguridad Social</td><td>Agencia Tributaria y Seguridad Social</td><td>Antes de empezar</td></tr>
-  <tr><td>Seguro de responsabilidad civil</td><td>Aseguradora</td><td>Antes de abrir</td></tr>
-  <tr><td>Declaración responsable o licencia del local</td><td>Ayuntamiento</td><td>Antes de obras y apertura</td></tr>
-  <tr><td>Inicio de actividad de restauración</td><td>Comunidad autónoma</td><td>Al abrir</td></tr>
-  <tr><td>Registro sanitario</td><td>Comunidad autónoma (sanidad)</td><td>Antes de abrir</td></tr>
-  <tr><td>APPCC, formación en higiene, alérgenos</td><td>El propio negocio</td><td>Antes de abrir</td></tr>
-  <tr><td>Terraza</td><td>Ayuntamiento</td><td>Con tiempo, aparte</td></tr>
-  <tr><td>Google, TripAdvisor y DuelsEat</td><td>En internet</td><td>Antes de abrir</td></tr>
-</table>
-<p class="note">Esta guía es orientativa y no sustituye el asesoramiento de un profesional. Los requisitos cambian según el municipio, la comunidad autónoma y el tipo de local.</p>
-
-<h2 id="darte-a-conocer">8. Cómo darte a conocer antes de abrir</h2>
-<p>Los primeros meses deciden mucho. Quien busca sitios nuevos mira el móvil, y los directorios grandes pueden tardar semanas en mostrarte. Lo que mejor funciona:</p>
-<ol>
-  <li><strong>Perfil de empresa en Google</strong>, con la fecha de apertura, fotos y horario.</li>
-  <li><strong>TripAdvisor</strong>: el alta de un restaurante nuevo puede tardar varias semanas en aprobarse, así que conviene pedirla pronto.</li>
-  <li><strong>DuelsEat</strong>: lo añadimos en uno o dos días, aunque aún no hayas abierto, y lo mostramos como apertura a la gente que busca sitios nuevos cerca.</li>
-  <li><strong>Redes sociales</strong> con el proceso de apertura: la obra, la carta, el equipo.</li>
-  <li><strong>Una inauguración con vecinos y gente del barrio</strong>: las primeras notas y recomendaciones llegan de ahí.</li>
-</ol>
-</article>
-
-<section id="anadir"><div class="wrap">
-  <div class="signup owners">
-    <div>
-      <h2>Añade tu restaurante a DuelsEat</h2>
-      <p>Gratis, en un minuto. Lo revisamos a mano y aparecerá en el buscador como apertura, para que la gente de tu zona lo descubra y lo guarde en su lista de "Quiero ir". Te escribiremos solo para confirmar los datos.</p>
-    </div>
-    <form class="pre" id="open" novalidate>
-      <input name="name" placeholder="Nombre del restaurante" required maxlength="120" autocomplete="organization">
-      <input name="address" placeholder="Dirección (calle y número)" required maxlength="200" autocomplete="street-address">
-      <div class="two">
-        <input name="city" placeholder="Ciudad" required maxlength="60" autocomplete="address-level2">
-        <input name="cuisine" placeholder="Tipo de cocina" maxlength="60">
-      </div>
-      <div class="two">
-        <label style="color:rgba(255,255,255,.85);font-size:14px">Fecha de apertura<input type="date" name="opening" style="margin-top:6px"></label>
-        <select name="role" aria-label="Tu relación con el restaurante" style="align-self:end">
-          <option value="">¿Quién eres?</option><option value="owner">Dueño o socio</option>
-          <option value="staff">Trabajo allí</option><option value="agency">Agencia o gestoría</option><option value="fan">Soy cliente</option>
-        </select>
-      </div>
-      <input name="web" placeholder="Web o Instagram" maxlength="200" inputmode="url">
-      <input type="email" name="email" placeholder="Email de contacto (no se publica)" required maxlength="120" autocomplete="email">
-      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <label class="chk"><input type="checkbox" name="ok" required> <span>Acepto que DuelsEat publique los datos del local y me escriba para confirmarlos, según la <a href="/privacidad.html">política de privacidad</a>.</span></label>
-      <button class="btn peach" type="submit">Añadir restaurante</button>
-      <div class="msg" id="omsg" role="status"></div>
-    </form>
-  </div>
-</div></section>
-
-<section class="alt"><div class="wrap">
-  <h2>Preguntas frecuentes</h2>
-  {faq}
-</div></section>
-<script type="module" src="/openings.js"></script>
-"""
 
 OPENINGS_JS = r"""import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -472,26 +419,253 @@ f.addEventListener("submit", async (e) => {
 });
 """
 
+OWNER_FAQ = [
+    ("¿Cuánto cuesta añadir mi restaurante a DuelsEat?",
+     "Nada. Añadir el restaurante es gratis y lo seguirá siendo. Las notas las ponen los clientes y no se pueden comprar."),
+    ("¿Cuándo aparece mi restaurante?",
+     "Revisamos cada alta a mano para evitar fichas falsas. Lo normal es que aparezca en el buscador de DuelsEat en uno o dos días, aunque todavía no hayas abierto."),
+    ("¿Necesito licencia para abrir un restaurante?",
+     "Depende del municipio, del local y de las obras. Muchos ayuntamientos tramitan los restaurantes con una declaración responsable o una comunicación previa, y reservan la licencia para los casos más complejos. Además, cada comunidad autónoma tiene su registro sanitario y, en varias, un trámite turístico. Lo resumimos por comunidad en esta página."),
+    ("¿Es obligatorio informar de los alérgenos?",
+     "Sí. Los restaurantes deben informar de los 14 alérgenos de declaración obligatoria en cada plato. En España se puede dar la información de palabra, siempre que haya un cartel visible que indique dónde y cómo consultarla y que esté también por escrito."),
+    ("¿Puedo dar de alta el restaurante antes de abrir?",
+     "Sí, y es lo recomendable. Cuanto antes estés en Google, TripAdvisor y DuelsEat, antes te encontrará la gente que busca sitios nuevos. Indica la fecha de apertura prevista."),
+    ("¿Qué datos publicáis de mi restaurante?",
+     "Solo los del local: nombre, dirección, tipo de cocina, web y redes. El email de contacto es para hablar contigo y no se publica."),
+]
+
+FORM_HTML = """
+<section id="anadir"><div class="wrap">
+  <div class="signup owners">
+    <div>
+      <h2>Añade tu restaurante a DuelsEat</h2>
+      <p>Gratis, en un minuto. Lo revisamos a mano y aparecerá en el buscador como apertura, para que la gente de tu zona lo descubra y lo guarde en su lista de "Quiero ir". Te escribiremos solo para confirmar los datos.</p>
+    </div>
+    <form class="pre" id="open" novalidate>
+      <input name="name" placeholder="Nombre del restaurante" required maxlength="120" autocomplete="organization">
+      <input name="address" placeholder="Dirección (calle y número)" required maxlength="200" autocomplete="street-address">
+      <div class="two">
+        <input name="city" placeholder="Ciudad" required maxlength="60" autocomplete="address-level2" value="{city}">
+        <input name="cuisine" placeholder="Tipo de cocina" maxlength="60">
+      </div>
+      <div class="two">
+        <label style="color:rgba(255,255,255,.85);font-size:14px">Fecha de apertura<input type="date" name="opening" style="margin-top:6px"></label>
+        <select name="role" aria-label="Tu relación con el restaurante" style="align-self:end">
+          <option value="">¿Quién eres?</option><option value="owner">Dueño o socio</option>
+          <option value="staff">Trabajo allí</option><option value="agency">Agencia o gestoría</option><option value="fan">Soy cliente</option>
+        </select>
+      </div>
+      <input name="web" placeholder="Web o Instagram" maxlength="200" inputmode="url">
+      <input type="email" name="email" placeholder="Email de contacto (no se publica)" required maxlength="120" autocomplete="email">
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="chk"><input type="checkbox" name="ok" required> <span>Acepto que DuelsEat publique los datos del local y me escriba para confirmarlos, según la <a href="/privacidad.html">política de privacidad</a>.</span></label>
+      <button class="btn peach" type="submit">Añadir restaurante</button>
+      <div class="msg" id="omsg" role="status"></div>
+    </form>
+  </div>
+</div></section>
+<script type="module" src="/openings.js"></script>
+"""
+
+COMMON_HYGIENE = """
+<ul class="check">
+  <li>Un sistema de autocontrol de higiene basado en el análisis de peligros (APPCC) adaptado al tamaño del local.</li>
+  <li>Formación en higiene alimentaria para el personal que manipula alimentos.</li>
+  <li>Información de alérgenos: hay que informar de los 14 alérgenos de declaración obligatoria en cada plato. En España se puede dar de palabra, con un cartel visible que indique cómo consultarla y la información también por escrito (<a href="https://www.boe.es/eli/es/rd/2015/02/27/126/con" rel="nofollow">Real Decreto 126/2015</a>).</li>
+  <li>Hojas de reclamaciones a disposición de los clientes y el cartel que lo anuncia.</li>
+</ul>"""
+
+PROMOTE = """
+<h2 id="darte-a-conocer">Cómo darte a conocer antes de abrir</h2>
+<p>Los primeros meses deciden mucho. Quien busca sitios nuevos mira el móvil, y los directorios grandes pueden tardar semanas en mostrarte. Lo que mejor funciona:</p>
+<ol>
+  <li><strong>Perfil de empresa en Google</strong>, con la fecha de apertura, fotos y horario.</li>
+  <li><strong>TripAdvisor</strong>: el alta de un restaurante nuevo puede tardar varias semanas en aprobarse, así que conviene pedirla pronto.</li>
+  <li><strong>DuelsEat</strong>: lo añadimos en uno o dos días, aunque aún no hayas abierto, y lo mostramos como apertura a quien busca sitios nuevos cerca.</li>
+  <li><strong>Redes sociales</strong> con el proceso de apertura: la obra, la carta, el equipo.</li>
+  <li><strong>Una inauguración con vecinos y gente del barrio</strong>: las primeras notas y recomendaciones llegan de ahí.</li>
+</ol>"""
+
+
+def link(t):
+    return f' <span class="note">Más información: <a href="{t[1]}" rel="nofollow">{html.escape(t[0])}</a>.</span>' if t else ""
+
+
+def region_summary(r):
+    parts = []
+    if r.get("local"): parts.append(f"<p><strong>Ayuntamiento.</strong> {r['local']}</p>")
+    if r.get("tourism"): parts.append(f"<p><strong>Turismo.</strong> {r['tourism']}</p>")
+    if r.get("health"): parts.append(f"<p><strong>Registro sanitario.</strong> {r['health']}</p>")
+    if not parts:
+        parts.append("<p>Se siguen los pasos generales de esta guía: trámite del local en el ayuntamiento e inscripción en el registro sanitario que indique la consejería de sanidad de la comunidad.</p>")
+    if r.get("page"):
+        parts.append(f'<p><a href="/abrir-un-restaurante/{r["slug"]}/">Guía completa para abrir un restaurante en {html.escape(r["short"])} →</a></p>')
+    elif r.get("site"):
+        parts.append(f'<p class="note">Sede oficial: <a href="{r["site"]}" rel="nofollow">{r["site"].split("//")[1]}</a></p>')
+    return f"<details><summary>{html.escape(r['name'])}</summary>{''.join(parts)}</details>"
+
+
+OWNERS_HTML = """
+<section class="hero owners"><div class="wrap" style="grid-template-columns:1fr">
+  <div>
+    <span class="eyebrow">Para restaurantes · gratis</span>
+    <h1>Cómo abrir un restaurante <em>y que te encuentren desde el primer día</em></h1>
+    <p class="lead">Los trámites para abrir un restaurante en España, resumidos para cada comunidad autónoma, y la forma más rápida de que los clientes te descubran: añádelo gratis a DuelsEat, incluso antes de abrir.</p>
+    <a class="btn peach" href="#anadir">Añadir mi restaurante gratis</a>
+  </div>
+</div></section>
+
+<article class="doc">
+<p class="meta">Equipo de DuelsEat · actualizado el {today}</p>
+
+<div class="toc"><strong>En esta guía</strong><ol>
+  <li><a href="#antes">Antes de firmar el local</a></li>
+  <li><a href="#altas">Empresa, Hacienda y Seguridad Social</a></li>
+  <li><a href="#licencia">El local: licencia, declaración responsable o comunicación previa</a></li>
+  <li><a href="#turismo">Trámite turístico de tu comunidad</a></li>
+  <li><a href="#sanitario">Registro sanitario, higiene y alérgenos</a></li>
+  <li><a href="#terraza">Terraza</a></li>
+  <li><a href="#comunidades">Qué cambia en cada comunidad autónoma</a></li>
+  <li><a href="#checklist">Lista de comprobación</a></li>
+  <li><a href="#darte-a-conocer">Cómo darte a conocer antes de abrir</a></li>
+  <li><a href="#anadir">Añade tu restaurante a DuelsEat</a></li>
+</ol></div>
+
+<h2 id="antes">1. Antes de firmar el local</h2>
+<p>El error más caro al abrir un restaurante es firmar un alquiler en un local donde no se puede ejercer la actividad, o donde adaptarlo cuesta más de lo previsto. Antes de firmar, comprueba con el ayuntamiento o con un técnico:</p>
+<ul class="check">
+  <li>Que el planeamiento urbanístico permite el uso de restauración en ese local y en esa calle.</li>
+  <li>Qué trámite pedirá el ayuntamiento: según el municipio, la actividad y las obras, puede bastar una declaración responsable o una comunicación previa, o hacer falta una licencia.</li>
+  <li>Si el local cumple ya lo básico: salida de humos, ventilación, accesibilidad, aseos, aislamiento acústico y protección contra incendios.</li>
+  <li>Si hay licencia anterior de la misma actividad: un cambio de titularidad suele ser más sencillo que una actividad nueva.</li>
+</ul>
+
+<h2 id="altas">2. Empresa, Hacienda y Seguridad Social</h2>
+<p>Como cualquier negocio, necesitas elegir la forma jurídica (autónomo o sociedad), darte de alta en Hacienda en el censo de empresarios y en la Seguridad Social, y contratar un seguro de responsabilidad civil. Si vas a tener personal, también hay que darlo de alta antes de que empiece a trabajar. Una gestoría puede llevar todo esto en pocos días.</p>
+
+<h2 id="licencia">3. El local: licencia, declaración responsable o comunicación previa</h2>
+<p>El control del local lo hace el ayuntamiento, con su propia ordenanza. En la mayoría de grandes ciudades, un restaurante se tramita con una <strong>declaración responsable</strong> o una <strong>comunicación previa</strong>: presentas la documentación técnica firmada y puedes empezar, y el ayuntamiento comprueba después. Las actuaciones más complejas requieren una <strong>licencia</strong> previa. Más abajo tienes lo que cambia en cada comunidad.</p>
+<div class="callout"><strong>Consejo:</strong> si tienes que hacer obras, el proyecto técnico debe recoger desde el principio la actividad de restaurante (cocina, extracción de humos, aforo). Así no tendrás que modificarlo después.</div>
+
+<h2 id="turismo">4. Trámite turístico de tu comunidad</h2>
+<p>En varias comunidades la restauración es una actividad turística y hay que comunicar el inicio de actividad a la consejería de turismo, normalmente con una declaración responsable. Es el caso, por ejemplo, de la Comunidad de Madrid, Andalucía, Baleares y Canarias; en la Comunitat Valenciana la inscripción turística de los restaurantes es voluntaria.</p>
+
+<h2 id="sanitario">5. Registro sanitario, higiene y alérgenos</h2>
+<p>Todo negocio que elabora o sirve comida debe estar inscrito en un registro sanitario. Según la actividad, es el <strong>Registro General Sanitario de Empresas Alimentarias y Alimentos</strong> (RGSEAA, regulado por el Real Decreto 191/2011 y gestionado por la <a href="https://aesan.gob.es/fr/registro-sanitario" rel="nofollow">AESAN</a>) o el registro de tu comunidad autónoma, que es donde van la mayoría de bares y restaurantes. Además necesitas:</p>
+{hygiene}
+
+<h2 id="terraza">6. Terraza</h2>
+<p>La terraza en la vía pública se autoriza aparte de la actividad del local, con su propia solicitud ante el ayuntamiento, y suele tener condiciones de horario, superficie y mobiliario. Si la terraza es importante para tu negocio, pídela con tiempo. Y un detalle que tus clientes valoran: en DuelsEat calculamos a qué horas le da el sol a cada terraza.</p>
+
+<h2 id="comunidades">7. Qué cambia en cada comunidad autónoma</h2>
+<p>Pulsa en tu comunidad para ver sus trámites propios. Las que tienen guía completa llevan el enlace al final.</p>
+{regions}
+
+<h2 id="checklist">8. Lista de comprobación</h2>
+<table class="doc">
+  <tr><th>Trámite</th><th>Dónde</th><th>Cuándo</th></tr>
+  <tr><td>Comprobar que el local admite restauración</td><td>Ayuntamiento / técnico</td><td>Antes de firmar</td></tr>
+  <tr><td>Forma jurídica, alta en Hacienda y Seguridad Social</td><td>Agencia Tributaria y Seguridad Social</td><td>Antes de empezar</td></tr>
+  <tr><td>Seguro de responsabilidad civil</td><td>Aseguradora</td><td>Antes de abrir</td></tr>
+  <tr><td>Declaración responsable, comunicación o licencia del local</td><td>Ayuntamiento</td><td>Antes de obras y apertura</td></tr>
+  <tr><td>Inicio de actividad turística (si tu comunidad lo pide)</td><td>Consejería de turismo</td><td>Al abrir</td></tr>
+  <tr><td>Registro sanitario</td><td>Consejería de sanidad</td><td>Antes de abrir</td></tr>
+  <tr><td>APPCC, formación en higiene, alérgenos</td><td>El propio negocio</td><td>Antes de abrir</td></tr>
+  <tr><td>Terraza</td><td>Ayuntamiento</td><td>Con tiempo, aparte</td></tr>
+  <tr><td>Google, TripAdvisor y DuelsEat</td><td>En internet</td><td>Antes de abrir</td></tr>
+</table>
+<p class="note">Esta guía es orientativa y no sustituye el asesoramiento de un profesional. Los requisitos cambian según el municipio, la comunidad autónoma y el tipo de local.</p>
+{promote}
+</article>
+{form}
+<section class="alt"><div class="wrap">
+  <h2>Preguntas frecuentes</h2>
+  {faq}
+</div></section>
+"""
+
+REGION_HTML = """
+<section class="hero owners"><div class="wrap" style="grid-template-columns:1fr">
+  <div>
+    <span class="eyebrow"><a href="/abrir-un-restaurante/" style="color:inherit">Abrir un restaurante</a> · {short}</span>
+    <h1>Cómo abrir un restaurante en {short}</h1>
+    <p class="lead">Los trámites para abrir un bar o restaurante en {name}, paso a paso, con los enlaces oficiales. Y cuando lo tengas, añádelo gratis a DuelsEat para que te descubran desde el primer día.</p>
+    <a class="btn peach" href="#anadir">Añadir mi restaurante gratis</a>
+  </div>
+</div></section>
+<article class="doc">
+<p class="meta">Equipo de DuelsEat · actualizado el {today} · Válido para {cities} y el resto de municipios de {name}.</p>
+<h2>1. Antes de firmar el local</h2>
+<p>Comprueba con el ayuntamiento o con un técnico que el planeamiento permite la restauración en ese local, qué trámite te pedirán y si el local ya cumple lo básico (salida de humos, ventilación, accesibilidad, aislamiento acústico, incendios). Un cambio de titularidad de un restaurante anterior suele ser más sencillo que una actividad nueva.</p>
+<h2>2. Empresa, Hacienda y Seguridad Social</h2>
+<p>Forma jurídica, alta en el censo de Hacienda y en la Seguridad Social, alta del personal antes de que empiece a trabajar y seguro de responsabilidad civil.</p>
+<h2>3. El local en el ayuntamiento</h2>
+<p>{local}{local_link}</p>
+{tourism_block}
+<h2>{n_health}. Registro sanitario</h2>
+<p>{health}{health_link}</p>
+<h2>{n_hyg}. Higiene y alérgenos</h2>
+{hygiene}
+<h2>{n_ter}. Terraza</h2>
+<p>La terraza en la vía pública se pide aparte al ayuntamiento, con sus condiciones de horario, superficie y mobiliario. En DuelsEat calculamos a qué horas le da el sol a cada terraza, algo que tus clientes valoran.</p>
+<p class="note">Guía orientativa: no sustituye el asesoramiento profesional y los requisitos cambian según el municipio y el tipo de local. Para el resto de comunidades, consulta la <a href="/abrir-un-restaurante/">guía general para abrir un restaurante en España</a>.</p>
+{promote}
+</article>
+{form}
+"""
+
+
+def ld_article(title, desc, url):
+    return {"@context": "https://schema.org", "@type": "Article", "headline": title, "description": desc,
+            "inLanguage": "es-ES", "datePublished": "2026-12-26", "dateModified": TODAY,
+            "author": {"@type": "Organization", "name": "DuelsEat", "url": BASE},
+            "publisher": {"@type": "Organization", "name": "DuelsEat", "logo": {"@type": "ImageObject", "url": BASE + "/img/icon-512.png"}},
+            "mainEntityOfPage": url}
+
+
+def ld_crumbs(items):
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(items)]}
+
+
 faq_html = "".join(f"<details><summary>{html.escape(q)}</summary><p>{html.escape(a)}</p></details>" for q, a in OWNER_FAQ)
-OWNER_LD = json.dumps([
-    {"@context": "https://schema.org", "@type": "Article",
-     "headline": "Cómo abrir un restaurante y que te encuentren desde el primer día",
-     "description": "Trámites para abrir un restaurante en España y en Madrid: local, licencia o declaración responsable, registro sanitario, alérgenos, terraza y cómo darte a conocer.",
-     "inLanguage": "es-ES", "datePublished": "2026-12-26", "dateModified": TODAY,
-     "author": {"@type": "Organization", "name": "DuelsEat", "url": BASE},
-     "publisher": {"@type": "Organization", "name": "DuelsEat", "logo": {"@type": "ImageObject", "url": BASE + "/img/icon-512.png"}},
-     "mainEntityOfPage": BASE + "/abrir-un-restaurante/"},
-    {"@context": "https://schema.org", "@type": "FAQPage",
-     "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in OWNER_FAQ]},
-    {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "DuelsEat", "item": BASE + "/"},
-        {"@type": "ListItem", "position": 2, "name": "Abrir un restaurante", "item": BASE + "/abrir-un-restaurante/"}]},
-], ensure_ascii=False)
-page("abrir-un-restaurante/index.html",
-     "Cómo abrir un restaurante: trámites y licencias en España y Madrid | DuelsEat",
-     "Guía para abrir un restaurante: local, licencia o declaración responsable, registro sanitario, alérgenos, terraza y lista de comprobación. Añade gratis tu restaurante a DuelsEat antes de abrir.",
-     OWNERS_HTML.replace("{today}", TODAY).replace("{faq}", faq_html),
-     extra=f'<script type="application/ld+json">{OWNER_LD}</script>\n')
+main_url = BASE + "/abrir-un-restaurante/"
+main_title = "Cómo abrir un restaurante en España: trámites y licencias por comunidad | DuelsEat"
+main_desc = "Guía para abrir un restaurante en España: local, licencia o declaración responsable, registro sanitario, alérgenos, terraza y lo que cambia en cada comunidad autónoma. Añade tu restaurante gratis."
+ld = [ld_article("Cómo abrir un restaurante y que te encuentren desde el primer día", main_desc, main_url),
+      {"@context": "https://schema.org", "@type": "FAQPage",
+       "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in OWNER_FAQ]},
+      ld_crumbs([("DuelsEat", BASE + "/"), ("Abrir un restaurante", main_url)])]
+page("abrir-un-restaurante/index.html", main_title, main_desc,
+     OWNERS_HTML.replace("{today}", TODAY).replace("{faq}", faq_html).replace("{hygiene}", COMMON_HYGIENE)
+     .replace("{regions}", "".join(region_summary(r) for r in REGIONS)).replace("{promote}", PROMOTE)
+     .replace("{form}", FORM_HTML.replace("{city}", "")),
+     extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
+
+for r in REGIONS:
+    if not r.get("page"):
+        continue
+    url = f"{BASE}/abrir-un-restaurante/{r['slug']}/"
+    n = 4
+    tourism_block = ""
+    if r["tourism"]:
+        tourism_block = f"<h2>4. Inicio de actividad turística</h2><p>{r['tourism']}{link(r['tourism_link'])}</p>"
+        n = 5
+    title = f"Cómo abrir un restaurante en {r['short']}: trámites, licencias y registro sanitario | DuelsEat"
+    desc = f"Trámites para abrir un bar o restaurante en {r['name']}: ayuntamiento, {'inicio de actividad turística, ' if r['tourism'] else ''}registro sanitario, alérgenos y terraza, con enlaces oficiales. Añade tu restaurante gratis a DuelsEat."
+    body = (REGION_HTML.replace("{short}", html.escape(r["short"])).replace("{name}", html.escape(r["name"]))
+            .replace("{today}", TODAY).replace("{cities}", html.escape(r["cities"]))
+            .replace("{local}", r["local"]).replace("{local_link}", link(r["local_link"]))
+            .replace("{tourism_block}", tourism_block)
+            .replace("{n_health}", str(n)).replace("{health}", r["health"]).replace("{health_link}", link(r["health_link"]))
+            .replace("{n_hyg}", str(n + 1)).replace("{n_ter}", str(n + 2))
+            .replace("{hygiene}", COMMON_HYGIENE).replace("{promote}", PROMOTE)
+            .replace("{form}", FORM_HTML.replace("{city}", "")))
+    ld = [ld_article(f"Cómo abrir un restaurante en {r['short']}", desc, url),
+          ld_crumbs([("DuelsEat", BASE + "/"), ("Abrir un restaurante", main_url), (r["short"], url)])]
+    page(f"abrir-un-restaurante/{r['slug']}/index.html", title, desc, body,
+         extra=f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
+
 with open(os.path.join(OUT, "openings.js"), "w", encoding="utf-8") as f:
     f.write(OPENINGS_JS)
 
