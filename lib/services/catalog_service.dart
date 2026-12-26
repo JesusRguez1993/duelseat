@@ -220,6 +220,18 @@ class CatalogService {
     final prefix = meta.perCountry ? '$country/' : '';
     final files = await Future.wait({for (final t in keys.take(3)) '$prefix${t.substring(0, letters)}'}
         .map((k) => _nameFile(meta, k)));
+    // Primero, todas las palabras tal cual; si no sale nada, se toleran variantes
+    // (chalaco/chalaca): se compara sin la última letra de cada palabra larga.
+    for (final loose in [false, true]) {
+      final hits = _matchNames(files, tokens, lat, lng, loose);
+      if (hits.isNotEmpty || loose) return hits.take(limit).toList();
+    }
+    return const [];
+  }
+
+  static List<PlaceResult> _matchNames(List<List<PlaceResult>> files, List<String> tokens,
+      double? lat, double? lng, bool loose) {
+    final want = [for (final t in tokens) loose && t.length >= 5 ? t.substring(0, t.length - 1) : t];
     final seen = <String>{};
     final hits = <(PlaceResult, double)>[];
     for (final list in files) {
@@ -227,16 +239,16 @@ class CatalogService {
         if (!seen.add(p.osmId)) continue;
         final n = ' ${normalize(p.name)} ';
         final all = ' ${normalize('${p.name} ${p.zone} ${p.address}')} ';
-        if (!tokens.every((t) => all.contains(' $t'))) continue;
+        if (!want.every((t) => all.contains(' $t'))) continue;
         // Primero los que tienen más palabras de la búsqueda en el nombre; luego, los cercanos.
-        final inName = tokens.where((t) => n.contains(' $t')).length;
-        var score = (tokens.length - inName) * 1000.0;
+        final inName = want.where((t) => n.contains(' $t')).length;
+        var score = (want.length - inName) * 1000.0;
         score += (lat != null && lng != null) ? _km(lat, lng, p.lat, p.lng) : p.name.length.toDouble();
         hits.add((p, score));
       }
     }
     hits.sort((a, b) => a.$2.compareTo(b.$2));
-    return [for (final h in hits.take(limit)) h.$1];
+    return [for (final h in hits) h.$1];
   }
 
   static const _generic = {'Restaurante', 'Bar', 'Cafetería'};

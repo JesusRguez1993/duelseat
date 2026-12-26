@@ -4,6 +4,7 @@ import '../logic/geo.dart';
 import '../models/profile.dart' show kCuisineOptions;
 import '../models/restaurant.dart';
 import '../services/catalog_service.dart';
+import '../services/db.dart';
 import '../services/location_service.dart';
 import '../services/metrics.dart';
 import '../services/places_service.dart';
@@ -62,6 +63,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   SearchArea _area = SearchArea.spain;
   String? _searchError;
   List<PlaceResult>? _results;
+  Set<String> _mineIds = const {}; // resultados que ya están en tus sitios
   bool _showDetails = false;
 
   // "Buscar en <país>": se deduce de tu ubicación si la compartes; se puede cambiar.
@@ -159,16 +161,23 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
           showSnack(context, tr('Sin ubicación: busco en toda España.'));
         }
       }
+      // Primero, tus propios sitios (favoritos, visitados, quiero ir) que encajen.
+      final mine = await _searchMine(q);
       var res = await PlacesService.search(q, area: _area);
       // Si no hay bares ni restaurantes, busca cualquier lugar con ese nombre.
-      if (res.isEmpty) {
+      if (res.isEmpty && mine.isEmpty) {
         try {
           res = await PlacesService.search(q, area: _area, onlyFood: false);
         } catch (_) {}
       }
+      final ids = {for (final m in mine) if (m.osmId.isNotEmpty) m.osmId};
+      res = [...mine, ...res.where((p) => !ids.contains(p.osmId))];
       Metrics.log(Ev.placeSearch, {'results': res.length});
       if (!mounted) return;
-      setState(() => _results = res);
+      setState(() {
+        _results = res;
+        _mineIds = {for (final m in mine) m.osmId};
+      });
     } catch (e) {
       if (mounted) setState(() => _searchError = tr('No se pudo buscar. Prueba de nuevo en unos segundos.'));
     } finally {
@@ -176,7 +185,50 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     }
   }
 
+  /// Tus sitios cuyo nombre (o zona) contiene las palabras buscadas. Una palabra
+  /// que no está en el nombre puede ser la ciudad ("chalaco madrid").
+  Future<List<PlaceResult>> _searchMine(String q) async {
+    try {
+      final words = CatalogService.normalize(q).split(' ').where((w) => w.length >= 2).toList();
+      if (words.isEmpty) return const [];
+      final list = await Db.myRestaurantsStream().first.timeout(const Duration(seconds: 5));
+      String stem(String w) => w.length >= 5 ? w.substring(0, w.length - 1) : w;
+      final out = <PlaceResult>[];
+      for (final r in list) {
+        final name = ' ${CatalogService.normalize(r.name)} ';
+        final all = ' ${CatalogService.normalize('${r.name} ${r.zone} ${r.address}')} ';
+        if (!words.any((w) => name.contains(' ${stem(w)}'))) continue;
+        if (!words.every((w) => all.contains(' ${stem(w)}'))) continue;
+        out.add(PlaceResult(
+          osmId: r.osmId.isNotEmpty ? r.osmId : 'mine/${r.id}',
+          name: r.name,
+          address: r.address,
+          zone: r.zone,
+          cuisine: r.cuisine,
+          phone: r.phone,
+          website: r.website,
+          email: r.email,
+          lat: r.lat ?? 0,
+          lng: r.lng ?? 0,
+          kind: 'restaurant',
+        ));
+      }
+      out.sort((a, b) => a.name.length.compareTo(b.name.length));
+      return out.take(5).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _pick(PlaceResult p) async {
+    if (p.osmId.startsWith('mine/')) {
+      _fill(p);
+      setState(() {
+        _osmId = '';
+        if (p.lat == 0 && p.lng == 0) _lat = _lng = null;
+      });
+      return;
+    }
     _fill(p);
     setState(() => _fetchingDetails = true);
     final full = await PlacesService.details(p);
@@ -365,7 +417,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: here == null
+                      trailing: p.osmId.startsWith('mine/') || _mineIds.contains(p.osmId)
+                          ? Icon(Icons.favorite_rounded, size: 18, color: AppColors.aubergineSoft)
+                          : here == null || (p.lat == 0 && p.lng == 0)
                           ? null
                           : Text(fmtDistance(distanceKm(here.lat, here.lng, p.lat, p.lng)),
                               style: TextStyle(color: AppColors.muted, fontSize: 12)),
