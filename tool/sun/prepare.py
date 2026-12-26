@@ -567,7 +567,7 @@ missing = sorted(((ine, sum(1 for t in ts if str(t["id"]) not in have_any)) for 
                  key=lambda x: -x[1])
 missing = [(i, n) for i, n in missing if n > 0]
 rep(f"Sin sol calculado: {sum(n for _, n in missing):,} terrazas en {len(missing):,} municipios")
-for ine, n in missing[:80]:
+for ine, n in missing:
     rep(f"Sin dato: {ine} {names[ine]['name'] if ine in names else ''} · {n}")
 reuse = []
 
