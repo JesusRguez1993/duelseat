@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,15 @@ import 'utils/reload.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Control antiabuso (App Check): solo en producción y en la web, de momento. Demuestra
+  // que las peticiones vienen de nuestra app y no de un script. La clave es pública.
+  if (kIsWeb && kEnv == 'prod') {
+    try {
+      await FirebaseAppCheck.instance.activate(
+        webProvider: ReCaptchaEnterpriseProvider('6LeTu1EuAAAAABFi_h-81s39BC1qfBUCRcL5-aUG'),
+      );
+    } catch (_) {}
+  }
   if (kIsWeb) {
     // Guarda en el navegador lo ya descargado: al abrir se ve al instante y luego se actualiza.
     try {

@@ -113,7 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python tool/sun/compute.py ${{ matrix.prov }} > compute.log 2>&1 || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
+          set -o pipefail; python -u tool/sun/compute.py ${{ matrix.prov }} 2>&1 | tee compute.log || { echo "::error::$(tail -c 1500 compute.log | tr '\n' ' ')"; exit 1; }
           tail -1 compute.log | sed 's/^/::notice::/'
           grep -c ERROR compute.log | sed 's/^/::notice::Municipios con error: /' || true
           grep -E 'ERROR|Fallo' compute.log | head -5 | cut -c1-300 | sed 's/^/::warning::/' || true

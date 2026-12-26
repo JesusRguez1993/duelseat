@@ -45,6 +45,8 @@ jobs:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           # Quién puede usar la precarga de visitas (separados por comas).
           PRELOAD_EMAILS: ${{ vars.PRELOAD_EMAILS || vars.ADMIN_EMAILS || secrets.ADMIN_EMAILS }}
+          # Borra de verdad los restos de cuentas que ya no existen (OK de Jesús, 26-12-2026).
+          CLEANUP: "1"
         working-directory: tool/metrics
         run: |
           if [ -z "$SA" ]; then
