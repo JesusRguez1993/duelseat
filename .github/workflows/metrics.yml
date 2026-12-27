@@ -61,7 +61,8 @@ jobs:
           cat run.txt
           echo "::notice::$(tail -1 run.txt)"
           # Tráfico de la web pública y Search Console (si la cuenta tiene acceso).
-          GSC_SITE="${{ vars.GSC_SITE || 'sc-domain:duelseat.com' }}" node web.mjs > web.txt 2>&1 || { cat web.txt; echo "::warning::Fallo al calcular el tráfico web"; }
+          GSC_SITE="${{ vars.GSC_SITE || 'sc-domain:duelseat.com' }}" GSC_CLIENT_ID="${{ secrets.GSC_CLIENT_ID }}" \
+            GSC_CLIENT_SECRET="${{ secrets.GSC_CLIENT_SECRET }}" GSC_REFRESH_TOKEN="${{ secrets.GSC_REFRESH_TOKEN }}" node web.mjs > web.txt 2>&1 || { cat web.txt; echo "::warning::Fallo al calcular el tráfico web"; }
           cat web.txt
           echo "::notice::$(grep -E 'Search Console|Sin permiso|propiedad' web.txt | head -1)"
 

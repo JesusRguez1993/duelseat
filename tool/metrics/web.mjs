@@ -114,6 +114,17 @@ if (old.size) console.log(`Eventos antiguos borrados: ${old.size}`);
 
 // ------------------------------------------------------------------ Search Console
 async function token() {
+  // Preferimos la cuenta de Jesús (OAuth, igual que en Now Aurora): Search Console no deja
+  // añadir cuentas de servicio como usuarios ("correo no encontrado").
+  const { GSC_CLIENT_ID: id, GSC_CLIENT_SECRET: secret, GSC_REFRESH_TOKEN: refresh } = process.env;
+  if (id && secret && refresh) {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: id, client_secret: secret }),
+    });
+    if (!r.ok) { const e = new Error(`token OAuth ${r.status}`); e.status = 401; e.email = 'la cuenta de Google de los secretos GSC_*'; throw e; }
+    return { token: (await r.json()).access_token, email: 'tu cuenta de Google' };
+  }
   const sa = JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8'));
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const iat = Math.floor(Date.now() / 1000);
