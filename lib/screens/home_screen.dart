@@ -511,6 +511,7 @@ class _BigTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Stack(
+            alignment: Alignment.center,
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
