@@ -6,7 +6,9 @@ import '../services/db.dart';
 import '../widgets/avatar.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import 'duel_express.dart';
 import 'duel_screen.dart';
+import '../theme.dart';
 import '../l10n/i18n.dart';
 
 class DuelCreateScreen extends StatefulWidget {
@@ -40,6 +42,17 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
     final list = profiles.whereType<UserProfile>().toList()
       ..sort((a, b) => a.alias.toLowerCase().compareTo(b.alias.toLowerCase()));
     return list;
+  }
+
+  static const _names = [
+    'La Batalla del Brunch', 'Operación Croqueta', 'Guerra de Bravas', 'El Clásico de las Tapas',
+    'Duelo al Sol (de terraza)', 'Masterchef de Barrio', 'La Liga del Vermú', 'Juego de Tronchos',
+    'Hamburguesas y Venganza', 'El Gran Pique', 'Misión Ramen', 'Tortilla: con o sin',
+  ];
+
+  String _randomName() {
+    final list = [..._names]..shuffle();
+    return list.firstWhere((n) => n != _name.text, orElse: () => list.first);
   }
 
   static const _presets = [(7, '1 semana'), (14, '2 semanas'), (30, '1 mes'), (90, '3 meses')];
@@ -151,6 +164,23 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
+              // Atajo: el duelo exprés, para empezar en dos toques.
+              Card(
+                color: AppColors.peachSoft,
+                child: ListTile(
+                  leading: const Text('⚡', style: TextStyle(fontSize: 28)),
+                  title: Text(tr('¿Con prisa? Duelo exprés'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(tr('Un sitio por cabeza, 4 apartados y a jugar.')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final id = await expressDuelFlow(context, preselected: _invites.toList());
+                    if (id != null && context.mounted) {
+                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DuelScreen(listId: id)));
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: _name,
                 maxLength: 60,
@@ -158,6 +188,11 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 decoration: InputDecoration(
                   labelText: tr('Nombre del duelo'),
                   hintText: tr('Duelo de otoño, Batalla de las hamburguesas…'),
+                  suffixIcon: IconButton(
+                    tooltip: tr('Nombre al azar'),
+                    icon: const Text('🎲', style: TextStyle(fontSize: 20)),
+                    onPressed: () => setState(() => _name.text = _randomName()),
+                  ),
                 ),
               ),
 

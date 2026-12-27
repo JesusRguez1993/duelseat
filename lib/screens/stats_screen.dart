@@ -87,6 +87,8 @@ class _StatsScreenState extends State<StatsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 110),
                 children: [
+                  _ProfileCard(visited: visited, avg: avg, topCuisine: topCuisine?.key, allVisits: allVisits),
+                  const SizedBox(height: 12),
                   GridView.count(
                     crossAxisCount: 2,
                     shrinkWrap: true,
@@ -242,4 +244,78 @@ class _StatTile extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Cabecera con chispa: tu "perfil de comensal", tu racha y a qué sitio top no vuelves.
+class _ProfileCard extends StatelessWidget {
+  final List<Restaurant> visited;
+  final double? avg;
+  final String? topCuisine;
+  final List<DateTime> allVisits;
+  const _ProfileCard({required this.visited, required this.avg, required this.topCuisine, required this.allVisits});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    // Perfil según tu media y tu cocina favorita.
+    final (emoji, title) = switch (avg) {
+      null => ('🍽️', tr('Comensal en prácticas')),
+      >= 4.3 => ('😇', tr('Corazón generoso')),
+      >= 3.6 => ('😋', tr('Buen saque, buen criterio')),
+      >= 3.0 => ('🧐', tr('Paladar exigente')),
+      _ => ('🔪', tr('Crítico implacable')),
+    };
+    // Racha: meses seguidos (hasta este) con alguna visita.
+    final months = {for (final d in allVisits) d.year * 12 + d.month};
+    var streak = 0;
+    var m = now.year * 12 + now.month;
+    if (!months.contains(m)) m--;
+    while (months.contains(m)) {
+      streak++;
+      m--;
+    }
+    // Tu mejor sitio al que hace tiempo que no vuelves.
+    final missed = [
+      for (final r in visited)
+        if ((r.average ?? 0) >= 4 && r.lastVisit != null && now.difference(r.lastVisit!).inDays >= 120) r
+    ]..sort((a, b) => (b.average ?? 0).compareTo(a.average ?? 0));
+    final lines = <String>[
+      if (topCuisine != null) trf('Tu cocina: {0}', [tr(topCuisine!)]),
+      if (streak >= 2) trf('🔥 {0} meses seguidos saliendo a comer', [streak]),
+      if (missed.isNotEmpty)
+        trf('💭 Hace {0} que no vuelves a {1} (le diste un {2})',
+            [fmtSince(missed.first.lastVisit!), missed.first.name, fmtScore(missed.first.average)]),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.aubergine, Color(0xFF7A3B6E), Color(0xFFE88A6A)],
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 46)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Tu perfil de comensal'), style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                for (final l in lines)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(l, style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

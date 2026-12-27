@@ -364,6 +364,9 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
       'booking_click': 'Clics en Reservar',
       'contact_click': 'Clics en contacto',
       'invite_copy': 'Invitaciones copiadas',
+      'invite_share': 'Enlaces de invitación compartidos',
+      'duel_action': 'Acciones en duelos (exprés, revancha…)',
+      'maps_click': 'Clics en Google Maps',
       'join_code': 'Uniones por código',
       'voucher_interest': 'Respuestas al bono',
       'startup': 'Aperturas de la app',
@@ -401,6 +404,42 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
           KpiTile(label: 'En sala de espera', value: fmtInt(_n(d, 'lobby'))),
         ]),
       ),
+      if (_m(d['funnel']).isNotEmpty) ...[
+        Builder(builder: (_) {
+          final f = _m(d['funnel']);
+          final st = _m(f['steps']);
+          final md = _m(f['medianDays']);
+          final rp = _m(f['repeat30']);
+          const names = [
+            ('created', 'Creados'), ('rival', 'Con algún rival'), ('started', 'Empezados'),
+            ('proposal', 'Primera propuesta'), ('visit', 'Primera visita juntos'), ('rating', 'Primera nota'),
+            ('finished', 'Terminados'),
+          ];
+          String days(Object? v) => v == null ? '—' : '${fmtScore((v as num).toDouble())} d';
+          return Column(children: [
+            PanelCard(
+              title: 'Embudo de duelos (90 días)',
+              subtitle: 'Dónde se atascan. Cada paso cuenta los duelos que llegan a él.',
+              child: HBarList([
+                for (final (k, n) in names) (n, ((st[k] as num?) ?? 0).toDouble(), fmtInt(st[k] as num?)),
+              ]),
+            ),
+            PanelCard(
+              title: '¿Repiten?',
+              subtitle: 'Lo que dice si los duelos funcionan: grupos que empiezan otro en 30 días',
+              child: KpiGrid([
+                KpiTile(label: 'Grupos que repiten', value: fmtPct(rp['rate'] as num?), hint: '${fmtInt(rp['repeated'] as num?)} de ${fmtInt(rp['groups'] as num?)}'),
+                KpiTile(label: 'Hasta la 1.ª propuesta', value: days(md['toFirstProposal'])),
+                KpiTile(label: 'Hasta la 1.ª nota', value: days(md['toFirstRating'])),
+                KpiTile(label: 'Hasta terminar', value: days(md['toFinish'])),
+                KpiTile(label: 'Exprés', value: fmtInt(st['express'] as num?)),
+                KpiTile(label: 'Con alguien retirado', value: fmtInt(st['retired'] as num?)),
+                KpiTile(label: 'Cerrados por el creador', value: fmtInt(st['ownerClosed'] as num?)),
+              ]),
+            ),
+          ]);
+        }),
+      ],
       PanelCard(
         title: 'Eventos (30 días)',
         subtitle: 'Lo que más se usa',

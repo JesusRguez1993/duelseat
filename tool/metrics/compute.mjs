@@ -206,6 +206,75 @@ for (const l of lists) {
   if ((toDate(m.finishedAt) || 0) >= since30) finished30++;
 }
 
+// ------------------------------------------------------------ Embudo de duelos
+// Dónde se atasca cada duelo (últimos 90 días): creado → con rival → empezado → primera
+// propuesta → primera visita → primera nota → terminado. Y si el grupo repite: cuántos
+// grupos que terminaron un duelo empiezan otro en 30 días.
+const duelFunnel = (() => {
+  const since90 = daysAgo(90);
+  const duelDocs = lists.filter((l) => l.data().type === 'duel');
+  const recent = duelDocs.filter((l) => (toDate(l.data().createdAt) || 0) >= since90);
+  const byList = new Map();
+  for (const r of restaurants) {
+    const lid = r.ref.parent.parent?.id;
+    if (r.ref.parent.parent?.parent?.id !== 'lists') continue;
+    if (!byList.has(lid)) byList.set(lid, { props: [], visits: [], rates: [] });
+    const x = r.data();
+    const c = toDate(x.createdAt);
+    if (c) byList.get(lid).props.push(c);
+    if (x.plan === 'visited' || x.status === 'visited') byList.get(lid).visits.push(toDate(x.visitedAt) || c || new Date());
+  }
+  for (const r of ratings) {
+    const lid = r.ref.parent.parent?.id;
+    if (!byList.has(lid)) byList.set(lid, { props: [], visits: [], rates: [] });
+    const u = toDate(r.data().updatedAt);
+    if (u) byList.get(lid).rates.push(u);
+  }
+  const steps = { created: 0, rival: 0, started: 0, proposal: 0, visit: 0, rating: 0, finished: 0, express: 0, retired: 0, ownerClosed: 0 };
+  const daysTo = { proposal: [], rating: [], finish: [] };
+  const first = (arr) => (arr.length ? arr.reduce((a, b) => (a < b ? a : b)) : null);
+  for (const l of recent) {
+    const m = l.data();
+    const info = byList.get(l.id) || { props: [], visits: [], rates: [] };
+    steps.created++;
+    if (m.express) steps.express++;
+    if ((m.retiredIds || []).length) steps.retired++;
+    if (m.closedBy === 'owner') steps.ownerClosed++;
+    if ((m.memberIds || []).length >= 2) steps.rival++;
+    const start = toDate(m.startedAt);
+    if (!start) continue;
+    steps.started++;
+    const p = first(info.props), v = first(info.visits), r = first(info.rates);
+    if (p) { steps.proposal++; daysTo.proposal.push((p - start) / 864e5); }
+    if (v) steps.visit++;
+    if (r) { steps.rating++; daysTo.rating.push((r - start) / 864e5); }
+    const fin = toDate(m.finishedAt);
+    if (m.status === 'finished' && fin) { steps.finished++; daysTo.finish.push((fin - start) / 864e5); }
+  }
+  const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return round(b[Math.floor(b.length / 2)], 1); };
+  // ¿Repite el grupo? Duelos terminados hace más de 30 días (o ya con otro empezado).
+  let finishedGroups = 0, repeated = 0;
+  for (const l of duelDocs) {
+    const m = l.data();
+    const fin = toDate(m.finishedAt);
+    if (m.status !== 'finished' || !fin) continue;
+    const group = m.memberIds || [];
+    const again = duelDocs.some((o) => {
+      if (o.id === l.id) return false;
+      const c = toDate(o.data().createdAt);
+      return c && c > fin && c - fin <= 30 * 864e5 && (o.data().memberIds || []).filter((u) => group.includes(u)).length >= 2;
+    });
+    if (!again && Date.now() - fin < 30 * 864e5) continue; // aún puede repetir
+    finishedGroups++;
+    if (again) repeated++;
+  }
+  return {
+    steps,
+    medianDays: { toFirstProposal: median(daysTo.proposal), toFirstRating: median(daysTo.rating), toFinish: median(daysTo.finish) },
+    repeat30: { groups: finishedGroups, repeated, rate: round(ratio(repeated, finishedGroups)) },
+  };
+})();
+
 // ------------------------------------------------------------ Restaurantes
 const optOut = new Set(); // quien ha pedido no contar + cuentas que aún no son de confianza
 for (const p of privateDocs) {
@@ -638,6 +707,7 @@ const stats = {
     avgParticipants: round(avg(participants30), 1),
     active: activeDuels,
     lobby: lobbyDuels,
+    funnel: duelFunnel,
   },
   restaurants: {
     saved,
