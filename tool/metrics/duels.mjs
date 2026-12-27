@@ -89,18 +89,20 @@ for (const doc of finishedPending.docs) {
   const rs = (await doc.ref.collection('restaurants').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   // Seguridad (H14): un participante podría marcar el duelo como terminado antes de tiempo
   // (las reglas no pueden contar las notas). Si lo cerró la app y no estaba completo, se reabre.
-  const ms = l.memberIds || [];
+  // Retirados y expulsados ya no cuentan para saber si estaba completo.
+  const ms = (l.memberIds || []).filter((m) => !(l.retiredIds || []).includes(m));
   const allRatedF = rs.length > 0 && rs.every((r) => ms.every((m) => (r.ratedBy || []).includes(m)));
   const completeF = l.endMode === 'count'
     ? allRatedF && ms.every((m) => rs.filter((r) => r.proposedBy === m).length >= (l.perPerson || 3))
     : allRatedF || (toDate(l.endsAt) && now - toDate(l.endsAt) >= 7 * 24 * H);
-  if (l.closedBy !== 'auto' && !completeF) {
+  // "Terminar con lo que hay" del creador es válido aunque no esté completo.
+  if (l.closedBy !== 'auto' && l.closedBy !== 'owner' && !completeF) {
     await doc.ref.update({ status: 'active', finishedAt: FieldValue.delete(), reopenedAt: FieldValue.serverTimestamp() });
     console.log(`Duelo ${doc.id} cerrado antes de tiempo: reabierto`);
     continue;
   }
   const ratings = (await doc.ref.collection('ratings').get()).docs.map((d) => d.data());
-  await copyToVisited(doc, ms, rs, ratings);
+  await copyToVisited(doc, l.memberIds || [], rs, ratings);
 }
 
 const duels = await db.collection('lists').where('type', '==', 'duel').where('status', '==', 'active').get();
@@ -109,7 +111,8 @@ let reminded = 0;
 for (const doc of duels.docs) {
   const l = doc.data();
   if (!mine(l.ownerId)) continue;
-  const members = l.memberIds || [];
+  // Solo cuentan quienes siguen compitiendo (no los retirados ni expulsados).
+  const members = (l.memberIds || []).filter((m) => !(l.retiredIds || []).includes(m));
   const rs = (await doc.ref.collection('restaurants').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const endsAt = toDate(l.endsAt);
   const complete =
@@ -154,8 +157,8 @@ for (const doc of duels.docs) {
       if (!best || avg > best.avg) best = { name: r.name, avg };
     }
     await doc.ref.update({ status: 'finished', finishedAt: FieldValue.serverTimestamp(), closedBy: 'auto' });
-    await copyToVisited(doc, members, rs, ratings);
-    notify(members, 'duel_finished', '🏁 Duelo terminado',
+    await copyToVisited(doc, l.memberIds || [], rs, ratings);
+    notify(l.memberIds || [], 'duel_finished', '🏁 Duelo terminado',
       best ? `"${l.name}": gana ${best.name} con un ${best.avg.toFixed(1).replace('.', ',')}. Mira los resultados.`
            : `"${l.name}" ha terminado. Mira los resultados.`,
       `duel:${doc.id}`);
@@ -192,6 +195,32 @@ for (const doc of duels.docs) {
   }
 }
 
+// Revancha: dos semanas después de terminar un duelo, si el grupo no ha empezado otro,
+// un aviso para animarles (una sola vez por duelo).
+let rematchNudges = 0;
+{
+  const allDuels = (await db.collection('lists').where('type', '==', 'duel').get()).docs;
+  for (const doc of allDuels) {
+    const l = doc.data();
+    const fin = toDate(l.finishedAt);
+    if (l.status !== 'finished' || !fin || l.rematchNudgedAt || !mine(l.ownerId)) continue;
+    const age = now - fin;
+    if (age < 14 * 24 * H || age > 30 * 24 * H) continue;
+    const group = l.memberIds || [];
+    const again = allDuels.some((o) => {
+      if (o.id === doc.id) return false;
+      const c = toDate(o.data().createdAt);
+      return c && c > fin && (o.data().memberIds || []).filter((m) => group.includes(m)).length >= 2;
+    });
+    if (!again) {
+      notify(group, 'duel_rematch', '🔁 ¿Revancha?',
+        `Hace dos semanas que terminó "${l.name}". ¿Os atrevéis con otro duelo?`, `duel:${doc.id}`);
+      rematchNudges++;
+    }
+    await doc.ref.update({ rematchNudgedAt: FieldValue.serverTimestamp() });
+  }
+}
+
 // Reservas: aviso el día antes y, pasada la hora, "¿Qué tal? ¿Fuiste?".
 const fmt = (d) => d.toLocaleString('es-ES', {
   timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -225,4 +254,4 @@ for (let i = 0; i < notices.length; i += 400) {
   for (const ref of notices.slice(i, i + 400)) b.set(ref, ref._payload);
   await b.commit();
 }
-console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · copiados a Visitados: ${copied} · recordatorios: ${reminded} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);
+console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · copiados a Visitados: ${copied} · recordatorios: ${reminded} · revanchas: ${rematchNudges} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);

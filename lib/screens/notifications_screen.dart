@@ -9,6 +9,8 @@ import '../utils/format.dart';
 import '../utils/nav.dart';
 import '../widgets/common.dart';
 import 'duel_screen.dart';
+import 'shared_list_screen.dart';
+import '../theme.dart';
 import 'visit_inbox_screen.dart';
 import '../l10n/i18n.dart';
 
@@ -28,6 +30,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'friend_request' || 'friend_accepted' => Icons.people_alt_outlined,
         'duel_invite' => Icons.sports_kabaddi_rounded,
         'duel_finished' => Icons.emoji_events_outlined,
+        'duel_rematch' => Icons.replay_rounded,
+        'duel_update' => Icons.campaign_outlined,
+        'list_invite' => Icons.group_add_outlined,
         'duel_reminder' => Icons.alarm_rounded,
         'list_added' => Icons.playlist_add_rounded,
         'reservation_reminder' => Icons.event_available_rounded,
@@ -44,8 +49,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.pop(context);
       homeTab.value = Tabs.friends;
     } else if (l.startsWith('list:')) {
-      Navigator.pop(context);
-      homeTab.value = Tabs.sites;
+      Navigator.push(context,
+          MaterialPageRoute(builder: (_) => SharedListScreen(listId: l.substring(5))));
     } else if (l.startsWith('reservation:')) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const ReservationsScreen()));
     } else if (l == 'preload') {
@@ -118,23 +123,69 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Dismissible(
                   key: ValueKey(n.id),
                   onDismissed: (_) => Notify.clear(n.id).catchError((_) {}),
-                  child: Card(
-                    color: n.read ? null : Theme.of(context).colorScheme.primaryContainer,
-                    child: ListTile(
-                      leading: Icon(_icon(n.type)),
-                      title: Text(n.title,
-                          style: TextStyle(fontWeight: n.read ? FontWeight.w500 : FontWeight.w800)),
-                      subtitle: Text([n.body, if (n.at != null) fmtDate(n.at)].join('\n')),
-                      isThreeLine: true,
-                      onTap: () => _open(n),
-                    ),
-                  ),
+                  child: _NoticeCard(notice: n, icon: _icon(n.type), onTap: () => _open(n)),
                 ),
               const SizedBox(height: 8),
               SectionTitle(tr('Desliza un aviso para borrarlo')),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Aviso de la campana. Los no leídos se distinguen bien también en modo oscuro: fondo
+/// melocotón, raya a la izquierda, punto y negrita; los leídos, apagados.
+class _NoticeCard extends StatelessWidget {
+  final AppNotice notice;
+  final IconData icon;
+  final VoidCallback onTap;
+  const _NoticeCard({required this.notice, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = !notice.read;
+    final n = notice;
+    return Opacity(
+      opacity: unread ? 1 : 0.72,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        color: unread ? AppColors.peachSoft : null,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 5, color: unread ? AppColors.peach : Colors.transparent),
+              Expanded(
+                child: ListTile(
+                  leading: Icon(icon, color: unread ? AppColors.peachInk : AppColors.muted),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(n.title,
+                            style: TextStyle(
+                                fontWeight: unread ? FontWeight.w800 : FontWeight.w500,
+                                color: unread ? AppColors.ink : AppColors.muted)),
+                      ),
+                      if (unread)
+                        Container(
+                          width: 9,
+                          height: 9,
+                          margin: const EdgeInsets.only(left: 6),
+                          decoration: BoxDecoration(color: AppColors.peach, shape: BoxShape.circle),
+                        ),
+                    ],
+                  ),
+                  subtitle: Text([n.body, if (n.at != null) fmtDate(n.at)].join('\n'),
+                      style: TextStyle(color: AppColors.muted)),
+                  isThreeLine: true,
+                  onTap: onTap,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

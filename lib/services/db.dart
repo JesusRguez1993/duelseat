@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/category.dart';
 import '../models/food_list.dart';
 import 'notify.dart';
 import '../models/profile.dart';
@@ -862,6 +863,13 @@ class Db {
           .where((l) => l.isDuel && l.isLobby)
           .toList());
 
+  /// Listas a las que me han invitado y aún no he respondido.
+  static Stream<List<FoodList>> listInvitationsStream() => fs
+      .collection('lists')
+      .where('invitedIds', arrayContains: uid)
+      .snapshots()
+      .map((s) => s.docs.map((d) => FoodList.fromDoc(d)).where((l) => !l.isDuel).toList());
+
   static Future<void> acceptInvite(FoodList l) async {
     final me = uid;
     final profile = await getProfile(me);
@@ -905,6 +913,98 @@ class Db {
     });
     Notify.send(l.memberIds, 'duel_started', '¡Empieza el duelo!',
         '"${l.name}" ya está en marcha. Propón tus sitios.', link: 'duel:${l.id}');
+  }
+
+  // ------------------------------------------- Duelos: exprés, retirarse, revancha
+
+  static String _cut(String s, int n) => String.fromCharCodes(s.runes.take(n));
+
+  /// Apartados del duelo exprés: comida, calidad-precio, atención y ambiente.
+  static const expressCategoryIds = ['comida', 'calidad_precio', 'atencion', 'ambiente'];
+
+  /// Duelo exprés: 1 sitio por persona, 4 apartados, nombre automático. Devuelve el id.
+  static Future<String> createExpressDuel(List<String> rivals, {String? name}) async {
+    final me = await getProfile(uid);
+    final names = <String>[me?.alias ?? 'Yo'];
+    for (final r in rivals.take(2)) {
+      names.add((await ProfileCache.get(r))?.alias ?? '?');
+    }
+    final auto = rivals.length <= 2
+        ? names.join(' vs ')
+        : '${names.first} y ${rivals.length} más';
+    return createList(type: 'duel', name: _cut(name ?? '⚡ $auto', 60), extra: {
+      'status': 'lobby',
+      'endMode': 'count',
+      'durationDays': 30,
+      'perPerson': 1,
+      'categories': [
+        for (final c in defaultCategories)
+          if (expressCategoryIds.contains(c.id)) c.toMap(),
+      ],
+      'prize': '',
+      'winBy': 'others',
+      'express': true,
+      if (rivals.isNotEmpty) 'invitedIds': rivals,
+    });
+  }
+
+  /// Revancha: mismo grupo (los que siguen en el duelo) y mismas condiciones.
+  static Future<String> createRematch(FoodList l) async {
+    final rivals = [for (final u in l.memberIds) if (u != uid) u].take(9).toList();
+    final base = l.name.replaceAll(RegExp(r'\s*·\s*revancha( \d+)?$'), '');
+    final n = RegExp(r'revancha (\d+)$').firstMatch(l.name);
+    final next = n != null ? int.parse(n.group(1)!) + 1 : (l.name.endsWith('revancha') ? 2 : 1);
+    final name = next == 1 ? '$base · revancha' : '$base · revancha $next';
+    return createList(type: 'duel', name: _cut(name, 60), extra: {
+      'status': 'lobby',
+      'endMode': l.endMode,
+      'durationDays': l.durationDays,
+      'perPerson': l.perPerson,
+      'categories': l.categories.map((c) => c.toMap()).toList(),
+      'prize': l.prize,
+      'winBy': l.winBy,
+      if (l.express) 'express': true,
+      if (rivals.isNotEmpty) 'invitedIds': rivals,
+      'rematchOf': l.id,
+    });
+  }
+
+  /// "Me retiro": sigues viendo el duelo pero ya no compites.
+  static Future<void> retireFromDuel(FoodList l) async {
+    await listRef(l.id).update({'retiredIds': FieldValue.arrayUnion([uid])});
+    final a = await Notify.myAlias();
+    Notify.send(l.memberIds, 'duel_update', 'Se ha retirado alguien',
+        '$a se ha retirado de "${l.name}". Seguís sin su parte.', link: 'duel:${l.id}');
+  }
+
+  /// El creador expulsa a alguien. En la sala de espera sale del duelo; en marcha,
+  /// deja de competir (sus notas ya puestas no cuentan para ganar).
+  static Future<void> kickFromDuel(FoodList l, String who) async {
+    if (l.isLobby) {
+      await listRef(l.id).update({
+        'memberIds': FieldValue.arrayRemove([who]),
+        'members.$who': FieldValue.delete(),
+      });
+    } else {
+      await listRef(l.id).update({
+        'retiredIds': FieldValue.arrayUnion([who]),
+        'kickedIds': FieldValue.arrayUnion([who]),
+      });
+    }
+    Notify.send([who], 'duel_update', 'Te han sacado de un duelo',
+        'El creador de "${l.name}" te ha sacado del duelo.', link: 'duel:${l.id}');
+  }
+
+  /// El creador termina el duelo con lo que haya.
+  static Future<void> finishDuelNow(FoodList l) async {
+    await listRef(l.id).update({
+      'status': 'finished',
+      'finishedAt': FieldValue.serverTimestamp(),
+      'closedBy': 'owner',
+    });
+    final a = await Notify.myAlias();
+    Notify.send(l.memberIds, 'duel_finished', 'Duelo terminado',
+        '$a ha terminado "${l.name}" con lo que había. Ya están los resultados.', link: 'duel:${l.id}');
   }
 
   static Future<void> finishDuel(String listId) async {
@@ -1019,6 +1119,91 @@ class Db {
       });
     }
     await batch.commit();
+  }
+
+  // ------------------------------------------------- Listas: invitar y roles
+
+  /// Invita a amigos a una lista (como editores o como lectores).
+  static Future<void> inviteToList(FoodList l, List<String> uids, {required bool asViewer}) async {
+    final fresh = [for (final u in uids) if (!l.memberIds.contains(u)) u];
+    if (fresh.isEmpty) return;
+    await listRef(l.id).update({
+      'invitedIds': FieldValue.arrayUnion(fresh),
+      if (asViewer) 'invitedViewerIds': FieldValue.arrayUnion(fresh),
+    });
+    final a = await Notify.myAlias();
+    Notify.send(fresh, 'list_invite', 'Te invitan a una lista',
+        '$a te invita a "${l.name}"${asViewer ? ' (para verla)' : ''}.', link: 'list:${l.id}');
+  }
+
+  static Future<void> acceptListInvite(FoodList l) async {
+    final me = uid;
+    final profile = await getProfile(me);
+    final asViewer = l.invitedViewerIds.contains(me);
+    await listRef(l.id).update({
+      'memberIds': FieldValue.arrayUnion([me]),
+      'members.$me': profile?.alias ?? 'Alguien',
+      'invitedIds': FieldValue.arrayRemove([me]),
+      if (asViewer) 'invitedViewerIds': FieldValue.arrayRemove([me]),
+      if (asViewer) 'viewerIds': FieldValue.arrayUnion([me]),
+    });
+    Notify.send([l.ownerId], 'list_added', 'Han aceptado tu invitación',
+        '${profile?.alias ?? 'Alguien'} se ha unido a "${l.name}".', link: 'list:${l.id}');
+  }
+
+  static Future<void> declineListInvite(FoodList l) => listRef(l.id).update({
+        'invitedIds': FieldValue.arrayRemove([uid]),
+        if (l.invitedViewerIds.contains(uid)) 'invitedViewerIds': FieldValue.arrayRemove([uid]),
+      });
+
+  /// El creador cambia a alguien entre editor y lector.
+  static Future<void> setListViewer(FoodList l, String who, bool viewer) =>
+      listRef(l.id).update({
+        'viewerIds': viewer ? FieldValue.arrayUnion([who]) : FieldValue.arrayRemove([who]),
+      });
+
+  /// Quien entra con el enlace o el código: lector (true) o editor (false).
+  static Future<void> setJoinAsViewer(FoodList l, bool viewer) =>
+      listRef(l.id).update({'joinAsViewer': viewer});
+
+  /// El creador saca a alguien de la lista.
+  static Future<void> removeFromList(FoodList l, String who) => listRef(l.id).update({
+        'memberIds': FieldValue.arrayRemove([who]),
+        'members.$who': FieldValue.delete(),
+        if (l.viewerIds.contains(who)) 'viewerIds': FieldValue.arrayRemove([who]),
+      });
+
+  /// Listas: marcar/desmarcar lo tuyo ("he ido" o "quiero ir"). No cambia nada a los demás.
+  static Future<void> toggleListTag(String listId, Restaurant r, String field, bool on) =>
+      listRestaurants(listId).doc(r.id).update({
+        field: on ? FieldValue.arrayUnion([uid]) : FieldValue.arrayRemove([uid]),
+      });
+
+  /// Tu valoración en una lista se guarda también en Mis sitios (como visita), para que
+  /// lo tengas en tus Visitados y en tus estadísticas.
+  static Future<void> copyListVisitToMine(Restaurant r, Map<String, double?> scores) async {
+    final draft = RestaurantDraft(
+      name: r.name, zone: r.zone, cuisine: r.cuisine, address: r.address, lat: r.lat, lng: r.lng,
+      phone: r.phone, website: r.website, email: r.email, osmId: r.osmId,
+    );
+    final now = DateTime.now();
+    final same = await findMine(draft);
+    if (same != null) {
+      final today = same.visitDates.any((d) => d.year == now.year && d.month == now.month && d.day == now.day);
+      if (today) {
+        await saveMyRating(same, scores, date: now);
+      } else {
+        await addVisit(same, now, scores: scores);
+      }
+    } else {
+      final id = await addMyRestaurant(RestaurantDraft(
+        name: draft.name, zone: draft.zone, cuisine: draft.cuisine, address: draft.address,
+        lat: draft.lat, lng: draft.lng, phone: draft.phone, website: draft.website,
+        email: draft.email, osmId: draft.osmId, visitedAt: now,
+      ), visited: true);
+      await _mine.doc(id).update(_ratingUpdate(
+          Restaurant(id: id, name: draft.name), scores, now));
+    }
   }
 
   // ------------------------------------------------------------ Utilidades

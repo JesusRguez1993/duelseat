@@ -187,6 +187,95 @@ test('ataque: leer una lista ajena', async () => {
   await assertFails(getDoc(doc(db(C), 'lists', 'L1')));
 });
 
+// ------------------------------------------------------------ Duelos: retirarse, expulsar, terminar
+const seedDuel = (extra = {}) => env.withSecurityRulesDisabled(async (ctx) => {
+  const f = ctx.firestore();
+  await setDoc(doc(f, 'lists', 'D1'), {
+    type: 'duel', name: 'Duelo', ownerId: A, memberIds: [A, B, C], members: { [A]: 'Alice', [B]: 'Bob', [C]: 'Carol' },
+    status: 'active', endMode: 'count', perPerson: 1, startedAt: new Date(), retiredIds: [], kickedIds: [], ...extra,
+  });
+  await setDoc(doc(f, 'lists', 'D1', 'restaurants', 'R1'), { name: 'Bar', proposedBy: A, ratedBy: [], plan: 'visited' });
+});
+test('duelo: "Me retiro" lo puede hacer cualquier participante', async () => {
+  await seedDuel();
+  await assertSucceeds(updateDoc(doc(db(B), 'lists', 'D1'), { retiredIds: arrayUnion(B) }));
+});
+test('ataque: retirar a otro', async () => {
+  await seedDuel();
+  await assertFails(updateDoc(doc(db(B), 'lists', 'D1'), { retiredIds: arrayUnion(C) }));
+});
+test('duelo: el creador expulsa a alguien', async () => {
+  await seedDuel();
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'D1'), { retiredIds: arrayUnion(C), kickedIds: arrayUnion(C) }));
+});
+test('ataque: expulsar sin ser el creador', async () => {
+  await seedDuel();
+  await assertFails(updateDoc(doc(db(B), 'lists', 'D1'), { retiredIds: arrayUnion(C), kickedIds: arrayUnion(C) }));
+});
+test('duelo: el creador termina con lo que hay', async () => {
+  await seedDuel();
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'D1'), { status: 'finished', finishedAt: serverTimestamp(), closedBy: 'owner' }));
+});
+test('ataque: otro termina diciendo que es el creador', async () => {
+  await seedDuel();
+  await assertFails(updateDoc(doc(db(B), 'lists', 'D1'), { status: 'finished', finishedAt: serverTimestamp(), closedBy: 'owner' }));
+});
+test('ataque: quien se retiró no puede puntuar', async () => {
+  await seedDuel({ retiredIds: [B] });
+  await assertFails(setDoc(doc(db(B), 'lists', 'D1', 'ratings', `R1_${B}`), { restaurantId: 'R1', uid: B, scores: { comida: 5 }, updatedAt: serverTimestamp() }));
+});
+test('ataque: quien se retiró no puede proponer', async () => {
+  await seedDuel({ retiredIds: [B] });
+  await assertFails(addDoc(collection(db(B), 'lists', 'D1', 'restaurants'), { name: 'X', proposedBy: B, ratedBy: [] }));
+});
+test('duelo: el creador saca a alguien en la sala de espera', async () => {
+  await seedDuel({ status: 'lobby' });
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'D1'), { memberIds: [A, B], members: { [A]: 'Alice', [B]: 'Bob' } }));
+});
+
+// ------------------------------------------------------------ Listas: invitar, lectores, lo de cada uno
+test('lista: un editor invita a un amigo como lector', async () => {
+  await assertSucceeds(updateDoc(doc(db(B), 'lists', 'L1'), { invitedIds: arrayUnion(C), invitedViewerIds: arrayUnion(C) }));
+});
+test('lista: el invitado como lector entra como lector', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { invitedIds: [C], invitedViewerIds: [C] }));
+  await assertSucceeds(updateDoc(doc(db(C), 'lists', 'L1'), {
+    memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', invitedIds: [], invitedViewerIds: [], viewerIds: arrayUnion(C),
+  }));
+});
+test('ataque: invitado como lector que intenta entrar como editor', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { invitedIds: [C], invitedViewerIds: [C] }));
+  await assertFails(updateDoc(doc(db(C), 'lists', 'L1'), {
+    memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', invitedIds: [], invitedViewerIds: [],
+  }));
+});
+test('ataque: un lector no puede añadir sitios', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { viewerIds: [B] }));
+  await assertFails(addDoc(collection(db(B), 'lists', 'L1', 'restaurants'), { name: 'X', proposedBy: B, ratedBy: [] }));
+});
+test('lista: un lector marca lo suyo (he ido)', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { viewerIds: [B] }));
+  await assertSucceeds(updateDoc(doc(db(B), 'lists', 'L1', 'restaurants', 'R1'), { visitedBy: arrayUnion(B) }));
+});
+test('ataque: marcar "he ido" en nombre de otro', async () => {
+  await assertFails(updateDoc(doc(db(B), 'lists', 'L1', 'restaurants', 'R1'), { visitedBy: arrayUnion(A) }));
+});
+test('lista: con "solo ver por enlace" se entra como lector', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { joinAsViewer: true }));
+  await assertSucceeds(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', viewerIds: arrayUnion(C) }));
+});
+test('ataque: con "solo ver por enlace", entrar como editor', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { joinAsViewer: true }));
+  await assertFails(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol' }));
+});
+test('lista: el creador cambia a alguien a lector y lo saca', async () => {
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'L1'), { viewerIds: [B] }));
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'L1'), { memberIds: [A], members: { [A]: 'Alice' }, viewerIds: [] }));
+});
+test('ataque: un miembro se hace lector a otro', async () => {
+  await assertFails(updateDoc(doc(db(B), 'lists', 'L1'), { viewerIds: [A] }));
+});
+
 // ------------------------------------------------------------ Mis sitios
 test('mis sitios: guardar uno normal', async () => {
   await assertSucceeds(addDoc(collection(db(B), 'users', B, 'restaurants'), { name: 'Casa Pepe', zone: 'Madrid', notes: '', status: 'pending', visits: [], scores: {}, createdAt: serverTimestamp() }));

@@ -30,7 +30,8 @@ Future<void> addReservation(BuildContext context, {RestaurantDraft? place}) asyn
   place ??= await Navigator.push<RestaurantDraft>(
     context,
     MaterialPageRoute(
-      builder: (_) => RestaurantFormScreen(title: tr('Nueva reserva'), submitLabel: tr('Siguiente')),
+      builder: (_) => RestaurantFormScreen(
+          title: tr('Nueva reserva'), submitLabel: tr('Siguiente'), pickFromMine: true),
     ),
   );
   if (place == null || !context.mounted) return;

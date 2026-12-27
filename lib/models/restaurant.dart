@@ -67,6 +67,12 @@ class Restaurant {
   /// Personales: ids de sitios que el usuario dijo que NO son el mismo (revisión de repetidos).
   final List<String> notSameAs;
 
+  /// Listas compartidas: quién ha ido (cada uno marca lo suyo).
+  final List<String> visitedBy;
+
+  /// Listas compartidas: quién lo tiene como "quiero ir".
+  final List<String> wantBy;
+
   const Restaurant({
     required this.id,
     required this.name,
@@ -93,7 +99,12 @@ class Restaurant {
     this.proposedBy,
     this.ratedBy = const [],
     this.notSameAs = const [],
+    this.visitedBy = const [],
+    this.wantBy = const [],
   });
+
+  /// Listas: quién ha ido (lo marcado, más quien lo ha valorado).
+  Set<String> get wentBy => {...visitedBy, ...ratedBy};
 
   bool get visited => status == 'visited' || visitDates.isNotEmpty;
 
@@ -166,6 +177,8 @@ class Restaurant {
       proposedBy: m['proposedBy'] as String?,
       ratedBy: List<String>.from((m['ratedBy'] as List?) ?? const []),
       notSameAs: List<String>.from((m['notSameAs'] as List?) ?? const []),
+      visitedBy: List<String>.from((m['visitedBy'] as List?) ?? const []),
+      wantBy: List<String>.from((m['wantBy'] as List?) ?? const []),
     );
   }
 }

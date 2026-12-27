@@ -81,4 +81,7 @@ class Ev {
   static const recoAction = 'reco_action';
   static const contactClick = 'contact_click';
   static const placeView = 'place_view';
+  static const inviteShare = 'invite_share';
+  static const duelAction = 'duel_action';
+  static const mapsClick = 'maps_click';
 }

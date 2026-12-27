@@ -27,6 +27,10 @@ class RestaurantFormScreen extends StatefulWidget {
   final bool askPlan;
   final String submitLabel;
 
+  /// Arriba, un selector para elegir de tus Quiero ir, Favoritos, He ido o tus listas,
+  /// además de buscar (proponer en un duelo, añadir a una lista, nueva reserva).
+  final bool pickFromMine;
+
   const RestaurantFormScreen({
     super.key,
     this.title = 'Nuevo restaurante',
@@ -34,6 +38,7 @@ class RestaurantFormScreen extends StatefulWidget {
     this.askDate = false,
     this.askPlan = false,
     this.submitLabel = 'Guardar',
+    this.pickFromMine = false,
   });
 
   @override
@@ -65,6 +70,164 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   List<PlaceResult>? _results;
   Set<String> _mineIds = const {}; // resultados que ya están en tus sitios
   bool _showDetails = false;
+
+  // Selector de origen: 'want', 'fav', 'visited', 'lists' o 'search'.
+  String _source = 'search';
+  List<Restaurant> _mine = const [];
+  List<Restaurant> _fromLists = const [];
+  bool _listsLoaded = false;
+  final _filter = TextEditingController();
+
+  Future<void> _loadMine() async {
+    try {
+      final list = await Db.myRestaurantsStream().first.timeout(const Duration(seconds: 6));
+      if (!mounted) return;
+      setState(() {
+        _mine = list;
+        if (_source == 'search' && list.any((r) => r.wantToGo && !r.visited)) _source = 'want';
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadLists() async {
+    if (_listsLoaded) return;
+    _listsLoaded = true;
+    try {
+      final lists = (await Db.myListsStream().first.timeout(const Duration(seconds: 6)))
+          .where((l) => !l.isDuel)
+          .toList();
+      final out = <Restaurant>[];
+      final seen = <String>{};
+      for (final l in lists) {
+        for (final r in await Db.getListRestaurants(l.id)) {
+          final key = r.osmId.isNotEmpty ? r.osmId : CatalogService.normalize(r.name);
+          if (seen.add(key)) out.add(r);
+        }
+      }
+      out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      if (mounted) setState(() => _fromLists = out);
+    } catch (_) {}
+  }
+
+  List<Restaurant> get _sourceItems {
+    final List<Restaurant> base = switch (_source) {
+      'want' => _mine.where((r) => r.wantToGo && !r.visited).toList(),
+      'fav' => _mine.where((r) => r.favorite).toList(),
+      'visited' => _mine.where((r) => r.visited).toList(),
+      'lists' => _fromLists,
+      _ => const <Restaurant>[],
+    };
+    final q = CatalogService.normalize(_filter.text);
+    final here = LocationService.last;
+    final list = q.isEmpty
+        ? [...base]
+        : base.where((r) => CatalogService.normalize('${r.name} ${r.zone} ${r.cuisine}').contains(q)).toList();
+    if (here != null) {
+      double d(Restaurant r) => r.lat == null ? 1e9 : distanceKm(here.lat, here.lng, r.lat!, r.lng!);
+      list.sort((a, b) => d(a).compareTo(d(b)));
+    } else {
+      list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    }
+    return list;
+  }
+
+  void _pickMine(Restaurant r) {
+    _fill(PlaceResult(
+      osmId: r.osmId,
+      name: r.name,
+      address: r.address,
+      zone: r.zone,
+      cuisine: r.cuisine,
+      phone: r.phone,
+      website: r.website,
+      email: r.email,
+      lat: r.lat ?? 0,
+      lng: r.lng ?? 0,
+      kind: 'restaurant',
+    ));
+    setState(() {
+      _osmId = r.osmId;
+      if (r.lat == null) _lat = _lng = null;
+      _source = 'search';
+    });
+  }
+
+  Widget _sourceSelector() {
+    final options = [
+      ('want', '💚', tr('Quiero ir')),
+      ('fav', '❤️', tr('Favoritos')),
+      ('visited', '✅', tr('He ido')),
+      ('lists', '📋', tr('Mis listas')),
+      ('search', '🔎', tr('Buscar')),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final o in options)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _SourceChip(
+                emoji: o.$2,
+                label: o.$3,
+                selected: _source == o.$1,
+                onTap: () {
+                  setState(() => _source = o.$1);
+                  if (o.$1 == 'lists') _loadLists();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sourceList() {
+    final items = _sourceItems;
+    final here = LocationService.last;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 10),
+        TextField(
+          controller: _filter,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: tr('Filtrar por nombre, zona o cocina'),
+            prefixIcon: const Icon(Icons.filter_list_rounded),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              _source == 'lists' && !_listsLoaded ? tr('Cargando…') : tr('No hay sitios aquí. Prueba otra pestaña o busca.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted),
+            ),
+          ),
+        for (final r in items.take(60))
+          Card(
+            child: ListTile(
+              leading: Text(r.favorite ? '❤️' : (r.visited ? '✅' : '💚'), style: const TextStyle(fontSize: 20)),
+              title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                [if (r.cuisine.isNotEmpty) r.cuisine, if (r.zone.isNotEmpty) r.zone].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: here == null || r.lat == null
+                  ? null
+                  : Text(fmtDistance(distanceKm(here.lat, here.lng, r.lat!, r.lng!)),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              onTap: () => _pickMine(r),
+            ),
+          ),
+      ],
+    );
+  }
 
   // "Buscar en <país>": se deduce de tu ubicación si la compartes; se puede cambiar.
   Map<String, String> _countries = const {'ES': 'España'};
@@ -121,6 +284,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     _date = r?.visitedAt ?? DateTime.now();
     _plan = r?.plan ?? 'idea';
     _detectCountry();
+    if (widget.pickFromMine && r == null) _loadMine();
     _planDate = r == null ? null : (r.plan == 'booked' ? r.bookedFor : r.visitedAt);
     _lat = r?.lat;
     _lng = r?.lng;
@@ -138,7 +302,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_query, _name, _zone, _cuisine, _address, _phone, _website, _email, _notes]) {
+    for (final c in [_query, _name, _zone, _cuisine, _address, _phone, _website, _email, _notes, _filter]) {
       c.dispose();
     }
     _cuisineFocus.dispose();
@@ -324,13 +488,19 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
             children: [
+              if (widget.pickFromMine && widget.initial == null) ...[
+                _sourceSelector(),
+                if (_source != 'search') _sourceList(),
+                const SizedBox(height: 12),
+              ],
               // ---------------------------------------------- Buscador
+              if (!widget.pickFromMine || _source == 'search' || widget.initial != null) ...[
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _query,
-                      autofocus: widget.initial == null,
+                      autofocus: widget.initial == null && !widget.pickFromMine,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _search(),
                       decoration: InputDecoration(
@@ -429,6 +599,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
               ],
 
+              ],
               // --------------------------------------------- Seleccionado
               if (_lat != null && _results == null) ...[
                 const SizedBox(height: 14),
@@ -610,6 +781,41 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton(onPressed: _submit, child: Text(widget.submitLabel)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pestaña del selector de origen (Quiero ir, Favoritos…): grande, redondeada y clara.
+class _SourceChip extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _SourceChip({required this.emoji, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.aubergine : AppColors.lavender,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : AppColors.lavenderInk)),
             ],
           ),
         ),

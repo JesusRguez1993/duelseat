@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
 import '../utils/back_history.dart';
+import '../utils/invite_link.dart';
 import '../utils/nav.dart';
+import 'join_flow.dart';
 import 'duels_screen.dart';
 import 'friends_screen.dart';
 import 'home_screen.dart';
@@ -57,6 +59,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     BackHistory.shellVisible = true;
     WidgetsBinding.instance.addObserver(this);
     Metrics.markActive();
+    // Si se abrió la app con un enlace de invitación, unirse y abrir el duelo o la lista.
+    final code = InviteLink.take();
+    if (code != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) joinCodeAndOpen(context, code, fromLink: true);
+      });
+    }
   }
 
   @override

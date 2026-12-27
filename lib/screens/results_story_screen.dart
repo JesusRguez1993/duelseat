@@ -17,7 +17,9 @@ import '../l10n/i18n.dart';
 class ResultsStoryScreen extends StatefulWidget {
   final FoodList duel;
   final DuelResults results;
-  const ResultsStoryScreen({super.key, required this.duel, required this.results});
+  final String? bestPlace;
+  final double? bestScore;
+  const ResultsStoryScreen({super.key, required this.duel, required this.results, this.bestPlace, this.bestScore});
 
   @override
   State<ResultsStoryScreen> createState() => _ResultsStoryScreenState();
@@ -79,7 +81,7 @@ class _ResultsStoryScreenState extends State<ResultsStoryScreen> {
                       borderRadius: BorderRadius.circular(18),
                       child: RepaintBoundary(
                         key: _key,
-                        child: SizedBox(width: _w, height: _h, child: _StoryCard(widget.duel, widget.results)),
+                        child: SizedBox(width: _w, height: _h, child: _StoryCard(widget.duel, widget.results, widget.bestPlace, widget.bestScore)),
                       ),
                     ),
                   ),
@@ -113,7 +115,9 @@ class _ResultsStoryScreenState extends State<ResultsStoryScreen> {
 class _StoryCard extends StatelessWidget {
   final FoodList d;
   final DuelResults res;
-  const _StoryCard(this.d, this.res);
+  final String? bestPlace;
+  final double? bestScore;
+  const _StoryCard(this.d, this.res, this.bestPlace, this.bestScore);
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +232,22 @@ class _StoryCard extends StatelessWidget {
                     ),
                   ),
                 const Spacer(),
-                for (final (a, who) in awards)
+                if (bestPlace != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0x336FD6B8), borderRadius: BorderRadius.circular(14)),
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: tr('🍽️ El mejor sitio: '), style: t(14, color: AppColors.mint, w: FontWeight.w800)),
+                        TextSpan(text: '$bestPlace${bestScore != null ? ' · ${fmtScore(bestScore)}' : ''}', style: t(14)),
+                      ]),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                for (final (a, who) in awards.take(bestPlace != null ? 1 : 2))
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 8),

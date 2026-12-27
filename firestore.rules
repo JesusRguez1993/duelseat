@@ -116,7 +116,8 @@ service cloud.firestore {
           && request.resource.data.read == false
           && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'link', 'from', 'read', 'at'])
           && request.resource.data.type in ['friend_request', 'friend_accepted', 'duel_invite',
-               'duel_joined', 'duel_started', 'duel_proposal', 'duel_finished', 'list_added']
+               'duel_joined', 'duel_started', 'duel_proposal', 'duel_finished', 'list_added',
+               'list_invite', 'duel_update']
           && request.resource.data.title is string && request.resource.data.title.size() <= 80
           && request.resource.data.body is string && request.resource.data.body.size() <= 300
           && related(request.resource.data);
@@ -128,7 +129,7 @@ service cloud.firestore {
         return (d.type in ['friend_request', 'friend_accepted'] && d.link == 'friends'
                 && exists(/databases/$(database)/documents/friendships/$(pair(me(), userId))))
           || (d.type in ['duel_invite', 'duel_joined', 'duel_started', 'duel_proposal',
-                         'duel_finished', 'list_added']
+                         'duel_finished', 'list_added', 'list_invite', 'duel_update']
               && d.link is string && d.link.matches('^(duel|list):[A-Za-z0-9]{1,40}$')
               && sharesList(d.link.split(':')[1]));
       }
@@ -164,7 +165,8 @@ service cloud.firestore {
         && request.resource.data.uid == me()
         && request.resource.data.type in ['booking_click', 'voucher_interest', 'join_code',
                                           'place_search', 'invite_copy', 'contact_click',
-                                          'reco_action', 'startup', 'place_view']
+                                          'reco_action', 'startup', 'place_view',
+                                          'invite_share', 'duel_action', 'maps_click']
         && request.resource.data.keys().hasOnly(['type', 'uid', 'at', 'platform', 'props'])
         && request.resource.data.props is map
         && request.resource.data.props.size() <= 8
@@ -370,6 +372,15 @@ service cloud.firestore {
       function isMember() { return signedIn() && me() in resource.data.memberIds; }
       function isOwner() { return signedIn() && resource.data.ownerId == me(); }
       function isDuel() { return resource.data.type == 'duel'; }
+      function viewers() { return resource.data.get('viewerIds', []); }
+      function retired() { return resource.data.get('retiredIds', []); }
+      // Diferencia exacta entre dos listas vistas como conjuntos.
+      function addsOnly(after, before, who) {
+        return after.toSet() == before.toSet().union([who].toSet());
+      }
+      function removesOnly(after, before, who) {
+        return after.toSet() == before.toSet().difference([who].toSet());
+      }
 
       function validNew() {
         let d = request.resource.data;
@@ -378,71 +389,119 @@ service cloud.firestore {
           && d.members.keys().hasOnly([me()])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && (d.type == 'shared' || (d.type == 'duel' && d.status == 'lobby'))
+          && d.get('viewerIds', []) == []
+          && d.get('retiredIds', []) == [] && d.get('kickedIds', []) == []
+          && (!('express' in d) || d.express is bool)
+          && (!('joinAsViewer' in d) || d.joinAsViewer is bool)
           && validInvites(d);
       }
 
-      // Amigos invitados a un duelo: como máximo 9 y nunca uno mismo.
+      // Amigos invitados: como máximo 9 en un duelo (30 en una lista) y nunca uno mismo.
+      // Los invitados como lectores tienen que estar también entre los invitados.
       function validInvites(d) {
-        return !('invitedIds' in d)
-          || (d.invitedIds is list && d.invitedIds.size() <= 9 && !(me() in d.invitedIds));
+        return (!('invitedIds' in d)
+            || (d.invitedIds is list && !(me() in d.invitedIds)
+                && d.invitedIds.size() <= (d.type == 'duel' ? 9 : 30)))
+          && (!('invitedViewerIds' in d)
+            || (d.invitedViewerIds is list && d.get('invitedIds', []).hasAll(d.invitedViewerIds)));
       }
       function isInvited() {
         return signedIn() && me() in resource.data.get('invitedIds', []);
       }
 
-      // Aceptar una invitación: entrar y salir de la lista de invitados a la vez.
+      // Aceptar una invitación: entrar y salir de la lista de invitados a la vez. Si te
+      // invitaron como lector, entras como lector.
       function acceptingInvite() {
         let d = request.resource.data;
-        return isInvited() && isDuel() && resource.data.status == 'lobby'
-          && changed().hasOnly(['memberIds', 'members', 'invitedIds'])
+        let asViewer = me() in resource.data.get('invitedViewerIds', []);
+        return isInvited() && (!isDuel() || resource.data.status == 'lobby')
+          && changed().hasOnly(['memberIds', 'members', 'invitedIds', 'invitedViewerIds', 'viewerIds'])
           && d.memberIds.size() == resource.data.memberIds.size() + 1
           && d.memberIds.hasAll(resource.data.memberIds)
           && me() in d.memberIds
-          && d.memberIds.size() <= 10
+          && (!isDuel() || d.memberIds.size() <= 10)
           && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
-          && d.invitedIds == resource.data.invitedIds.removeAll([me()]);
+          && d.invitedIds == resource.data.invitedIds.removeAll([me()])
+          && removesOnly(d.get('invitedViewerIds', []), resource.data.get('invitedViewerIds', []), me())
+          && (asViewer ? addsOnly(d.get('viewerIds', []), viewers(), me())
+                       : d.get('viewerIds', []) == viewers());
       }
 
       // Rechazar: solo quitarse de los invitados.
       function decliningInvite() {
         return isInvited()
-          && changed().hasOnly(['invitedIds'])
-          && request.resource.data.invitedIds == resource.data.invitedIds.removeAll([me()]);
+          && changed().hasOnly(['invitedIds', 'invitedViewerIds'])
+          && request.resource.data.invitedIds == resource.data.invitedIds.removeAll([me()])
+          && removesOnly(request.resource.data.get('invitedViewerIds', []),
+                         resource.data.get('invitedViewerIds', []), me());
       }
 
-      // Unirse con el código: solo se añade uno mismo. Duelos: solo en la sala
-      // de espera y como máximo 10.
+      // Unirse con el código o el enlace: solo se añade uno mismo. Duelos: solo en la sala
+      // de espera y como máximo 10. Listas "solo lectura por enlace": entras como lector.
       function joining() {
         let d = request.resource.data;
         return signedIn()
           && !(me() in resource.data.memberIds)
-          && changed().hasOnly(['memberIds', 'members'])
+          && changed().hasOnly(['memberIds', 'members', 'viewerIds'])
           && d.memberIds.size() == resource.data.memberIds.size() + 1
           && d.memberIds.hasAll(resource.data.memberIds)
           && me() in d.memberIds
           && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
-          && (!isDuel() || (resource.data.status == 'lobby' && d.memberIds.size() <= 10));
+          && (!isDuel() || (resource.data.status == 'lobby' && d.memberIds.size() <= 10))
+          && (!isDuel() && resource.data.get('joinAsViewer', false)
+              ? addsOnly(d.get('viewerIds', []), viewers(), me())
+              : d.get('viewerIds', []) == viewers());
       }
 
       function leaving() {
         let d = request.resource.data;
         return isMember() && !isOwner()
-          && changed().hasOnly(['memberIds', 'members'])
+          && changed().hasOnly(['memberIds', 'members', 'viewerIds'])
           && d.memberIds.size() == resource.data.memberIds.size() - 1
           && resource.data.memberIds.hasAll(d.memberIds)
           && !(me() in d.memberIds)
           && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+          && removesOnly(d.get('viewerIds', []), viewers(), me())
           && (!isDuel() || resource.data.status == 'lobby');
       }
 
+      // El creador saca a alguien (lista, o duelo aún sin empezar).
+      function ownerRemoving() {
+        let d = request.resource.data;
+        let gone = resource.data.memberIds.toSet().difference(d.memberIds.toSet());
+        return isOwner()
+          && (!isDuel() || resource.data.status == 'lobby')
+          && changed().hasOnly(['memberIds', 'members', 'viewerIds'])
+          && d.memberIds.size() == resource.data.memberIds.size() - 1
+          && resource.data.memberIds.hasAll(d.memberIds)
+          && me() in d.memberIds
+          && d.members.keys().toSet() == d.memberIds.toSet()
+          && d.get('viewerIds', []).toSet() == viewers().toSet().difference(gone);
+      }
+
       function ownerEdit() {
+        let d = request.resource.data;
         return isOwner() && (
-          (!isDuel() && changed().hasOnly(['name']))
+          (!isDuel() && changed().hasOnly(['name', 'joinAsViewer', 'invitedIds', 'invitedViewerIds', 'viewerIds'])
+              && (!('joinAsViewer' in d) || d.joinAsViewer is bool)
+              && resource.data.memberIds.hasAll(d.get('viewerIds', []))
+              && !(me() in d.get('viewerIds', []))
+              && validInvites(d))
           || (isDuel() && resource.data.status == 'lobby'
               && changed().hasOnly(['name', 'endMode', 'durationDays', 'perPerson',
                                     'categories', 'prize', 'winBy', 'invitedIds'])
-              && validInvites(request.resource.data))
+              && validInvites(d))
         );
+      }
+
+      // En una lista, cualquiera que pueda editar invita a amigos (solo añadir invitados).
+      function memberInviting() {
+        let d = request.resource.data;
+        return isMember() && !isDuel() && !(me() in viewers())
+          && changed().hasOnly(['invitedIds', 'invitedViewerIds'])
+          && d.invitedIds.hasAll(resource.data.get('invitedIds', []))
+          && d.get('invitedViewerIds', []).hasAll(resource.data.get('invitedViewerIds', []))
+          && validInvites(d);
       }
 
       function starting() {
@@ -456,7 +515,8 @@ service cloud.firestore {
               || (d.endsAt is timestamp && d.endsAt > request.time));
       }
 
-      // Cualquier participante puede cerrar el duelo cuando se cumple la condición.
+      // Cualquier participante puede cerrar el duelo cuando se cumple la condición (el
+      // servidor comprueba que de verdad estaba completo y, si no, lo reabre).
       function finishing() {
         return isMember() && isDuel()
           && resource.data.status == 'active'
@@ -465,10 +525,40 @@ service cloud.firestore {
           && (resource.data.endMode == 'count' || request.time >= resource.data.endsAt);
       }
 
+      // El creador termina el duelo con lo que haya ("Terminar con lo que hay").
+      function ownerFinishing() {
+        return isOwner() && isDuel()
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'finished'
+          && request.resource.data.closedBy == 'owner'
+          && changed().hasOnly(['status', 'finishedAt', 'closedBy']);
+      }
+
+      // "Me retiro": un participante deja de competir (sigue viendo el duelo).
+      function retiring() {
+        return isMember() && isDuel() && resource.data.status == 'active'
+          && changed().hasOnly(['retiredIds'])
+          && addsOnly(request.resource.data.retiredIds, retired(), me());
+      }
+
+      // El creador expulsa a un participante con el duelo en marcha.
+      function kicking() {
+        let d = request.resource.data;
+        let who = d.retiredIds.toSet().difference(retired().toSet());
+        return isOwner() && isDuel() && resource.data.status == 'active'
+          && changed().hasOnly(['retiredIds', 'kickedIds'])
+          && who.size() == 1
+          && resource.data.memberIds.toSet().hasAll(who)
+          && !who.hasAny([me()])
+          && d.retiredIds.toSet() == retired().toSet().union(who)
+          && d.kickedIds.toSet() == resource.data.get('kickedIds', []).toSet().union(who);
+      }
+
       allow read: if isMember() || isInvited();
       allow create: if signedIn() && validNew();
       allow update: if joining() || leaving() || ownerEdit() || starting() || finishing()
-        || acceptingInvite() || decliningInvite();
+        || acceptingInvite() || decliningInvite() || ownerRemoving() || memberInviting()
+        || ownerFinishing() || retiring() || kicking();
       allow delete: if isOwner();
 
       function listData() {
@@ -479,11 +569,16 @@ service cloud.firestore {
         let l = listData();
         return l.type == 'shared' || l.status == 'active';
       }
+      // Puede añadir o editar sitios: no es lector (listas) ni se ha retirado (duelos).
+      function listEditor() {
+        let l = listData();
+        return listMember() && !(me() in l.get('viewerIds', [])) && !(me() in l.get('retiredIds', []));
+      }
 
       // Restaurantes de la lista / propuestas del duelo.
       match /restaurants/{restaurantId} {
         allow read: if listMember();
-        allow create: if listMember() && editable()
+        allow create: if listEditor() && editable()
           && request.resource.data.proposedBy == me()
           && request.resource.data.ratedBy == []
           && request.resource.data.name is string
@@ -498,17 +593,27 @@ service cloud.firestore {
               && request.resource.data.ratedBy.size() == resource.data.ratedBy.size() + 1
               && request.resource.data.ratedBy.hasAll(resource.data.ratedBy)
               && me() in request.resource.data.ratedBy)
-          // Estado de la propuesta (propuesta, reservado, ya fuimos): cualquiera.
-          || (changed().hasOnly(['plan', 'status', 'bookedFor', 'visitedAt'])
+          // Listas: cada uno marca lo suyo ("he ido", "quiero ir"), también los lectores.
+          || (listData().type == 'shared' && changed().hasOnly(['visitedBy', 'wantBy'])
+              && (resource.data.get('visitedBy', []).toSet()
+                    .difference(request.resource.data.get('visitedBy', []).toSet())
+                  .union(request.resource.data.get('visitedBy', []).toSet()
+                    .difference(resource.data.get('visitedBy', []).toSet()))).hasOnly([me()])
+              && (resource.data.get('wantBy', []).toSet()
+                    .difference(request.resource.data.get('wantBy', []).toSet())
+                  .union(request.resource.data.get('wantBy', []).toSet()
+                    .difference(resource.data.get('wantBy', []).toSet()))).hasOnly([me()]))
+          // Estado de la propuesta (propuesta, reservado, ya fuimos): quien pueda editar.
+          || (listEditor() && changed().hasOnly(['plan', 'status', 'bookedFor', 'visitedAt'])
               && request.resource.data.plan in ['idea', 'booked', 'visited'])
-          // Editar datos: quien lo propuso (o cualquiera en listas compartidas).
-          || (!changed().hasAny(['proposedBy', 'ratedBy'])
+          // Editar datos: quien lo propuso (o cualquier editor en listas compartidas).
+          || (listEditor() && !changed().hasAny(['proposedBy', 'ratedBy', 'visitedBy', 'wantBy'])
               && request.resource.data.get('plan', 'idea') in ['idea', 'booked', 'visited']
               && (resource.data.proposedBy == me() || listData().type == 'shared'))
         );
         allow delete: if listMember() && (
           listData().ownerId == me()
-          || (resource.data.proposedBy == me() && editable())
+          || (resource.data.proposedBy == me() && editable() && listEditor())
         );
       }
 
@@ -534,6 +639,7 @@ service cloud.firestore {
           || listData().status == 'finished'
         );
         allow create, update: if listMember()
+          && !(me() in listData().get('retiredIds', []))
           && ratingOwner() == me()
           && request.resource.data.uid == me()
           && request.resource.data.restaurantId == ratingRestaurant()

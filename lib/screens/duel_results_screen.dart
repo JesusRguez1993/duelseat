@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../logic/awards.dart';
 import '../logic/duel_scoring.dart';
+import '../logic/duel_insights.dart';
 import '../models/food_list.dart';
+import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'duel_screen.dart';
 import 'results_story_screen.dart';
 import '../l10n/i18n.dart';
 
-/// Resultados de un duelo terminado. Solo muestra medias, nunca la nota
-/// concreta que cada persona puso a cada restaurante.
+/// Resultados de un duelo terminado: quién gana y por qué, el mejor sitio, los piques
+/// (quién te puntuó mejor y peor) y, plegadas, todas las notas y el detalle por apartados.
+/// Las notas se desvelan al terminar: es un juego entre amigos.
 class DuelResultsScreen extends StatefulWidget {
   final FoodList duel;
   const DuelResultsScreen({super.key, required this.duel});
@@ -90,22 +94,45 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
 
   late final Future<DuelResults> _future = _load();
   late String _view = widget.duel.winBy;
+  List<Restaurant> _places = const [];
+  List<Rating> _ratings = const [];
+  DuelInsights? _insights;
+  bool _rematching = false;
 
   FoodList get d => widget.duel;
+  List<String> get _players => d.activeIds;
 
   Future<DuelResults> _load() async {
     final restaurants = await Db.getListRestaurants(d.id);
     final ratings = await Db.getListRatings(d.id);
+    final scored = restaurants.map((r) => ScoredRestaurant(r.id, r.proposedBy ?? '', r.ratedBy)).toList();
+    final sr = ratings.map((x) => ScoredRating(x.restaurantId, x.uid, x.scores)).toList();
+    _places = restaurants;
+    _ratings = ratings;
+    _insights = DuelInsights(restaurants: scored, ratings: sr, players: _players);
     return computeDuelResults(
-      members: d.memberIds,
+      members: _players,
       categoryIds: d.categories.map((c) => c.id).toList(),
-      restaurants: restaurants
-          .map((r) => ScoredRestaurant(r.id, r.proposedBy ?? '', r.ratedBy))
-          .toList(),
-      ratings: ratings
-          .map((x) => ScoredRating(x.restaurantId, x.uid, x.scores))
-          .toList(),
+      restaurants: scored,
+      ratings: sr,
     );
+  }
+
+  String _placeName(String id) => _places.where((r) => r.id == id).firstOrNull?.name ?? '?';
+  String _who(String uid) => uid == Db.uid ? tr('Tú') : d.alias(uid);
+
+  Future<void> _rematch() async {
+    setState(() => _rematching = true);
+    try {
+      final id = await Db.createRematch(d);
+      Metrics.log(Ev.duelAction, {'a': 'rematch'});
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DuelScreen(listId: id)));
+    } catch (e) {
+      if (mounted) showSnack(context, trf('No se pudo crear la revancha: {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _rematching = false);
+    }
   }
 
   List<String> _names(List<String> uids) => uids.map(d.alias).toList();
@@ -121,14 +148,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
             builder: (context, snap) => IconButton(
               tooltip: tr('Compartir como historia'),
               icon: const Icon(Icons.ios_share_rounded),
-              onPressed: !snap.hasData
-                  ? null
-                  : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ResultsStoryScreen(duel: d, results: snap.data!),
-                        ),
-                      ),
+              onPressed: !snap.hasData ? null : () => _openStory(snap.data!),
             ),
           ),
           const SizedBox(width: 6),
@@ -149,36 +169,77 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
                 children: [
                   _winnerCard(res),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ResultsStoryScreen(duel: d, results: res),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: AppColors.peach,
+                            foregroundColor: AppColors.aubergine,
+                          ),
+                          onPressed: _rematching ? null : _rematch,
+                          icon: const Text('🔁', style: TextStyle(fontSize: 18)),
+                          label: Text(tr('¡Revancha!'), style: const TextStyle(fontWeight: FontWeight.w800)),
                         ),
                       ),
-                      icon: const Icon(Icons.ios_share_rounded),
-                      label: Text(tr('Compartir en tu historia')),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                          onPressed: () => _openStory(res),
+                          icon: const Icon(Icons.ios_share_rounded),
+                          label: Text(tr('A tu historia')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                    child: Text(tr('Revancha: mismo grupo y mismas reglas; les llega el reto al momento.'),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ),
                   if (d.prize.isNotEmpty && res.winners(d.winBy).isNotEmpty) _voucherCard(),
+                  ..._highlights(),
                   SectionTitle(tr('Clasificación')),
                   _ranking(res),
+                  ..._piques(),
                   SectionTitle(tr('Premios de broma')),
                   _awards(res),
-                  SectionTitle(tr('Por apartados')),
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: 'others', label: Text(tr('Nota de los demás'))),
-                      ButtonSegment(value: 'all', label: Text(tr('Con la propia'))),
-                    ],
-                    selected: {_view},
-                    onSelectionChanged: (s) => setState(() => _view = s.first),
-                  ),
                   const SizedBox(height: 8),
-                  _table(res),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ExpansionTile(
+                      leading: const Text('👀', style: TextStyle(fontSize: 22)),
+                      title: Text(tr('Todas las notas, al descubierto'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text(tr('Quién puso qué a cada sitio')),
+                      children: [_allNotes()],
+                    ),
+                  ),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ExpansionTile(
+                      leading: const Text('📊', style: TextStyle(fontSize: 22)),
+                      title: Text(tr('Detalle por apartados'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: SegmentedButton<String>(
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment(value: 'others', label: Text(tr('Nota de los demás'))),
+                              ButtonSegment(value: 'all', label: Text(tr('Con la propia'))),
+                            ],
+                            selected: {_view},
+                            onSelectionChanged: (s) => setState(() => _view = s.first),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _table(res),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -188,65 +249,218 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
     );
   }
 
-  Widget _winnerCard(DuelResults res) {
-    final scheme = Theme.of(context).colorScheme;
-    final winners = res.winners(d.winBy);
-    final String title;
-    if (winners.isEmpty) {
-      title = 'No hay notas suficientes para decidir';
-    } else if (winners.length == 1) {
-      title = '¡Gana ${d.alias(winners.first)}!';
-    } else {
-      title = 'Empate entre ${joinNames(_names(winners))}';
-    }
-    return Card(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const Text('🏆', style: TextStyle(fontSize: 56)),
-            if (winners.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final w in winners)
-                    UserAvatar(uid: w, name: d.alias(w), radius: 30),
-                ],
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: scheme.onPrimaryContainer)),
-            if (winners.isNotEmpty)
-              Text(
-                'con ${fmtScore(res.scores[winners.first]?.total(d.winBy))} ⭐ '
-                '(${d.winBy == 'all' ? 'nota total' : 'nota de los demás'})',
-                style: TextStyle(color: scheme.onPrimaryContainer),
-              ),
-            if (d.prize.isNotEmpty && winners.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  winners.length == 1
-                      ? trf('🎁 Se lleva: {0}', [d.prize])
-                      : trf('🎁 Premio en juego: {0} (¿desempate?)', [d.prize]),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ],
+  void _openStory(DuelResults res) {
+    final best = _insights?.best();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ResultsStoryScreen(
+          duel: d,
+          results: res,
+          bestPlace: best == null ? null : _placeName(best.restaurantId),
+          bestScore: best?.average,
         ),
+      ),
+    );
+  }
+
+  /// Una frase que explica el resultado a la primera.
+  String _headline(DuelResults res) {
+    final w = res.winners(d.winBy);
+    if (w.isEmpty) return tr('No hubo notas suficientes para decidir un ganador.');
+    final score = fmtScore(res.scores[w.first]?.total(d.winBy));
+    final how = d.winBy == 'all' ? tr('de media') : tr('de media según los demás');
+    if (w.length > 1) return trf('Empate a {0} {1}. ¿Desempate en la revancha?', [score, how]);
+    final order = res.ranking(d.winBy);
+    final second = order.length > 1 ? res.scores[order[1]]?.total(d.winBy) : null;
+    final top = res.scores[w.first]?.total(d.winBy);
+    final margin = second != null && top != null ? top - second : null;
+    final who = w.first == Db.uid ? tr('Ganas tú') : trf('Gana {0}', [d.alias(w.first)]);
+    final extra = margin == null
+        ? ''
+        : margin < 0.15
+            ? tr(' ¡Por los pelos!')
+            : (margin >= 1 ? tr(' Paliza.') : '');
+    return trf('{0}: sus sitios sacaron un {1} {2}.{3}', [who, score, how, extra]);
+  }
+
+  Widget _winnerCard(DuelResults res) {
+    final winners = res.winners(d.winBy);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.aubergine, Color(0xFF7A3B6E), Color(0xFFE88A6A)],
+        ),
+      ),
+      child: Column(
+        children: [
+          const Text('🏆', style: TextStyle(fontSize: 54)),
+          if (winners.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final w in winners)
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(color: AppColors.peach, shape: BoxShape.circle),
+                    child: UserAvatar(uid: w, name: d.alias(w), radius: 34),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            winners.isEmpty
+                ? tr('Sin ganador')
+                : winners.length == 1
+                    ? (winners.first == Db.uid ? tr('¡Has ganado!') : trf('¡Gana {0}!', [d.alias(winners.first)]))
+                    : trf('Empate: {0}', [joinNames(_names(winners))]),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white),
+          ),
+          const SizedBox(height: 6),
+          Text(_headline(res),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 15)),
+          if (d.closedBy == 'owner') ...[
+            const SizedBox(height: 6),
+            Text(trf('{0} terminó el duelo con lo que había.', [d.alias(d.ownerId)]),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+          ],
+          if (d.prize.isNotEmpty && winners.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                winners.length == 1 ? trf('🎁 Se lleva: {0}', [d.prize]) : trf('🎁 Premio en juego: {0}', [d.prize]),
+                style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// El mejor sitio del duelo y el que nadie repetiría.
+  List<Widget> _highlights() {
+    final ins = _insights;
+    if (ins == null) return const [];
+    final best = ins.best();
+    final worst = ins.worst();
+    if (best == null) return const [];
+    Widget tile(String emoji, String title, PlaceScore p, Color bg) {
+      final r = _places.where((x) => x.id == p.restaurantId).firstOrNull;
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$emoji $title', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(r?.name ?? '?', maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 2),
+              Text(trf('{0} ⭐ · propuesto por {1}', [fmtScore(p.average), _who(r?.proposedBy ?? '')]),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return [
+      SectionTitle(tr('Lo mejor y lo peor')),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          tile('🍽️', tr('El mejor sitio'), best, AppColors.mintSoft),
+          if (worst != null) ...[const SizedBox(width: 10), tile('🙈', tr('El que nadie repetiría'), worst, AppColors.peachSoft)],
+        ],
+      ),
+    ];
+  }
+
+  /// Piques: quién te puntuó mejor y peor, el más creído y la mayor discusión.
+  List<Widget> _piques() {
+    final ins = _insights;
+    if (ins == null || _players.length < 2) return const [];
+    final tiles = <Widget>[];
+    final me = Db.uid;
+    if (_players.contains(me)) {
+      final raters = ins.ratersOf(me);
+      if (raters.isNotEmpty) {
+        tiles.add(_pique('💖', tr('Tu mayor fan'),
+            trf('{0} puso a tus sitios un {1} de media.', [d.alias(raters.first.uid), fmtScore(raters.first.average)])));
+        if (raters.length > 1 || raters.first.average < 3) {
+          final low = raters.last;
+          tiles.add(_pique('🔪', tr('Quien peor te puntuó'),
+              trf('{0}: un {1} a tus sitios. Esto no se olvida.', [d.alias(low.uid), fmtScore(low.average)])));
+        }
+      }
+    }
+    final self = ins.mostSelfConfident();
+    if (self != null) {
+      tiles.add(_pique('🦚', tr('El más creído'),
+          trf('{0} se puntuó {1} puntos más que los demás a sus propios sitios.', [_who(self.uid), fmtScore(self.average)])));
+    }
+    final dis = ins.biggestDisagreement();
+    if (dis != null) {
+      tiles.add(_pique('🥊', tr('La gran discusión'),
+          trf('{0}: {1} le dio un {2} y {3} un {4}.',
+              [_placeName(dis.restaurantId), _who(dis.highUid), fmtScore(dis.high), _who(dis.lowUid), fmtScore(dis.low)])));
+    }
+    if (tiles.isEmpty) return const [];
+    return [SectionTitle(tr('Piques')), Card(child: Column(children: tiles))];
+  }
+
+  Widget _pique(String emoji, String title, String text) => ListTile(
+        leading: Text(emoji, style: const TextStyle(fontSize: 28)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(text),
+      );
+
+  /// Tabla sitios × personas con la nota de cada uno.
+  Widget _allNotes() {
+    final people = d.memberIds;
+    String cell(String rid, String uid) {
+      final x = _ratings.where((r) => r.restaurantId == rid && r.uid == uid).firstOrNull;
+      return x == null ? '—' : fmtScore(x.average);
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columnSpacing: 16,
+        columns: [
+          DataColumn(label: Text(tr('Sitio'))),
+          for (final u in people) DataColumn(label: Text(_who(u)), numeric: true),
+        ],
+        rows: [
+          for (final r in _places)
+            DataRow(cells: [
+              DataCell(SizedBox(
+                width: 140,
+                child: Text('${r.name}\n${tr('de')} ${_who(r.proposedBy ?? '')}',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              )),
+              for (final u in people)
+                DataCell(Text(cell(r.id, u),
+                    style: TextStyle(
+                        fontWeight: u == r.proposedBy ? FontWeight.w400 : FontWeight.w700,
+                        fontStyle: u == r.proposedBy ? FontStyle.italic : FontStyle.normal))),
+            ]),
+        ],
       ),
     );
   }
@@ -257,6 +471,15 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
     return Card(
       child: Column(
         children: [
+          for (final uid in d.retiredIds)
+            Opacity(
+              opacity: 0.5,
+              child: ListTile(
+                leading: UserAvatar(uid: uid, name: d.alias(uid)),
+                title: Text(d.alias(uid)),
+                subtitle: Text(tr('Se retiró: fuera de la clasificación')),
+              ),
+            ),
           for (var i = 0; i < order.length; i++)
             Builder(builder: (context) {
               final uid = order[i];
@@ -275,9 +498,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 ),
                 title: Text(d.alias(uid),
                     style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  trf('{0} restaurantes · Demás {1} · Total {2}', [s?.restaurants ?? 0, fmtScore(s?.totalOthers), fmtScore(s?.totalAll)]),
-                ),
+                subtitle: Text(trf('{0} sitios propuestos', [s?.restaurants ?? 0])),
                 trailing: ScoreBadge(s?.total(d.winBy), big: true),
               );
             }),
@@ -297,11 +518,11 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
     }
     final generous = res.mostGenerous();
     final harsh = res.harshest();
-    if (d.memberIds.length > 1 && generous.isNotEmpty) {
+    if (_players.length > 1 && generous.isNotEmpty) {
       tiles.add(_awardTile(generousAward,
           trf('{0} · puso de media {1}', [joinNames(_names(generous)), fmtScore(res.scores[generous.first]?.givenAverage)])));
     }
-    if (d.memberIds.length > 1 && harsh.isNotEmpty) {
+    if (_players.length > 1 && harsh.isNotEmpty) {
       tiles.add(_awardTile(harshAward,
           trf('{0} · puso de media {1}', [joinNames(_names(harsh)), fmtScore(res.scores[harsh.first]?.givenAverage)])));
     }
@@ -322,7 +543,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
 
   Widget _table(DuelResults res) {
     final scheme = Theme.of(context).colorScheme;
-    final members = d.memberIds;
+    final members = _players;
 
     DataCell cell(double? v, List<String> best, String uid) => DataCell(Text(
           fmtScore(v),

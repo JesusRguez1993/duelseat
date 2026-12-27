@@ -10,6 +10,7 @@ import 'l10n/i18n.dart';
 import 'screens/auth_gate.dart';
 import 'theme.dart';
 import 'utils/back_history.dart';
+import 'utils/invite_link.dart';
 import 'utils/nav.dart';
 import 'utils/local_store.dart';
 import 'utils/reload.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   themeSetting.addListener(() => localSet('theme', themeSetting.value));
   I18n.init();
   BackHistory.init();
+  InviteLink.captureFromUrl();
   runApp(const DuelsEatApp());
 }
 

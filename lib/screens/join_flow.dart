@@ -17,9 +17,14 @@ Future<void> joinWithCodeFlow(BuildContext context) async {
     uppercase: true,
   );
   if (code == null || !context.mounted) return;
+  await joinCodeAndOpen(context, code);
+}
+
+/// Se une con un código (escrito o de un enlace) y abre el duelo o la lista.
+Future<void> joinCodeAndOpen(BuildContext context, String code, {bool fromLink = false}) async {
   try {
     final res = await Db.joinWithCode(code);
-    Metrics.log(Ev.joinCode, {'type': res.type});
+    Metrics.log(Ev.joinCode, {'type': res.type, 'src': fromLink ? 'link' : 'code'});
     if (!context.mounted) return;
     await Navigator.push(
       context,

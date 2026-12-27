@@ -7,6 +7,7 @@ import '../utils/format.dart';
 import '../widgets/avatar.dart';
 import '../widgets/invitations.dart';
 import 'duel_create_screen.dart';
+import 'duel_express.dart';
 import 'duel_screen.dart';
 import 'join_flow.dart';
 import '../l10n/i18n.dart';
@@ -29,6 +30,12 @@ class _DuelsScreenState extends State<DuelsScreen> {
         MaterialPageRoute(builder: (_) => const DuelCreateScreen()),
       );
 
+  Future<void> _express() async {
+    final id = await expressDuelFlow(context);
+    if (id == null || !mounted) return;
+    _open(FoodList(id: id, type: 'duel', name: '', ownerId: '', memberIds: const [], members: const {}, inviteCode: ''));
+  }
+
   void _open(FoodList d) => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => DuelScreen(listId: d.id)),
@@ -37,11 +44,26 @@ class _DuelsScreenState extends State<DuelsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-duels',
-        onPressed: _create,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(tr('Nuevo duelo')),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.extended(
+            heroTag: 'fab-express',
+            onPressed: _express,
+            backgroundColor: AppColors.peach,
+            foregroundColor: AppColors.aubergine,
+            icon: const Text('⚡', style: TextStyle(fontSize: 18)),
+            label: Text(tr('Duelo exprés')),
+          ),
+          const SizedBox(height: 10),
+          FloatingActionButton.extended(
+            heroTag: 'fab-duels',
+            onPressed: _create,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(tr('Nuevo duelo')),
+          ),
+        ],
       ),
       body: StreamBuilder<List<FoodList>>(
         stream: _stream,

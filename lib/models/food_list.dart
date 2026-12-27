@@ -33,8 +33,30 @@ class FoodList {
   final DateTime? endsAt;
   final DateTime? finishedAt;
 
-  /// Amigos invitados que aún no han aceptado (duelos en sala de espera).
+  /// Amigos invitados que aún no han aceptado (duelos en sala de espera, o listas).
   final List<String> invitedIds;
+
+  /// Duelos: quienes se han retirado (o ha expulsado el creador) con el duelo en marcha.
+  /// Siguen viendo el duelo, pero ya no tienen que proponer ni puntuar ni compiten.
+  final List<String> retiredIds;
+
+  /// Duelos: de los retirados, los que expulsó el creador.
+  final List<String> kickedIds;
+
+  /// Duelos: 'auto' (lo cerró el servidor), 'owner' (el creador terminó con lo que había).
+  final String closedBy;
+
+  /// Duelo exprés (1 sitio por persona, 4 apartados).
+  final bool express;
+
+  /// Listas: miembros que solo pueden ver (no añadir, editar ni borrar).
+  final List<String> viewerIds;
+
+  /// Listas: invitados que entrarán solo como lectores.
+  final List<String> invitedViewerIds;
+
+  /// Listas: quien entra con el código o el enlace entra como lector.
+  final bool joinAsViewer;
 
   const FoodList({
     required this.id,
@@ -56,6 +78,13 @@ class FoodList {
     this.endsAt,
     this.finishedAt,
     this.invitedIds = const [],
+    this.retiredIds = const [],
+    this.kickedIds = const [],
+    this.closedBy = '',
+    this.express = false,
+    this.viewerIds = const [],
+    this.invitedViewerIds = const [],
+    this.joinAsViewer = false,
   });
 
   bool get isDuel => type == 'duel';
@@ -67,6 +96,17 @@ class FoodList {
       endMode == 'date' && endsAt != null && !DateTime.now().isBefore(endsAt!);
 
   String alias(String uid) => members[uid] ?? 'Alguien';
+
+  /// Participantes que siguen compitiendo (sin los retirados ni expulsados).
+  List<String> get activeIds => [for (final u in memberIds) if (!retiredIds.contains(u)) u];
+
+  bool isRetired(String uid) => retiredIds.contains(uid);
+
+  /// En una lista, si esa persona solo puede ver.
+  bool isViewer(String uid) => !isDuel && viewerIds.contains(uid);
+
+  /// Si puede añadir o editar sitios.
+  bool canEdit(String uid) => memberIds.contains(uid) && !isViewer(uid) && !isRetired(uid);
 
   factory FoodList.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? const <String, dynamic>{};
@@ -96,6 +136,13 @@ class FoodList {
       endsAt: tsToDate(m['endsAt']),
       finishedAt: tsToDate(m['finishedAt']),
       invitedIds: List<String>.from((m['invitedIds'] as List?) ?? const []),
+      retiredIds: List<String>.from((m['retiredIds'] as List?) ?? const []),
+      kickedIds: List<String>.from((m['kickedIds'] as List?) ?? const []),
+      closedBy: (m['closedBy'] ?? '').toString(),
+      express: m['express'] == true,
+      viewerIds: List<String>.from((m['viewerIds'] as List?) ?? const []),
+      invitedViewerIds: List<String>.from((m['invitedViewerIds'] as List?) ?? const []),
+      joinAsViewer: m['joinAsViewer'] == true,
     );
   }
 }

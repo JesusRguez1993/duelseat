@@ -19,6 +19,49 @@ class ListsScreen extends StatefulWidget {
 
 class _ListsScreenState extends State<ListsScreen> {
   late final Stream<List<FoodList>> _stream = Db.myListsStream();
+  late final Stream<List<FoodList>> _invites = Db.listInvitationsStream();
+
+  Widget _invitations() => StreamBuilder<List<FoodList>>(
+        stream: _invites,
+        builder: (context, snap) {
+          final items = snap.data ?? const <FoodList>[];
+          if (items.isEmpty) return const SizedBox.shrink();
+          return Column(
+            children: [
+              for (final l in items)
+                Card(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  child: ListTile(
+                    leading: const Text('💌', style: TextStyle(fontSize: 26)),
+                    title: Text(trf('{0} te invita a "{1}"', [l.alias(l.ownerId), l.name]),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(l.invitedViewerIds.contains(Db.uid) ? tr('Para verla') : tr('Para añadir sitios juntos')),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: tr('No, gracias'),
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Db.declineListInvite(l),
+                        ),
+                        IconButton.filled(
+                          tooltip: tr('Unirme'),
+                          icon: const Icon(Icons.check_rounded),
+                          onPressed: () async {
+                            await Db.acceptListInvite(l);
+                            if (!context.mounted) return;
+                            Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => SharedListScreen(listId: l.id)));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 
   Future<void> _create() async {
     final name = await textDialog(context,
@@ -66,7 +109,10 @@ class _ListsScreenState extends State<ListsScreen> {
           final lists = snap.data!.where((l) => !l.isDuel).toList()
             ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
           if (lists.isEmpty) {
-            return EmptyState(
+            return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 96), children: [
+              _invitations(),
+              EmptyState(
+              inList: true,
               emoji: '👫',
               title: tr('Sin listas compartidas'),
               message:
@@ -77,18 +123,21 @@ class _ListsScreenState extends State<ListsScreen> {
                 icon: const Icon(Icons.group_add_outlined),
                 label: Text(tr('Tengo un código')),
               ),
-            );
+            ),
+            ]);
           }
           return ListView.builder(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-            itemCount: lists.length,
+            itemCount: lists.length + 1,
             itemBuilder: (context, i) {
-              final l = lists[i];
+              if (i == 0) return _invitations();
+              final l = lists[i - 1];
+              final role = l.isViewer(Db.uid) ? ' · ${tr('solo ver')}' : '';
               return Card(
                 child: ListTile(
                   leading: const CircleAvatar(child: Text('📋')),
                   title: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(l.members.values.join(', ')),
+                  subtitle: Text('${l.members.values.join(', ')}$role'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
                     context,
