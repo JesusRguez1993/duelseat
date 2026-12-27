@@ -290,6 +290,45 @@ def similar(a, b):
     return difflib.SequenceMatcher(None, "".join(ta), "".join(tb)).ratio()
 
 
+# Palabras que no distinguen un sitio de otro al comparar nombres de terraza y de catálogo.
+GENERIC = STOP | {"pub", "gastrobar", "gastro", "bodega", "bodegas", "sidreria", "heladeria", "pizzeria",
+                  "marisqueria", "chiringuito", "kiosco", "kiosko", "quiosco", "asador", "vinoteca", "tapas",
+                  "da", "do", "o", "a", "sa", "es", "ca", "en", "by", "al", "and", "d", "du", "le", "les", "lo",
+                  "un", "una", "n", "grill", "coffee", "bistro", "cocteleria", "snack", "churreria",
+                  "hamburgueseria", "braseria", "freiduria", "creperia", "cafes", "tasca", "taverna",
+                  "cantina", "sl"}
+
+
+def _tok_eq(a, b):
+    import difflib
+    return a == b or (len(a) >= 6 and len(b) >= 6 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.88)
+
+
+def name_score(a, b):
+    """Parecido entre el nombre de una terraza y el de un sitio del catálogo (0 a 1).
+    Además del parecido letra a letra, cuenta como casi igual que todas las palabras del nombre
+    corto estén en el largo ("Pintamonas" ⊂ "Pintamonas Cafe Bar Vintage", "Faborit" ⊂ "Faborit
+    Orense 22"), si el corto no es una palabra de menos de 4 letras."""
+    import difflib
+    ta = [w for w in norm(a).split() if w not in GENERIC]
+    tb = [w for w in norm(b).split() if w not in GENERIC]
+    if not ta or not tb:
+        return 0.0
+    if set(ta) == set(tb):
+        return 1.0
+    j = difflib.SequenceMatcher(None, "".join(ta), "".join(tb)).ratio()
+    short, long_ = (ta, tb) if len("".join(ta)) <= len("".join(tb)) else (tb, ta)
+    if all(any(_tok_eq(w, v) for v in long_) for w in short):
+        n = len("".join(short))
+        j = max(j, 0.95 if (len(short) >= 2 or n >= 6) else 0.88 if n >= 4 else 0.0)
+    return j
+
+
+def name_match_ok(score, d):
+    """¿Basta este parecido a esta distancia (m)? Cuanto más se parece, más lejos se admite."""
+    return (score >= 0.95 and d <= 100) or (score >= 0.85 and d <= 60) or (score >= 0.8 and d <= 30)
+
+
 def dist_m(lat1, lon1, lat2, lon2):
     dy = (lat1 - lat2) * 111320
     dx = (lon1 - lon2) * 111320 * math.cos(math.radians(lat1))

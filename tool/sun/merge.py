@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(__file__))
 from solar import sun_position  # noqa: E402
-from sunlib import NO_CATASTRO, PROVINCES, TILE, dist_m, similar  # noqa: E402
+from sunlib import NO_CATASTRO, PROVINCES, TILE, dist_m, name_match_ok, name_score  # noqa: E402
 
 VERSION = dt.date.today().strftime("%Y-%m-%d")
 P = json.load(open("plan.json", encoding="utf-8"))
@@ -67,14 +67,11 @@ def tile_places(k):
     return cache[k]
 
 
-matched = 0
-for r in items:
-    if r.get("cat") or r.get("_prev"):  # ya vienen enlazados
-        matched += 1
-        continue
+def link(r):
+    """Enlaza una terraza con su sitio del catálogo (r["cat"]). Las que ya lo tienen se dejan."""
+    if r.get("cat"):
+        return
     r["cat"] = ""
-    if not cat_dirs:
-        continue
     k = f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"
     if not r["name"]:
         # Terraza sin nombre: el sitio del catálogo pegado a ella. OpenStreetMap ≤ 20 m.
@@ -93,19 +90,25 @@ for r in items:
             pick_p = near[0]
         if pick_p:
             r["cat"], r["name"] = pick_p[1][0], pick_p[1][1]
-            matched += 1
-        continue
-    best, best_s = None, 0.0
+        return
+    # Con nombre: el que más se parece, admitiendo más distancia cuanto más se parece
+    # (una terraza del censo puede estar a 50-90 m de donde el catálogo pone el local).
+    best, best_s = None, -1.0
     for p in tile_places(k):
         d = dist_m(r["lat"], r["lon"], p[2], p[3])
-        if d > 70:
+        if d > 100:
             continue
-        s = similar(r["name"], p[1]) - d / 400
-        if s > best_s:
-            best, best_s = p, s
-    if best is not None and best_s >= 0.8:
+        s = name_score(r["name"], p[1])
+        if not name_match_ok(s, d):
+            continue
+        if s - d / 400 > best_s:
+            best, best_s = p, s - d / 400
+    if best is not None:
         r["cat"], r["cat_name"] = best[0], best[1]
-        matched += 1
+
+
+for r in items:  # antes de conservar lo anterior: las de Barcelona toman aquí su nombre
+    link(r)
 
 # Datos de la versión anterior que no se han vuelto a calcular:
 # - municipio recalculado sin errores → se sustituye entero (lo anterior se descarta);
@@ -162,12 +165,20 @@ for f in glob.glob("previous/sun/*/t/*.json"):
         kept_previous += 1
 print(f"Conservadas de la versión anterior: {kept_previous:,} · municipios recalculados: {len(rerun):,} · con error: {len(failed):,}")
 
+# Enlace con el catálogo de todas, también las reutilizadas y las conservadas que no lo tenían
+# (el catálogo cambia y el emparejamiento mejora: así se aprovecha en cada vuelta).
+before = sum(1 for r in items if r.get("cat"))
+for r in items:
+    link(r)
+print(f"Enlazadas con el catálogo: {before:,} ya lo estaban, {sum(1 for r in items if r.get('cat')) - before:,} nuevas")
+
 # ------------------------------------------------------------------ Ficheros
 base = f"out/sun/{VERSION}/t"
 os.makedirs(base, exist_ok=True)
 tiles = defaultdict(list)
 unnamed = sum(1 for r in items if not (r["name"] or "").strip())
 items = [r for r in items if (r["name"] or "").strip()]  # sin nombre no sirven en la app
+matched = sum(1 for r in items if r.get("cat"))
 print(f"Terrazas sin nombre descartadas: {unnamed}")
 for r in items:
     tiles[f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"].append([
