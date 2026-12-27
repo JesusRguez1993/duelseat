@@ -377,8 +377,21 @@ class _TopButtons extends StatelessWidget {
     final alias = profile?.alias ?? '';
     return Row(
       children: [
-        const _Bell(),
-        const SizedBox(width: 8),
+        Tooltip(
+          message: tr('Mi perfil'),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: const BoxDecoration(color: AppColors.peach, shape: BoxShape.circle),
+              child: ProfileAvatar(profile: profile, name: alias, radius: 21),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Image.asset('assets/brand/logo.png', width: 36, height: 36),
+        const Spacer(),
         StreamBuilder<List<Friendship>>(
           stream: friendRequests,
           builder: (context, snap) {
@@ -401,21 +414,8 @@ class _TopButtons extends StatelessWidget {
             );
           },
         ),
-        const Spacer(),
-        Image.asset('assets/brand/logo.png', width: 36, height: 36),
-        const SizedBox(width: 10),
-        Tooltip(
-          message: tr('Mi perfil'),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(color: AppColors.peach, shape: BoxShape.circle),
-              child: ProfileAvatar(profile: profile, name: alias, radius: 21),
-            ),
-          ),
-        ),
+        const SizedBox(width: 8),
+        const _Bell(),
       ],
     );
   }
@@ -507,33 +507,52 @@ class _BigTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: color,
         borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(emoji, style: const TextStyle(fontSize: 34)),
-                    const Spacer(),
-                    if (badge != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.peach, borderRadius: BorderRadius.circular(12)),
-                        child: Text(badge!,
-                            style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.aubergine)),
-                      ),
-                  ],
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(emoji, style: const TextStyle(fontSize: 40, height: 1.1)),
+                      const SizedBox(height: 6),
+                      Text(title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ink)),
+                      const SizedBox(height: 2),
+                      Text(text,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.85))),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ink)),
-                const SizedBox(height: 2),
-                Text(text, style: TextStyle(fontSize: 13, color: ink.withValues(alpha: 0.85))),
-              ],
-            ),
+              ),
+              if (badge != null)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 26),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.peach,
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: const [BoxShadow(color: Color(0x332A1533), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
+                    child: Text(badge!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.aubergine)),
+                  ),
+                ),
+            ],
           ),
         ),
       );
