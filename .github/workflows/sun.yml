@@ -84,7 +84,8 @@ jobs:
 
   compute:
     needs: prepare
-    if: ${{ !inputs.plan_only }}
+    # Sin provincias que calcular (p. ej. solo volver a enlazar con el catálogo) no hay matriz.
+    if: ${{ !inputs.plan_only && needs.prepare.outputs.provinces != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:

@@ -13,7 +13,8 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(__file__))
 from solar import sun_position  # noqa: E402
-from sunlib import NO_CATASTRO, PROVINCES, TILE, dist_m, name_match_ok, name_score  # noqa: E402
+from sunlib import (NO_CATASTRO, PROVINCES, TILE, dist_m, is_generic_name, name_match_ok,  # noqa: E402
+                    name_score, same_street_number)
 
 VERSION = dt.date.today().strftime("%Y-%m-%d")
 P = json.load(open("plan.json", encoding="utf-8"))
@@ -105,6 +106,14 @@ def link(r):
             best, best_s = p, s - d / 400
     if best is not None:
         r["cat"], r["cat_name"] = best[0], best[1]
+        return
+    # Nombre genérico del censo ("Bar Restaurante"): el único sitio del catálogo en el mismo
+    # portal (misma calle y número) a menos de 60 m.
+    if is_generic_name(r["name"]) and r.get("addr"):
+        same = [p for p in tile_places(k) if len(p) > 6 and p[6]
+                and dist_m(r["lat"], r["lon"], p[2], p[3]) <= 60 and same_street_number(r["addr"], p[6])]
+        if len(same) == 1:
+            r["cat"], r["name"] = same[0][0], same[0][1]  # mejor el nombre del sitio que "Bar"
 
 
 for r in items:  # antes de conservar lo anterior: las de Barcelona toman aquí su nombre

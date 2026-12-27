@@ -310,6 +310,8 @@ def name_score(a, b):
     corto estén en el largo ("Pintamonas" ⊂ "Pintamonas Cafe Bar Vintage", "Faborit" ⊂ "Faborit
     Orense 22"), si el corto no es una palabra de menos de 4 letras."""
     import difflib
+    if norm(a).replace(" ", "") == norm(b).replace(" ", "") != "":
+        return 1.0  # "La Terrassa" = "La Terrassa", "Chess Cafe" = "Chesscafe"
     ta = [w for w in norm(a).split() if w not in GENERIC]
     tb = [w for w in norm(b).split() if w not in GENERIC]
     if not ta or not tb:
@@ -322,6 +324,31 @@ def name_score(a, b):
         n = len("".join(short))
         j = max(j, 0.95 if (len(short) >= 2 or n >= 6) else 0.88 if n >= 4 else 0.0)
     return j
+
+
+STREET = {"calle", "c", "cl", "avenida", "av", "avda", "avinguda", "plaza", "pl", "paseo", "po", "pso",
+          "glorieta", "camino", "cmno", "ronda", "travesia", "carrer", "placa", "passeig", "rua", "carretera",
+          "ctra", "de", "del", "la", "las", "los", "el", "y", "i", "d", "bajo", "local", "loc", "sn", "s", "n"}
+
+
+def street_key(addr):
+    """("diego leon", "7") de "Calle Diego De Leon 7" o de "C. de Diego de León, 7, 28006, Madrid"."""
+    first = ",".join((addr or "").split(",")[:2])
+    a = norm(first)
+    nums = re.findall(r"\b\d+\b", a)
+    words = frozenset(w for w in a.split() if not w.isdigit() and w not in STREET and len(w) > 1)
+    return words, (nums[0] if nums else None)
+
+
+def same_street_number(a, b):
+    wa, na = street_key(a)
+    wb, nb = street_key(b)
+    return bool(na and na == nb and wa and wb and (wa <= wb or wb <= wa or len(wa & wb) >= 2))
+
+
+def is_generic_name(name):
+    """El censo a veces solo pone "Bar Restaurante", "Cafetería" o "----"."""
+    return not [w for w in norm(name).split() if w not in GENERIC and not w.isdigit()]
 
 
 def name_match_ok(score, d):
