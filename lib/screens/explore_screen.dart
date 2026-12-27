@@ -17,6 +17,7 @@ import 'reservations_screen.dart' show addReservation;
 import 'my_restaurant_actions.dart';
 import '../widgets/terrace_info.dart';
 import '../widgets/closure_info.dart';
+import '../widgets/suggest_edit.dart';
 import '../theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
@@ -111,6 +112,17 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
 /// terraza, Media DuelsEat y botones para guardarlo. Si ya lo tienes, lleva a tu ficha.
 Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
     {double? km, String reason = '', Terrace? terrace, bool fromReco = false, DateTime? at}) async {
+  // Correcciones aprobadas ("Sugerir un cambio") por encima de los datos del catálogo.
+  final fix = await Db.placeFix(p.osmId);
+  if (fix != null) {
+    String f(String k, String v) => (fix[k] ?? '').toString().isNotEmpty ? fix[k].toString() : v;
+    p = PlaceResult(
+      osmId: p.osmId, name: f('name', p.name), address: f('address', p.address), zone: p.zone,
+      cuisine: f('cuisine', p.cuisine), phone: f('phone', p.phone), website: f('website', p.website),
+      email: p.email, lat: p.lat, lng: p.lng, kind: p.kind, country: p.country,
+    );
+  }
+  if (!context.mounted) return;
   final draft = RestaurantDraft.fromPlace(p);
   if (p.osmId.isNotEmpty) {
     Metrics.log(Ev.placeView, {'osmId': p.osmId, 'src': fromReco ? 'reco' : (terrace != null ? 'terrace' : 'search')});
@@ -168,6 +180,12 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
               ),
             RestaurantContact(_asRestaurant(p), source: 'explore'),
             ClosureInfo(placeId: p.osmId, name: p.name),
+            Center(
+              child: SuggestEditButton(
+                placeId: p.osmId, name: p.name, cuisine: p.cuisine, address: p.address,
+                phone: p.phone, website: p.website,
+              ),
+            ),
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -672,83 +690,128 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ActionChip(
-                    avatar: const Icon(Icons.place_rounded, size: 18),
-                    label: Text(trf('{0} · cambiar', [_label])),
-                    onPressed: _changePlace,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (k, label) in [
-                        (null, 'Todo'),
-                        ('restaurant', 'Restaurantes'),
-                        ('bar', 'Bares'),
-                        ('cafe', 'Cafeterías'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: _kind == k,
-                            onSelected: (_) => setState(() => _kind = k),
+                // Filtros ordenados: dónde, a qué distancia, qué tipo de sitio, qué cocina y sol.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _FilterRow(
+                          icon: Icons.place_rounded,
+                          label: tr('Dónde'),
+                          child: InkWell(
+                            onTap: _changePlace,
+                            child: Text(trf('{0} · cambiar', [_label]),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.aubergineSoft)),
                           ),
                         ),
-                      const SizedBox(width: 8),
-                      for (final (r, label) in [(1, 'A 1,5 km'), (2, 'A 3 km')])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: _rings == r,
-                            onSelected: (_) => setState(() {
-                              _rings = r;
+                        const SizedBox(height: 10),
+                        _FilterRow(
+                          icon: Icons.straighten_rounded,
+                          label: tr('Distancia'),
+                          child: SegmentedButton<int>(
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                            segments: [
+                              ButtonSegment(value: 1, label: Text(tr('1,5 km'))),
+                              ButtonSegment(value: 2, label: Text(tr('3 km'))),
+                            ],
+                            selected: {_rings},
+                            onSelectionChanged: (v) => setState(() {
+                              _rings = v.first;
                               _candidates = _loadCandidates();
                               _loadSun();
                             }),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      if (_sunMap.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: FilterChip(
-                            label: Text(tr('☀️ Con sol ahora')),
-                            selected: _sunOnly,
-                            onSelected: (v) => setState(() => _sunOnly = v),
+                        const SizedBox(height: 10),
+                        _FilterRow(
+                          icon: Icons.storefront_outlined,
+                          label: tr('Tipo'),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final (k, label) in [
+                                  (null, 'Todo'),
+                                  ('restaurant', 'Restaurantes'),
+                                  ('bar', 'Bares'),
+                                  ('cafe', 'Cafeterías'),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text(tr(label)),
+                                      selected: _kind == k,
+                                      onSelected: (_) => setState(() => _kind = k),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          avatar: const Icon(Icons.auto_awesome_rounded, size: 18),
-                          label: Text(tr('Para ti')),
-                          selected: _cuisine == null,
-                          onSelected: (_) => setState(() => _cuisine = null),
-                        ),
-                      ),
-                      for (final c in cuisines.take(20))
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(c),
-                            selected: _cuisine == c,
-                            onSelected: (_) => setState(() => _cuisine = _cuisine == c ? null : c),
+                        const SizedBox(height: 10),
+                        _FilterRow(
+                          icon: Icons.restaurant_menu_rounded,
+                          label: tr('Cocina'),
+                          child: InkWell(
+                            onTap: () async {
+                              final c = await showModalBottomSheet<String>(
+                                context: context,
+                                showDragHandle: true,
+                                isScrollControlled: true,
+                                builder: (ctx) => SafeArea(
+                                  child: ListView(
+                                    shrinkWrap: true,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.auto_awesome_rounded),
+                                        title: Text(tr('Para ti (según tus gustos)')),
+                                        trailing: _cuisine == null ? const Icon(Icons.check_rounded) : null,
+                                        onTap: () => Navigator.pop(ctx, ''),
+                                      ),
+                                      for (final c in cuisines)
+                                        ListTile(
+                                          title: Text(tr(c)),
+                                          subtitle: liked.contains(cuisineKey(c)) ? Text(tr('De tus favoritas')) : null,
+                                          trailing: Text('${counts[c]}', style: TextStyle(color: AppColors.muted)),
+                                          selected: _cuisine == c,
+                                          onTap: () => Navigator.pop(ctx, c),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (c == null) return;
+                              setState(() => _cuisine = c.isEmpty ? null : c);
+                            },
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(_cuisine == null ? tr('✨ Para ti') : tr(_cuisine!),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.aubergineSoft)),
+                                ),
+                                Icon(Icons.arrow_drop_down_rounded, color: AppColors.aubergineSoft),
+                              ],
+                            ),
                           ),
                         ),
-                    ],
+                        if (_sunMap.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            secondary: const Text('☀️', style: TextStyle(fontSize: 20)),
+                            title: Text(tr('Solo con sol ahora')),
+                            value: _sunOnly,
+                            onChanged: (v) => setState(() => _sunOnly = v),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -780,4 +843,22 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
       ),
     );
   }
+}
+
+/// Una línea de filtro: icono, nombre y control.
+class _FilterRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget child;
+  const _FilterRow({required this.icon, required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.muted),
+          const SizedBox(width: 8),
+          SizedBox(width: 78, child: Text(label, style: TextStyle(color: AppColors.muted, fontSize: 13))),
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: child)),
+        ],
+      );
 }

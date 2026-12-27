@@ -276,6 +276,35 @@ test('ataque: un miembro se hace lector a otro', async () => {
   await assertFails(updateDoc(doc(db(B), 'lists', 'L1'), { viewerIds: [A] }));
 });
 
+// ------------------------------------------------------------ Sugerir un cambio
+const suggestion = (uid, extra = {}) => ({ placeId: 'node/1', name: 'Bar', changes: { phone: '912345678' }, note: '', uid, at: serverTimestamp(), status: 'pending', ...extra });
+test('cambios: cualquiera con sesión sugiere una corrección', async () => {
+  await assertSucceeds(addDoc(collection(db(B), 'placeSuggestions'), suggestion(B)));
+});
+test('ataque: sugerencia ya aprobada', async () => {
+  await assertFails(addDoc(collection(db(B), 'placeSuggestions'), suggestion(B, { status: 'approved' })));
+});
+test('ataque: sugerencia con campos inventados', async () => {
+  await assertFails(addDoc(collection(db(B), 'placeSuggestions'), suggestion(B, { changes: { rating: 5 } })));
+});
+test('ataque: leer las sugerencias de otros', async () => {
+  await assertFails(getDoc(doc(db(B), 'placeSuggestions', 'x')));
+});
+test('ataque: escribir una corrección aprobada sin ser admin', async () => {
+  await assertFails(setDoc(doc(db(B), 'placeFixes', 'node_1'), { name: 'Otro' }));
+});
+
+// ------------------------------------------------------------ Cuadrar el día
+test('cuadrar el día: marcar lo tuyo en una lista', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'lists', 'L1', 'availability', B), { slots: ['2027-01-04|C'], updatedAt: serverTimestamp() }));
+});
+test('ataque: marcar la disponibilidad de otro', async () => {
+  await assertFails(setDoc(doc(db(B), 'lists', 'L1', 'availability', A), { slots: ['2027-01-04|C'], updatedAt: serverTimestamp() }));
+});
+test('ataque: ver la disponibilidad de una lista ajena', async () => {
+  await assertFails(getDoc(doc(db(C), 'lists', 'L1', 'availability', A)));
+});
+
 // ------------------------------------------------------------ Mis sitios
 test('mis sitios: guardar uno normal', async () => {
   await assertSucceeds(addDoc(collection(db(B), 'users', B, 'restaurants'), { name: 'Casa Pepe', zone: 'Madrid', notes: '', status: 'pending', visits: [], scores: {}, createdAt: serverTimestamp() }));

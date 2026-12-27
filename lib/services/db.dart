@@ -535,6 +535,48 @@ class Db {
     return TogetherStats(since, duels, finished, places.length);
   }
 
+  // ------------------------------------------- Correcciones de fichas
+
+  /// Envía una corrección de la ficha de un sitio del catálogo para que la revise el admin.
+  static Future<void> suggestPlaceChange(String placeId, String name, Map<String, Object?> changes, String note) =>
+      fs.collection('placeSuggestions').add({
+        'placeId': placeId,
+        'name': name,
+        'changes': changes,
+        'note': note,
+        'uid': uid,
+        'at': FieldValue.serverTimestamp(),
+        'status': 'pending',
+      });
+
+  static final Map<String, Map<String, dynamic>?> _fixCache = {};
+
+  /// Corrección aprobada de un sitio del catálogo (o null).
+  static Future<Map<String, dynamic>?> placeFix(String placeId) async {
+    if (placeId.isEmpty) return null;
+    if (_fixCache.containsKey(placeId)) return _fixCache[placeId];
+    try {
+      final d = await fs.collection('placeFixes').doc(placeId.replaceAll('/', '_')).get();
+      return _fixCache[placeId] = d.data();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// El admin aprueba: guarda la corrección y la marca como aprobada.
+  static Future<void> approvePlaceChange(DocumentReference<Map<String, dynamic>> ref, Map<String, dynamic> s) async {
+    final placeId = (s['placeId'] ?? '').toString();
+    final changes = Map<String, dynamic>.from((s['changes'] as Map?) ?? const {});
+    final b = fs.batch();
+    b.set(fs.collection('placeFixes').doc(placeId.replaceAll('/', '_')), {
+      for (final e in changes.entries)
+        if (e.value != null && e.value.toString().isNotEmpty) e.key: e.value,
+      'at': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    b.update(ref, {'status': 'approved', 'reviewedAt': FieldValue.serverTimestamp()});
+    await b.commit();
+  }
+
   /// Rechazar, cancelar o eliminar amistad.
   static Future<void> removeFriendship(String id) =>
       fs.collection('friendships').doc(id).delete();

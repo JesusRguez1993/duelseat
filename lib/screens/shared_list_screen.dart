@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
 import '../widgets/community_score.dart';
 import '../widgets/restaurant_contact.dart';
+import 'availability_screen.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 import '../l10n/i18n.dart';
@@ -519,6 +520,8 @@ class _SharedListScreenState extends State<SharedListScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            AvailabilityButton(list: l),
             const SizedBox(height: 6),
             Text(
               l.isViewer(Db.uid)

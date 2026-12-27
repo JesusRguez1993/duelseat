@@ -15,6 +15,7 @@ import '../widgets/avatar.dart';
 import '../widgets/category_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
+import 'availability_screen.dart';
 import 'duel_results_screen.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
@@ -549,6 +550,11 @@ class _DuelScreenState extends State<DuelScreen> {
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
                         children: [
                           _header(l),
+                          if (!l.isFinished)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: AvailabilityButton(list: l),
+                            ),
                           if (l.isLobby) ..._lobby(l, me),
                           if (l.isActive) ..._progress(l, restaurants),
                           if (l.isFinished) _finishedCard(l),

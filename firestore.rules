@@ -270,6 +270,40 @@ service cloud.firestore {
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
     }
 
+    // "Sugerir un cambio" en la ficha de un sitio: cualquiera con sesión envía una
+    // corrección; solo el administrador las lee y decide. Lo aprobado va a placeFixes.
+    match /placeSuggestions/{id} {
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['placeId', 'name', 'changes', 'note', 'uid', 'at', 'status'])
+        && request.resource.data.uid == me()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at == request.time
+        && shortStr(request.resource.data.placeId, 120) && request.resource.data.placeId.size() > 0
+        && shortStr(request.resource.data.name, 200)
+        && request.resource.data.changes is map
+        && request.resource.data.changes.keys().hasOnly(['name', 'cuisine', 'address', 'phone', 'website', 'closed'])
+        && optStr(request.resource.data.changes, 'name', 200)
+        && optStr(request.resource.data.changes, 'cuisine', 60)
+        && optStr(request.resource.data.changes, 'address', 300)
+        && optStr(request.resource.data.changes, 'phone', 40)
+        && optStr(request.resource.data.changes, 'website', 300)
+        && optStr(request.resource.data, 'note', 500);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    // Correcciones aprobadas de fichas del catálogo: las lee la app para mostrarlas.
+    match /placeFixes/{placeId} {
+      allow read: if signedIn();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'cuisine', 'address', 'phone', 'website', 'closed', 'at'])
+        && optStr(request.resource.data, 'name', 200) && optStr(request.resource.data, 'cuisine', 60)
+        && optStr(request.resource.data, 'address', 300) && optStr(request.resource.data, 'phone', 40)
+        && optStr(request.resource.data, 'website', 300);
+    }
+
     // Medición anónima de visitas de la web pública (sin identificadores). Solo se crean;
     // nadie las lee desde fuera; el cálculo diario las agrega y borra las antiguas.
     match /webEvents/{id} {
@@ -617,6 +651,15 @@ service cloud.firestore {
           listData().ownerId == me()
           || (resource.data.proposedBy == me() && editable() && listEditor())
         );
+      }
+
+      // "Cuadrar el día": cada uno marca los días y comidas que puede; todos lo ven.
+      match /availability/{uid} {
+        allow read: if listMember();
+        allow create, update: if listMember() && uid == me()
+          && request.resource.data.keys().hasOnly(['slots', 'updatedAt'])
+          && request.resource.data.slots is list && request.resource.data.slots.size() <= 120;
+        allow delete: if listMember() && uid == me();
       }
 
       // Notas: id = {restaurantId}_{uid}. En un duelo, cada uno solo ve las

@@ -260,3 +260,97 @@ class _AdminSignupsTabState extends State<AdminSignupsTab> {
     );
   }
 }
+
+// ------------------------------------------------------------------ Cambios sugeridos
+
+/// Correcciones de fichas que envía la gente ("Sugerir un cambio"). Al aprobar, la
+/// corrección se guarda en placeFixes y la app la muestra a todos al abrir la ficha.
+class AdminSuggestionsTab extends StatefulWidget {
+  const AdminSuggestionsTab({super.key});
+  @override
+  State<AdminSuggestionsTab> createState() => _AdminSuggestionsTabState();
+}
+
+class _AdminSuggestionsTabState extends State<AdminSuggestionsTab> {
+  String _status = 'pending';
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
+      Db.fs.collection('placeSuggestions').orderBy('at', descending: true).limit(300).snapshots();
+
+  static const _labels = {
+    'name': 'Nombre', 'cuisine': 'Cocina', 'address': 'Dirección', 'phone': 'Teléfono', 'website': 'Web', 'closed': 'Ha cerrado',
+  };
+
+  Future<void> _act(QueryDocumentSnapshot<Map<String, dynamic>> d, String status) async {
+    try {
+      if (status == 'approved') {
+        await Db.approvePlaceChange(d.reference, d.data());
+      } else {
+        await d.reference.update({'status': status, 'reviewedAt': FieldValue.serverTimestamp()});
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(status == 'approved' ? 'Aprobado: ya sale corregido en la ficha.' : 'Hecho.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo guardar: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _stream,
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('Sin acceso o error: ${snap.error}'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snap.data!.docs;
+        String st(Map<String, dynamic> d) => (d['status'] ?? 'pending').toString();
+        final counts = <String, int>{};
+        for (final d in docs) {
+          counts[st(d.data())] = (counts[st(d.data())] ?? 0) + 1;
+        }
+        final shown = docs.where((d) => st(d.data()) == _status).toList();
+        return _wrap([
+          PanelCard(
+            title: 'Cambios sugeridos en fichas',
+            subtitle: 'Lo que la gente corrige con "Sugerir un cambio". Compruébalo (Google Maps, su web) antes de aprobar.',
+            child: _Filter(
+              options: const [('pending', 'Pendientes'), ('approved', 'Aprobados'), ('rejected', 'Descartados')],
+              value: _status,
+              counts: counts,
+              onChanged: (v) => setState(() => _status = v),
+            ),
+          ),
+          if (shown.isEmpty)
+            const EmptyState(emoji: '✏️', title: 'Nada por aquí', message: 'Cuando alguien sugiera un cambio aparecerá aquí.', inList: true),
+          for (final d in shown)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text((d.data()['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text('${d.data()['placeId']} · ${_when(d.data()['at'])}', style: const TextStyle(fontSize: 12)),
+                    const SizedBox(height: 6),
+                    for (final e in Map<String, dynamic>.from((d.data()['changes'] as Map?) ?? const {}).entries)
+                      Text('• ${_labels[e.key] ?? e.key}: ${e.value == true ? 'sí' : e.value}'),
+                    if ((d.data()['note'] ?? '').toString().isNotEmpty) Text('“${d.data()['note']}”', style: const TextStyle(fontStyle: FontStyle.italic)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, children: [
+                      if (_status != 'approved')
+                        FilledButton.icon(onPressed: () => _act(d, 'approved'), icon: const Icon(Icons.check_rounded), label: const Text('Aprobar')),
+                      if (_status != 'rejected')
+                        OutlinedButton.icon(onPressed: () => _act(d, 'rejected'), icon: const Icon(Icons.close_rounded), label: const Text('Descartar')),
+                      if (_status != 'pending')
+                        TextButton(onPressed: () => _act(d, 'pending'), child: const Text('Volver a pendientes')),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
