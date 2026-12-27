@@ -817,6 +817,14 @@ const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1'
   }
   const new24 = authUsers.filter((u) => Date.parse(u.metadata.creationTime) > now.getTime() - DAY).length;
   if (new24 > 50) security.alerts.push({ kind: 'altas', n: new24 });
+  // Formularios y medición de la web pública (escritura sin sesión): aviso si llegan en masa.
+  const day1 = Timestamp.fromDate(new Date(now.getTime() - 24 * 3600000));
+  const count = async (col) => (await db.collection(col).where('at', '>=', day1).count().get()).data().count;
+  const [web24, open24, pre24] = await Promise.all([count('webEvents'), count('openings'), count('preregistrations')]);
+  security.web24 = { webEvents: web24, openings: open24, preregistrations: pre24 };
+  if (web24 > 8000) security.alerts.push({ kind: 'web', n: web24 });
+  if (open24 > 30) security.alerts.push({ kind: 'formulario', n: open24 });
+  if (pre24 > 200) security.alerts.push({ kind: 'preregistro', n: pre24 });
   security.untrusted = untrusted.size;
   await db.collection('stats').doc('latest').set({ security }, { merge: true });
   if (security.alerts.length) console.log(`::warning::Alertas de seguridad: ${security.alerts.length}`);

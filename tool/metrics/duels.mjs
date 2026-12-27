@@ -87,8 +87,20 @@ for (const doc of finishedPending.docs) {
   const fin = toDate(l.finishedAt);
   if (!fin || fin < new Date('2026-12-24T00:00:00Z')) continue;
   const rs = (await doc.ref.collection('restaurants').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  // Seguridad (H14): un participante podría marcar el duelo como terminado antes de tiempo
+  // (las reglas no pueden contar las notas). Si lo cerró la app y no estaba completo, se reabre.
+  const ms = l.memberIds || [];
+  const allRatedF = rs.length > 0 && rs.every((r) => ms.every((m) => (r.ratedBy || []).includes(m)));
+  const completeF = l.endMode === 'count'
+    ? allRatedF && ms.every((m) => rs.filter((r) => r.proposedBy === m).length >= (l.perPerson || 3))
+    : allRatedF || (toDate(l.endsAt) && now - toDate(l.endsAt) >= 7 * 24 * H);
+  if (l.closedBy !== 'auto' && !completeF) {
+    await doc.ref.update({ status: 'active', finishedAt: FieldValue.delete(), reopenedAt: FieldValue.serverTimestamp() });
+    console.log(`Duelo ${doc.id} cerrado antes de tiempo: reabierto`);
+    continue;
+  }
   const ratings = (await doc.ref.collection('ratings').get()).docs.map((d) => d.data());
-  await copyToVisited(doc, l.memberIds || [], rs, ratings);
+  await copyToVisited(doc, ms, rs, ratings);
 }
 
 const duels = await db.collection('lists').where('type', '==', 'duel').where('status', '==', 'active').get();

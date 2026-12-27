@@ -5,6 +5,8 @@ name: Métricas diarias
 on:
   schedule:
     - cron: '17 4 * * *'
+    # Segundo intento: GitHub a veces se salta las tareas programadas (el cálculo es repetible).
+    - cron: '47 12 * * *'
   workflow_dispatch:
 
 permissions:
