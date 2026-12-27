@@ -27,6 +27,9 @@ class Reservation {
   final String source; // 'manual', 'ics', 'file' o 'preload'
   final String restaurantId;
 
+  /// Amigos con los que vas (solo lo ves tú; sirve para "sitios en los que habéis estado juntos").
+  final List<String> withIds;
+
   const Reservation({
     this.id = '',
     required this.name,
@@ -44,6 +47,7 @@ class Reservation {
     this.status = 'upcoming',
     this.source = 'manual',
     this.restaurantId = '',
+    this.withIds = const [],
   });
 
   /// Pasada la hora (más 90 minutos de comida) y sin contestar: toca preguntar si fuiste.
@@ -71,6 +75,7 @@ class Reservation {
       status: m['status']?.toString() ?? 'upcoming',
       source: m['source']?.toString() ?? 'manual',
       restaurantId: s('restaurantId'),
+      withIds: List<String>.from((m['with'] as List?) ?? const []),
     );
   }
 
@@ -88,13 +93,14 @@ class Reservation {
         'lat': lat,
         'lng': lng,
         'source': source,
+        'with': withIds,
       };
 
-  Reservation copyWith({DateTime? at, int? people, String? notes}) => Reservation(
+  Reservation copyWith({DateTime? at, int? people, String? notes, List<String>? withIds}) => Reservation(
         id: id, name: name, at: at ?? this.at, people: people ?? this.people,
         notes: notes ?? this.notes, address: address, zone: zone, cuisine: cuisine, phone: phone,
         website: website, placeId: placeId, lat: lat, lng: lng, status: status, source: source,
-        restaurantId: restaurantId,
+        restaurantId: restaurantId, withIds: withIds ?? this.withIds,
       );
 
   RestaurantDraft toDraft() => RestaurantDraft(

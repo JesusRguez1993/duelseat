@@ -78,3 +78,9 @@ const List<String> kCuisineOptions = [
 ];
 
 const List<String> kBudgetOptions = ['€', '€€', '€€€', '€€€€'];
+
+/// Dieta o restricciones. Es información delicada (puede decir algo de tu salud), así
+/// que no va en el perfil público: se guarda en tus ajustes privados y solo la ves tú.
+const List<String> kDietOptions = [
+  'Vegetariana', 'Vegana', 'Sin gluten', 'Sin lactosa', 'Sin marisco', 'Sin frutos secos', 'Halal', 'Kosher',
+];

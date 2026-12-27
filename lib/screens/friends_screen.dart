@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../utils/format.dart';
+import 'duel_screen.dart';
+import 'duel_express.dart';
 
 import '../models/profile.dart';
 import '../services/db.dart';
@@ -145,6 +148,8 @@ class _PersonTile extends StatelessWidget {
 void showFriendSheet(BuildContext context, Friendship f) {
   showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: FutureBuilder<UserProfile?>(
         future: ProfileCache.get(f.otherUid),
@@ -165,31 +170,82 @@ void showFriendSheet(BuildContext context, Friendship f) {
                   const SizedBox(height: 8),
                   Text(p!.bio, textAlign: TextAlign.center),
                 ],
-                if (p != null && (p.cuisines.isNotEmpty || p.budget.isNotEmpty)) ...[
+                if (p != null && (p.cuisines.isNotEmpty)) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      if (p.budget.isNotEmpty) Chip(label: Text(p.budget)),
                       for (final c in p.cuisines) Chip(label: Text(tr(c))),
                     ],
                   ),
                 ],
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => DuelCreateScreen(initialInvites: [f.otherUid]),
-                      ),
+                const SizedBox(height: 14),
+                FutureBuilder<TogetherStats>(
+                  future: Db.togetherStats(f.otherUid),
+                  builder: (context, st) {
+                    final t = st.data;
+                    Widget stat(String value, String label) => Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(color: AppColors.lavender, borderRadius: BorderRadius.circular(16)),
+                            child: Column(children: [
+                              Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                              Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.lavenderInk)),
+                            ]),
+                          ),
+                        );
+                    return Row(
+                      children: [
+                        stat(t == null ? '…' : (t.since == null ? '—' : fmtSince(t.since!)), tr('amigos')),
+                        const SizedBox(width: 8),
+                        stat(t == null ? '…' : '${t.duels}', tr('duelos juntos')),
+                        const SizedBox(width: 8),
+                        stat(t == null ? '…' : '${t.placesTogether}', tr('sitios juntos')),
+                      ],
                     );
                   },
-                  icon: const Icon(Icons.sports_mma_rounded),
-                  label: Text(trf('Retar a {0}', [name])),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(tr('Sitios juntos: duelos, listas y reservas en las que le apuntas.'),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.peach, foregroundColor: AppColors.aubergine),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          final id = await expressDuelFlow(context, preselected: [f.otherUid]);
+                          if (id != null && context.mounted) {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => DuelScreen(listId: id)));
+                          }
+                        },
+                        icon: const Text('⚡'),
+                        label: Text(tr('Duelo exprés')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DuelCreateScreen(initialInvites: [f.otherUid]),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.sports_mma_rounded),
+                        label: Text(tr('Retar')),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(

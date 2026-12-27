@@ -56,6 +56,14 @@ class JoinError implements Exception {
   String toString() => tr(message);
 }
 
+class TogetherStats {
+  final DateTime? since;
+  final int duels;
+  final int finishedDuels;
+  final int placesTogether;
+  const TogetherStats(this.since, this.duels, this.finishedDuels, this.placesTogether);
+}
+
 class JoinResult {
   final String listId;
   final String type;
@@ -211,6 +219,18 @@ class Db {
   /// Apariencia guardada en la cuenta ('system', 'light' o 'dark').
   static Stream<String> themeStream() =>
       _settings.snapshots().map((d) => (d.data()?['theme'] ?? 'system').toString());
+
+  /// Dieta o restricciones (ajustes privados: solo los lee su dueño).
+  static Future<List<String>> getDiet() async {
+    try {
+      final d = await _settings.get();
+      return List<String>.from((d.data()?['diet'] as List?) ?? const []);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> setDiet(List<String> v) => _settings.set({'diet': v}, SetOptions(merge: true));
 
   static Future<void> setTheme(String v) => _settings.set({'theme': v}, SetOptions(merge: true));
 
@@ -469,6 +489,50 @@ class Db {
     final a = await Notify.myAlias();
     Notify.send([other], 'friend_accepted', '¡Ya sois amigos!', '$a ha aceptado tu solicitud.',
         link: 'friends');
+  }
+
+  /// Lo que habéis hecho juntos un amigo y tú: desde cuándo sois amigos, duelos y sitios
+  /// a los que habéis ido juntos (duelos, listas compartidas y reservas con él).
+  static Future<TogetherStats> togetherStats(String other) async {
+    final me = uid;
+    DateTime? since;
+    try {
+      final f = await fs.collection('friendships').doc(pairId(me, other)).get();
+      since = tsToDate(f.data()?['acceptedAt']) ?? tsToDate(f.data()?['createdAt']);
+    } catch (_) {}
+    var duels = 0, finished = 0;
+    final places = <String>{};
+    try {
+      final lists = (await fs.collection('lists').where('memberIds', arrayContains: me).get())
+          .docs
+          .map(FoodList.fromDoc)
+          .where((l) => l.memberIds.contains(other))
+          .toList();
+      for (final l in lists) {
+        if (l.isDuel) {
+          duels++;
+          if (l.isFinished) finished++;
+        }
+      }
+      for (final l in lists.take(25)) {
+        for (final r in await getListRestaurants(l.id)) {
+          final together = l.isDuel
+              ? r.plan == 'visited' && !l.isRetired(me) && !l.isRetired(other)
+              : r.wentBy.contains(me) && r.wentBy.contains(other);
+          if (together) places.add(r.osmId.isNotEmpty ? r.osmId : r.name.toLowerCase());
+        }
+      }
+    } catch (_) {}
+    try {
+      final res = await userRef(me).collection('reservations').where('with', arrayContains: other).get();
+      for (final d in res.docs) {
+        if (d.data()['status'] == 'went') {
+          final pid = (d.data()['placeId'] ?? '').toString();
+          places.add(pid.isNotEmpty ? pid : (d.data()['name'] ?? '').toString().toLowerCase());
+        }
+      }
+    } catch (_) {}
+    return TogetherStats(since, duels, finished, places.length);
   }
 
   /// Rechazar, cancelar o eliminar amistad.

@@ -325,7 +325,7 @@ class _TerraceCard extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => showTerraceSheet(context, t, at),
+        onTap: () => openTerracePlace(context, t, at),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
@@ -360,6 +360,17 @@ class _TerraceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Al tocar una terraza se abre la ficha del restaurante (con su sol). Si no está en el
+/// catálogo, la ficha de la terraza.
+Future<void> openTerracePlace(BuildContext context, Terrace t, DateTime at) async {
+  if (t.placeId.isNotEmpty) {
+    final p = await CatalogService.byId(t.placeId, t.lat, t.lng);
+    if (!context.mounted) return;
+    if (p != null) return showPlaceSheet(context, p, terrace: t, at: at);
+  }
+  showTerraceSheet(context, t, at);
 }
 
 /// Ficha de una terraza: tramos de sol del día, datos y acciones.

@@ -31,6 +31,10 @@ class RestaurantFormScreen extends StatefulWidget {
   /// además de buscar (proponer en un duelo, añadir a una lista, nueva reserva).
   final bool pickFromMine;
 
+  /// Al elegir un sitio (de tus sitios o del buscador) vuelve directamente, sin pasar por
+  /// los datos del sitio (p. ej. "Nueva reserva": se va directo al día y la hora).
+  final bool returnOnPick;
+
   const RestaurantFormScreen({
     super.key,
     this.title = 'Nuevo restaurante',
@@ -39,6 +43,7 @@ class RestaurantFormScreen extends StatefulWidget {
     this.askPlan = false,
     this.submitLabel = 'Guardar',
     this.pickFromMine = false,
+    this.returnOnPick = false,
   });
 
   @override
@@ -150,6 +155,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       if (r.lat == null) _lat = _lng = null;
       _source = 'search';
     });
+    if (widget.returnOnPick) _submit();
   }
 
   Widget _sourceSelector() {
@@ -391,6 +397,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
         _osmId = '';
         if (p.lat == 0 && p.lng == 0) _lat = _lng = null;
       });
+      if (widget.returnOnPick) _submit();
       return;
     }
     _fill(p);
@@ -404,6 +411,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       if (_website.text.isEmpty) _website.text = full.website;
       if (_email.text.isEmpty) _email.text = full.email;
     });
+    if (widget.returnOnPick) _submit();
   }
 
   void _fill(PlaceResult p) {

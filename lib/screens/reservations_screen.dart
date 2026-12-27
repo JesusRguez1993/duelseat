@@ -1,9 +1,12 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../models/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/category.dart';
 import '../models/restaurant.dart';
+import '../services/db.dart';
 import '../services/reservations.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -31,7 +34,7 @@ Future<void> addReservation(BuildContext context, {RestaurantDraft? place}) asyn
     context,
     MaterialPageRoute(
       builder: (_) => RestaurantFormScreen(
-          title: tr('Nueva reserva'), submitLabel: tr('Siguiente'), pickFromMine: true),
+          title: tr('Nueva reserva'), submitLabel: tr('Siguiente'), pickFromMine: true, returnOnPick: true),
     ),
   );
   if (place == null || !context.mounted) return;
@@ -64,11 +67,16 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
   var at = r.at;
   var people = r.people == 0 ? 2 : r.people;
   final notes = TextEditingController(text: r.notes);
+  final withIds = <String>{...r.withIds};
+  final friends = Db.friendUids().then((u) async =>
+      (await Future.wait(u.map(ProfileCache.get))).whereType<UserProfile>().toList()
+        ..sort((a, b) => a.alias.toLowerCase().compareTo(b.alias.toLowerCase())));
   return showDialog<Reservation>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
         title: Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,12 +134,40 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
               maxLength: 200,
               decoration: InputDecoration(labelText: tr('Notas (opcional)'), hintText: tr('Terraza, a nombre de…')),
             ),
+            FutureBuilder<List<UserProfile>>(
+              future: friends,
+              builder: (context, snap) {
+                final list = snap.data ?? const <UserProfile>[];
+                if (list.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('¿Con quién vas? (opcional, solo lo ves tú)'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final f in list.take(20))
+                          FilterChip(
+                            label: Text(f.alias),
+                            selected: withIds.contains(f.uid),
+                            onSelected: (v) => setS(() => v ? withIds.add(f.uid) : withIds.remove(f.uid)),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, r.copyWith(at: at, people: people, notes: notes.text.trim())),
+            onPressed: () => Navigator.pop(
+                ctx, r.copyWith(at: at, people: people, notes: notes.text.trim(), withIds: withIds.toList())),
             child: Text(tr('Guardar')),
           ),
         ],

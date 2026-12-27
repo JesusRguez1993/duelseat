@@ -39,25 +39,56 @@ class RestaurantContact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void openMaps() {
+      Metrics.log(Ev.mapsClick, {'osmId': r.osmId, 'source': source});
+      // Google Maps: abre la app si está instalada; busca por nombre junto a la dirección
+      // o las coordenadas para caer en la ficha del sitio (horarios, fotos, precios).
+      _open(Uri.https('www.google.com', '/maps/search/', {
+        'api': '1',
+        'query': r.address.isNotEmpty
+            ? '${r.name}, ${r.address}'
+            : (r.hasLocation ? '${r.name} ${r.lat},${r.lng}' : r.name),
+      }));
+    }
+
     final rows = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.peach,
-            foregroundColor: AppColors.aubergine,
-          ),
-          onPressed: () {
-            Metrics.log(Ev.bookingClick, {
-              'osmId': r.osmId,
-              'hasWebsite': r.website.isNotEmpty,
-              'source': source,
-            });
-            _open(_bookingUri);
-          },
-          icon: const Icon(Icons.event_available_rounded),
-          label: Text(r.website.isNotEmpty ? tr('Reservar') : tr('Buscar dónde reservar')),
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.peach,
+                  foregroundColor: AppColors.aubergine,
+                ),
+                onPressed: () {
+                  Metrics.log(Ev.bookingClick, {
+                    'osmId': r.osmId,
+                    'hasWebsite': r.website.isNotEmpty,
+                    'source': source,
+                  });
+                  _open(_bookingUri);
+                },
+                icon: const Icon(Icons.event_available_rounded),
+                label: Text(r.website.isNotEmpty ? tr('Reservar') : tr('Dónde reservar')),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: openMaps,
+                icon: const Icon(Icons.map_outlined),
+                label: Text(tr('Horarios y fotos'), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
         ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Text(tr('"Horarios y fotos" abre su ficha en Google Maps.'),
+            textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: AppColors.muted)),
       ),
     ];
     if (r.address.isNotEmpty || r.hasLocation) {
@@ -67,14 +98,7 @@ class RestaurantContact extends StatelessWidget {
         r.hasLocation
             ? () {
                 _track('map');
-                // Google Maps: abre la app si está instalada; busca por nombre junto a las
-                // coordenadas para caer en la ficha del sitio (horarios, fotos, cómo llegar).
-                _open(Uri.https('www.google.com', '/maps/search/', {
-                  'api': '1',
-                  'query': r.address.isNotEmpty
-                      ? '${r.name}, ${r.address}'
-                      : '${r.name} ${r.lat},${r.lng}',
-                }));
+                openMaps();
               }
             : null,
       ));

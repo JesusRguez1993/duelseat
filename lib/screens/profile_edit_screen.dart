@@ -25,7 +25,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   late final TextEditingController _bio;
   late final TextEditingController _city;
   late final Set<String> _cuisines = {...?widget.initial?.cuisines};
-  late String _budget = widget.initial?.budget ?? '';
+  late final String _budget = widget.initial?.budget ?? '';
+  final Set<String> _diet = {};
   String? _photo;
   String? _photoUrl;
   bool _busy = false;
@@ -40,6 +41,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _city = TextEditingController(text: p?.city ?? '');
     _photo = p?.photo;
     _photoUrl = p?.photoUrl ?? user?.photoURL;
+    Db.getDiet().then((d) {
+      if (mounted) setState(() => _diet.addAll(d));
+    });
   }
 
   @override
@@ -97,6 +101,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         cuisines: kCuisineOptions.where(_cuisines.contains).toList(),
         budget: _budget,
       ));
+      try {
+        await Db.setDiet(kDietOptions.where(_diet.contains).toList());
+      } catch (_) {}
       if (!mounted) return;
       if (!widget.firstTime) Navigator.pop(context);
     } catch (e) {
@@ -187,8 +194,27 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ),
               ),
               const SizedBox(height: 8),
+              Text(tr('¿Sigues alguna dieta o tienes alguna restricción?'),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(tr('🔒 Solo lo ves tú. Sirve para que te recomendemos mejor.'),
+                  style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final d in kDietOptions)
+                    FilterChip(
+                      label: Text(tr(d)),
+                      selected: _diet.contains(d),
+                      onSelected: (s) => setState(() => s ? _diet.add(d) : _diet.remove(d)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
               Text(tr('Tus cocinas favoritas'),
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -202,24 +228,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(tr('Presupuesto habitual por persona'),
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final b in kBudgetOptions)
-                    ChoiceChip(
-                      label: Text(b),
-                      selected: _budget == b,
-                      onSelected: (s) => setState(() => _budget = s ? b : ''),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(tr('€ hasta 15 € · €€ 15–30 € · €€€ 30–60 € · €€€€ más de 60 €'),
-                  style: TextStyle(fontSize: 12)),
               const SizedBox(height: 16),
               FilledButton(
                 style: FilledButton.styleFrom(

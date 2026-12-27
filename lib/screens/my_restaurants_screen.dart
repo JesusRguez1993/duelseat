@@ -9,6 +9,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../utils/local_store.dart';
 import 'join_flow.dart';
 import 'lists_screen.dart';
 import 'map_screen.dart';
@@ -128,9 +129,54 @@ class _PlacesTab extends StatefulWidget {
 }
 
 class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMixin {
-  String _sort = 'recent';
-  String _group = 'none'; // none · city · cuisine
+  // Orden y agrupación: se recuerdan en el dispositivo, cada pestaña la suya.
+  late String _sort = localGet('sort_${widget.kind.name}') ?? 'recent';
+  late String _group = localGet('group_${widget.kind.name}') ?? 'none'; // none · city · cuisine
   LatLng? _here = LocationService.last;
+
+  void _setSort(String v) {
+    localSet('sort_${widget.kind.name}', v);
+    setState(() => _sort = v);
+  }
+
+  void _setGroup(String v) {
+    localSet('group_${widget.kind.name}', v);
+    setState(() => _group = v);
+  }
+
+  Future<void> _pickSort(List<(String, String)> options) async {
+    final v = await _menuAt<String>(options);
+    if (v == null || !mounted) return;
+    if (v == 'near' && _here == null) {
+      final h = await LocationService.current();
+      if (!mounted) return;
+      if (h == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('Activa la ubicación para ordenar por cercanía.'))));
+        return;
+      }
+      _here = h;
+    }
+    _setSort(v);
+  }
+
+  Future<T?> _menuAt<T>(List<(T, String)> options) => showModalBottomSheet<T>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (v, l) in options)
+                ListTile(
+                  title: Text(tr(l)),
+                  trailing: v == _sort || v == _group ? const Icon(Icons.check_rounded) : null,
+                  onTap: () => Navigator.pop(ctx, v),
+                ),
+            ],
+          ),
+        ),
+      );
 
   @override
   bool get wantKeepAlive => true;
@@ -205,6 +251,8 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
         ('name', 'Nombre'),
         ('near', 'Cerca'),
       ];
+      const groupOptions = <(String, String)>[('none', 'Sin agrupar'), ('city', 'Por ciudad'), ('cuisine', 'Por cocina')];
+      if (!sortOptions.any((o) => o.$1 == _sort)) _sort = 'recent';
       final list = _sorted(places);
       // Agrupar por ciudad o por cocina (grupos en orden alfabético, "Sin…" al final).
       final groups = <String, List<Restaurant>>{};
@@ -245,43 +293,29 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
                         context, MaterialPageRoute(builder: (_) => const DuplicatesScreen())),
                   ),
                 ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
+              // Ordenar y agrupar en una sola línea, como dos desplegables.
+              Row(
                 children: [
-                  for (final (v, l) in sortOptions)
-                    ChoiceChip(
-                      label: Text(l),
-                      selected: _sort == v,
-                      onSelected: (_) async {
-                        if (v == 'near' && _here == null) {
-                          final h = await LocationService.current();
-                          if (!mounted) return;
-                          if (h == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(tr('Activa la ubicación para ordenar por cercanía.'))));
-                            return;
-                          }
-                          _here = h;
-                        }
-                        setState(() => _sort = v);
+                  Expanded(
+                    child: _PillMenu(
+                      label: tr('Ordenar'),
+                      value: tr(sortOptions.firstWhere((o) => o.$1 == _sort, orElse: () => sortOptions.first).$2),
+                      icon: Icons.sort_rounded,
+                      onTap: () => _pickSort(sortOptions),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PillMenu(
+                      label: tr('Agrupar'),
+                      value: tr(groupOptions.firstWhere((o) => o.$1 == _group).$2),
+                      icon: Icons.workspaces_outline,
+                      onTap: () async {
+                        final v = await _menuAt<String>(groupOptions);
+                        if (v != null) _setGroup(v);
                       },
                     ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(tr('Agrupar:'), style: TextStyle(color: AppColors.muted)),
-                  for (final (v, l) in const [('none', 'No'), ('city', 'Ciudad'), ('cuisine', 'Cocina')])
-                    ChoiceChip(
-                      label: Text(l),
-                      selected: _group == v,
-                      onSelected: (_) => setState(() => _group = v),
-                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -346,13 +380,58 @@ class _PlaceTile extends StatelessWidget {
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: sub.isEmpty ? null : Text(sub),
         trailing: kind == _Kind.want
-            ? TextButton(
+            ? FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: AppColors.mintSoft,
+                  foregroundColor: AppColors.mintInk,
+                ),
                 onPressed: () => r.visited ? addRepeatVisit(context, r) : markVisited(context, r),
-                child: Text(r.visited ? tr('He vuelto') : tr('He ido')),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: Text(r.visited ? tr('He vuelto') : tr('He ido')),
               )
             : ScoreBadge(r.average),
         onTap: () => showMyRestaurantSheet(context, r),
       ),
     );
   }
+}
+
+/// Botón tipo desplegable: "Ordenar · Recientes ▾".
+class _PillMenu extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+  const _PillMenu({required this.label, required this.value, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.lavender,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: AppColors.lavenderInk),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '$label · ', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                      TextSpan(text: value, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.lavenderInk)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(Icons.arrow_drop_down_rounded, color: AppColors.lavenderInk),
+              ],
+            ),
+          ),
+        ),
+      );
 }

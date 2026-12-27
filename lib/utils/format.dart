@@ -38,3 +38,14 @@ String withPrefix(String phone, String country) {
   if (p.startsWith('00')) return '+${p.substring(2)}';
   return '${phonePrefix(country)} $p';
 }
+
+/// Tiempo desde una fecha, corto: "3 meses", "1 año", "5 días".
+String fmtSince(DateTime d) {
+  final days = DateTime.now().difference(d).inDays;
+  if (days < 1) return tr('hoy');
+  if (days < 31) return days == 1 ? tr('1 día') : trf('{0} días', [days]);
+  final months = (days / 30.4).floor();
+  if (months < 12) return months == 1 ? tr('1 mes') : trf('{0} meses', [months]);
+  final years = (days / 365).floor();
+  return years == 1 ? tr('1 año') : trf('{0} años', [years]);
+}

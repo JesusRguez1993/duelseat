@@ -13,6 +13,7 @@ import '../services/places_service.dart';
 import '../services/sun_service.dart';
 import '../logic/sun.dart';
 import 'terraces_screen.dart';
+import 'reservations_screen.dart' show addReservation;
 import 'my_restaurant_actions.dart';
 import '../widgets/terrace_info.dart';
 import '../widgets/closure_info.dart';
@@ -109,7 +110,7 @@ void _openSheet(BuildContext context, Recommendation rec, [Terrace? terrace]) {
 /// Ficha de un sitio del catálogo (Explorar, buscador de Inicio, Terrazas): datos,
 /// terraza, Media DuelsEat y botones para guardarlo. Si ya lo tienes, lleva a tu ficha.
 Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
-    {double? km, String reason = '', Terrace? terrace, bool fromReco = false}) async {
+    {double? km, String reason = '', Terrace? terrace, bool fromReco = false, DateTime? at}) async {
   final draft = RestaurantDraft.fromPlace(p);
   if (p.osmId.isNotEmpty) {
     Metrics.log(Ev.placeView, {'osmId': p.osmId, 'src': fromReco ? 'reco' : (terrace != null ? 'terrace' : 'search')});
@@ -145,10 +146,23 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(trf('☀️ Terraza · {0}', [sunSummary(terrace.intervals(DateTime.now()), DateTime.now()).$1]),
+                    Text(trf('☀️ Terraza · {0}', [sunSummary(terrace.intervals(at ?? DateTime.now()), at ?? DateTime.now()).$1]),
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    SunBar(terrace.intervals(DateTime.now()), DateTime.now(), showHours: true),
+                    SunBar(terrace.intervals(at ?? DateTime.now()), at ?? DateTime.now(), showHours: true),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          showTerraceSheet(context, terrace, at ?? DateTime.now());
+                        },
+                        icon: const Icon(Icons.wb_sunny_outlined, size: 18),
+                        label: Text(terrace.isCorner
+                            ? tr('Detalle del sol (hace esquina: dos fachadas)')
+                            : tr('Detalle del sol, mesas y horario')),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -184,17 +198,31 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                 ],
               ),
             ),
-            if (fromReco)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _hide(context, p);
-                  },
-                  child: Text(tr('No me interesa')),
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      addReservation(context, place: draft);
+                    },
+                    icon: const Icon(Icons.event_available_rounded, size: 18),
+                    label: Text(tr('Tengo reserva')),
+                  ),
+                  if (fromReco)
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _hide(context, p);
+                      },
+                      child: Text(tr('No me interesa')),
+                    ),
+                ],
               ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Text(trf('Datos: {0}', [CatalogService.attribution]),
