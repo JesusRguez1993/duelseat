@@ -768,6 +768,20 @@ await batchWrites([
   console.log(`Fichas de panel: ${panelDocs.length}`);
 }
 
+// Apuntados a la prueba desde la web: solo cuántos y en qué estado (nunca emails en el log).
+{
+  const pre = (await db.collection('preregistrations').get()).docs;
+  const by = {};
+  const dev = {};
+  for (const d of pre) {
+    const st = d.data().status || 'new';
+    by[st] = (by[st] || 0) + 1;
+    const dv = d.data().device || '?';
+    dev[dv] = (dev[dv] || 0) + 1;
+  }
+  console.log(`Apuntados a la prueba: ${pre.length} · por estado ${JSON.stringify(by)} · por móvil ${JSON.stringify(dev)}`);
+}
+
 // Sugerencias de prueba de los agentes ("Sugerir un cambio" con placeId test/…): se borran.
 {
   const tests = (await db.collection('placeSuggestions').where('placeId', '>=', 'test/').where('placeId', '<', 'test0').get()).docs;
