@@ -447,9 +447,9 @@ class _SummaryCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _Metric('${visited.length}', tr('visitados'), AppColors.lavenderInk),
-              _Metric(fmtScore(avg), tr('tu media'), AppColors.peachInk),
-              _Metric('$saved', tr('quiero ir'), AppColors.mintInk),
+              _Metric('${visited.length}', tr('visitados'), AppColors.lavenderInk, Icons.check_circle_rounded),
+              _Metric(fmtScore(avg), tr('tu media'), AppColors.peachInk, Icons.star_rounded),
+              _Metric('$saved', tr('quiero ir'), AppColors.mintInk, Icons.favorite_rounded),
               Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             ],
           ),
@@ -463,13 +463,21 @@ class _Metric extends StatelessWidget {
   final String value;
   final String label;
   final Color labelColor;
-  const _Metric(this.value, this.label, this.labelColor);
+  final IconData icon;
+  const _Metric(this.value, this.label, this.labelColor, this.icon);
 
   @override
   Widget build(BuildContext context) => Expanded(
         child: Column(
           children: [
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: labelColor),
+                const SizedBox(width: 5),
+                Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              ],
+            ),
             Text(label, style: TextStyle(fontSize: 12, color: labelColor)),
           ],
         ),
