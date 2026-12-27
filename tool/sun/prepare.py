@@ -256,6 +256,12 @@ for fname, url in [("spain.osm.pbf", "https://download.geofabrik.de/europe/spain
     except Exception as e:  # noqa: BLE001
         rep(f"OpenStreetMap {fname}: ERROR {e}")
 
+# Sin OpenStreetMap de España no hay terrazas ni municipios: mejor parar que publicar a medias
+# (pasó el 27-12-2026 con un corte de red en GitHub; el merge conservó lo anterior, pero sin enlaces).
+if "spain.osm.pbf" not in PBFS:
+    print("::error::No se pudo descargar OpenStreetMap de España: se para el cálculo sin tocar nada.")
+    sys.exit(1)
+
 
 def osmium(*args):
     subprocess.run(["osmium", *args], check=True)

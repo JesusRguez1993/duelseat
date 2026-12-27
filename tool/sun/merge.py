@@ -47,6 +47,10 @@ for r in items:
 
 # ------------------------------------------------------- Enlace con el catálogo
 cat_dirs = sorted(glob.glob("catalog/*/t"))
+if not cat_dirs:
+    # Sin catálogo las terrazas quedan sin enlazar a sus restaurantes: no se publica nada.
+    print("::error::No está el catálogo de restaurantes: se para sin publicar.")
+    sys.exit(1)
 cache = {}
 
 
