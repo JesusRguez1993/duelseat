@@ -768,6 +768,15 @@ await batchWrites([
   console.log(`Fichas de panel: ${panelDocs.length}`);
 }
 
+// Sugerencias de prueba de los agentes ("Sugerir un cambio" con placeId test/…): se borran.
+{
+  const tests = (await db.collection('placeSuggestions').where('placeId', '>=', 'test/').where('placeId', '<', 'test0').get()).docs;
+  for (const d of tests) await d.ref.delete();
+  const pending = (await db.collection('placeSuggestions').where('status', '==', 'pending').count().get()).data().count;
+  await db.collection('stats').doc('latest').set({ suggestionsPending: pending }, { merge: true });
+  if (tests.length) console.log(`Sugerencias de prueba borradas: ${tests.length}`);
+}
+
 // ------------------------------------------------- Limpieza y alertas de seguridad
 // Restos de cuentas que ya no existen (lo que la app no puede borrar sola) e índices de
 // email sin verificar. Por defecto SOLO cuenta lo que borraría; con CLEANUP=1 lo borra.

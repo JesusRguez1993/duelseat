@@ -468,6 +468,27 @@ await ok('Bot5 sale de la lista', () => leave(b5, L.id));
 await no('Tras salir, Bot5 ya no la ve', () => getDoc(D(b5, 'lists', L.id)));
 await no('Bot2 no puede borrar la lista', () => deleteDoc(D(b2, 'lists', L.id)));
 
+sec('Lista compartida: invitar, lectores y lo de cada uno');
+await ok('Bot2 (editor) invita a Bot4 como lector', () => updateDoc(D(b2, 'lists', L.id), { invitedIds: arrayUnion(b4.uid), invitedViewerIds: arrayUnion(b4.uid) }));
+await ok('Bot4 ve la invitación antes de aceptar', async () => assert((await getDoc(D(b4, 'lists', L.id))).exists(), 'No la ve'));
+await no('Bot4 no puede entrar como editor', () => updateDoc(D(b4, 'lists', L.id), { memberIds: arrayUnion(b4.uid), [`members.${b4.uid}`]: 'Bot4', invitedIds: arrayRemove(b4.uid), invitedViewerIds: arrayRemove(b4.uid) }));
+await ok('Bot4 acepta como lector', () => updateDoc(D(b4, 'lists', L.id), { memberIds: arrayUnion(b4.uid), [`members.${b4.uid}`]: 'Bot4', invitedIds: arrayRemove(b4.uid), invitedViewerIds: arrayRemove(b4.uid), viewerIds: arrayUnion(b4.uid) }));
+await no('Bot4 (lector) no puede añadir sitios', () => addR(b4, L.id, { name: 'Intento de lector' }));
+await no('Bot4 (lector) no puede editar sitios', () => updateDoc(D(b4, 'lists', L.id, 'restaurants', LR), { phone: '000' }));
+await ok('Bot4 (lector) marca "he ido" y "quiero ir" solo para sí', () => updateDoc(D(b4, 'lists', L.id, 'restaurants', LR), { visitedBy: arrayUnion(b4.uid), wantBy: arrayUnion(b4.uid) }));
+await no('Nadie marca "he ido" en nombre de otro', () => updateDoc(D(b2, 'lists', L.id, 'restaurants', LR), { visitedBy: arrayUnion(b4.uid) }));
+await ok('Bot3 (dueña) hace editor a Bot4', () => updateDoc(D(b3, 'lists', L.id), { viewerIds: arrayRemove(b4.uid) }));
+await no('Bot2 no puede cambiar permisos', () => updateDoc(D(b2, 'lists', L.id), { viewerIds: arrayUnion(b4.uid) }));
+await ok('Bot3 (dueña) saca a Bot4', () => updateDoc(D(b3, 'lists', L.id), { memberIds: arrayRemove(b4.uid), [`members.${b4.uid}`]: deleteField() }));
+await ok('Bot3 activa "con el enlace, solo ver"', () => updateDoc(D(b3, 'lists', L.id), { joinAsViewer: true }));
+await no('Con "solo ver", Bot1 no puede entrar como editor', () => join(b1, L.id));
+await ok('Con "solo ver", Bot1 entra como lector', () => updateDoc(D(b1, 'lists', L.id), { memberIds: arrayUnion(b1.uid), [`members.${b1.uid}`]: 'Bot1', viewerIds: arrayUnion(b1.uid) }));
+await ok('Bot1 sale de la lista', () => updateDoc(D(b1, 'lists', L.id), { memberIds: arrayRemove(b1.uid), [`members.${b1.uid}`]: deleteField(), viewerIds: arrayRemove(b1.uid) }));
+await ok('Cuadrar el día: Bot2 marca cuándo puede', () => setDoc(D(b2, 'lists', L.id, 'availability', b2.uid), { slots: ['2030-01-05|C', '2030-01-05|N'], updatedAt: serverTimestamp() }));
+await no('Cuadrar el día: nadie marca por otro', () => setDoc(D(b2, 'lists', L.id, 'availability', b3.uid), { slots: ['2030-01-05|C'], updatedAt: serverTimestamp() }));
+await ok('Cuadrar el día: Bot3 ve lo que marcó Bot2', async () => assert((await getDoc(D(b3, 'lists', L.id, 'availability', b2.uid))).exists(), 'No lo ve'));
+await no('Cuadrar el día: quien no es miembro no lo ve', () => getDoc(D(b5, 'lists', L.id, 'availability', b2.uid)));
+
 // ------------------------------------------------------------ Duelo por número
 sec('Duelo por número (sala de espera, propuestas, notas secretas)');
 const duelData = (extra = {}) => ({ type: 'duel', name: 'Duelo de los bots', status: 'lobby', endMode: 'count', durationDays: 7, perPerson: 1, categories: [{ id: 'comida', name: 'Comida' }, { id: 'atencion', name: 'Atención' }], prize: 'Paga la cena el último', winBy: 'others', ...extra });
@@ -551,6 +572,28 @@ await ok('Ganador calculado como en la app (media de las notas de los demás)', 
 await no('Con el duelo terminado ya no se puede puntuar', () => setDoc(D(b2, 'lists', Dl.id, 'ratings', `${prop.Bot4}_${b2.uid}`), { restaurantId: prop.Bot4, uid: b2.uid, scores: { comida: 1 } }));
 await no('Con el duelo terminado ya no se puede proponer', () => addR(b2, Dl.id));
 await no('Un duelo terminado no se puede reabrir', () => updateDoc(dref(b1), { status: 'active' }));
+
+sec('Duelos: me retiro, sacar a alguien y terminar con lo que hay');
+let Dx;
+await ok('Bot1 crea un duelo con Bot2 y Bot3 y lo empieza', async () => {
+  Dx = await createList(b1, duelData({ name: 'Duelo para retirarse' }));
+  await join(b2, Dx.id);
+  await join(b3, Dx.id);
+  await updateDoc(D(b1, 'lists', Dx.id), { status: 'active', startedAt: serverTimestamp() });
+});
+await ok('Bot3 se retira', () => updateDoc(D(b3, 'lists', Dx.id), { retiredIds: arrayUnion(b3.uid) }));
+await no('Quien se retiró no puede proponer', () => addR(b3, Dx.id));
+await no('Bot2 no puede retirar a otro', () => updateDoc(D(b2, 'lists', Dx.id), { retiredIds: arrayUnion(b1.uid) }));
+await no('Bot2 no puede expulsar (no es el creador)', () => updateDoc(D(b2, 'lists', Dx.id), { retiredIds: arrayUnion(b1.uid), kickedIds: arrayUnion(b1.uid) }));
+await ok('Bot1 (creador) expulsa a Bot2', () => updateDoc(D(b1, 'lists', Dx.id), { retiredIds: arrayUnion(b2.uid), kickedIds: arrayUnion(b2.uid) }));
+await no('Bot2 no puede terminarlo "como creador"', () => updateDoc(D(b2, 'lists', Dx.id), { status: 'finished', finishedAt: serverTimestamp(), closedBy: 'owner' }));
+await ok('Bot1 termina con lo que hay', () => updateDoc(D(b1, 'lists', Dx.id), { status: 'finished', finishedAt: serverTimestamp(), closedBy: 'owner' }));
+await ok('El creador borra el duelo', () => deleteDoc(D(b1, 'lists', Dx.id)));
+
+sec('Sugerir un cambio en una ficha');
+await ok('Bot2 sugiere corregir el teléfono de un sitio', () => addDoc(C(b2, 'placeSuggestions'), { placeId: 'test/agentes', name: 'Sitio de prueba', changes: { phone: '+34 900 000 000' }, note: 'Prueba de los agentes', uid: b2.uid, at: serverTimestamp(), status: 'pending' }));
+await no('Nadie puede leer las sugerencias (solo el admin)', () => getDocs(C(b2, 'placeSuggestions')));
+await no('Nadie puede escribir una corrección aprobada', () => setDoc(D(b2, 'placeFixes', 'test_agentes'), { name: 'Otro nombre' }));
 
 sec('Duelo por número: casos raros');
 let Solo;
