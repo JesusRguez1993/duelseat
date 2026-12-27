@@ -311,18 +311,28 @@ class _RecoCard extends StatelessWidget {
   }
 }
 
-/// Sección de Inicio: tres recomendaciones y acceso a Explorar.
-class RecommendationsSection extends StatefulWidget {
+/// Inicio: un único "Cerca de ti" que mezcla tus Quiero ir, sitios de tus listas y
+/// recomendaciones. Un icono dice qué es cada uno: 💚 Quiero ir, 📋 de una lista, ✨ para ti.
+class NearYouSection extends StatefulWidget {
   final LatLng? here;
   final VoidCallback onLocate;
-  const RecommendationsSection({super.key, required this.here, required this.onLocate});
+  final bool locating;
+  final Future<List<PendingPlace>>? shared;
+  final void Function(PendingPlace p)? onOpenShared;
+  const NearYouSection({
+    super.key,
+    required this.here,
+    required this.onLocate,
+    this.locating = false,
+    this.shared,
+    this.onOpenShared,
+  });
 
   @override
-  State<RecommendationsSection> createState() => _RecommendationsSectionState();
+  State<NearYouSection> createState() => _NearYouSectionState();
 }
 
-class _RecommendationsSectionState extends State<RecommendationsSection>
-    with _TasteListener {
+class _NearYouSectionState extends State<NearYouSection> with _TasteListener {
   Future<List<PlaceResult>?>? _candidates;
   LatLng? _for;
   Map<String, Terrace> _sunMap = const {};
@@ -345,7 +355,7 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          tr('Para ti, cerca'),
+          tr('Cerca de ti'),
           trailing: here == null
               ? null
               : TextButton(
@@ -356,37 +366,24 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   child: Text(tr('Explorar')),
                 ),
         ),
-        Card(
-          color: const Color(0xFFFFF6DC),
-          // Fondo amarillo claro también en modo oscuro: textos oscuros fijos para que se lean.
-          child: ListTile(
-            textColor: AppColors.aubergine,
-            iconColor: AppColors.aubergine,
-            leading: const Text('☀️', style: TextStyle(fontSize: 26)),
-            title: Text(tr('Terrazas al sol'), style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(tr('Hasta qué hora da el sol en cada terraza'), style: const TextStyle(color: Color(0xFF6B5A73))),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => TerracesScreen(here: here)),
-            ),
-          ),
-        ),
         if (here == null)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.explore_outlined),
-              title: Text(tr('Descubre sitios cerca de ti')),
-              subtitle: Text(tr('Activa la ubicación y te recomendamos según tus gustos.')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: widget.onLocate,
+              leading: const Icon(Icons.near_me_outlined),
+              title: Text(tr('¿Qué tienes cerca?'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(tr('Activa la ubicación: tus Quiero ir cercanos y recomendaciones a tu gusto.')),
+              trailing: widget.locating
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.chevron_right_rounded),
+              onTap: widget.locating ? null : widget.onLocate,
             ),
           )
         else
-          FutureBuilder<List<PlaceResult>?>(
-            future: _candidates,
-            builder: (context, cand) => Builder(
-              builder: (context) {
+          FutureBuilder<List<PendingPlace>>(
+            future: widget.shared,
+            builder: (context, sh) => FutureBuilder<List<PlaceResult>?>(
+              future: _candidates,
+              builder: (context, cand) {
                 if (cand.connectionState != ConnectionState.done || taste == null) {
                   return const Padding(
                     padding: EdgeInsets.all(16),
@@ -394,7 +391,14 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   );
                 }
                 final t = taste!;
-                final list = recommend(
+                final wants = wantNear(t.mine, here.lat, here.lng, 3).take(3).toList();
+                final seen = {for (final (r, _) in wants) if (r.osmId.isNotEmpty) r.osmId};
+                final fromLists = <(PendingPlace, double)>[
+                  for (final p in sh.data ?? const <PendingPlace>[])
+                    if (p.restaurant.hasLocation && !seen.contains(p.restaurant.osmId))
+                      (p, distanceKm(here.lat, here.lng, p.restaurant.lat!, p.restaurant.lng!)),
+                ]..sort((a, b) => a.$2.compareTo(b.$2));
+                final recos = recommend(
                   candidates: cand.data ?? const [],
                   lat: here.lat,
                   lng: here.lng,
@@ -404,35 +408,125 @@ class _RecommendationsSectionState extends State<RecommendationsSection>
                   maxKm: 1.5,
                   limit: 3,
                 );
-                if (list.isEmpty && wantNear(t.mine, here.lat, here.lng, 1.5).isEmpty) {
+                final tiles = <Widget>[
+                  for (final (r, km) in wants)
+                    _NearCard(
+                      badge: '💚',
+                      kind: tr('Quiero ir'),
+                      name: r.name,
+                      detail: [if (r.cuisine.isNotEmpty) tr(r.cuisine), fmtKm(km)].join(' · '),
+                      terrace: _sunMap[r.osmId],
+                      tone: AppColors.mintSoft,
+                      onTap: () => showMyRestaurantSheet(context, r),
+                    ),
+                  for (final (p, km) in fromLists.where((e) => e.$2 <= 3).take(2))
+                    _NearCard(
+                      badge: '📋',
+                      kind: trf('Lista {0}', [p.list?.name ?? '']),
+                      name: p.restaurant.name,
+                      detail: [if (p.restaurant.cuisine.isNotEmpty) tr(p.restaurant.cuisine), fmtKm(km)].join(' · '),
+                      terrace: _sunMap[p.restaurant.osmId],
+                      tone: AppColors.lavender,
+                      onTap: () => widget.onOpenShared?.call(p),
+                    ),
+                  for (final r in recos)
+                    _NearCard(
+                      badge: '✨',
+                      kind: r.reason.isEmpty ? tr('Para ti') : r.reason,
+                      name: r.place.name,
+                      detail: [if (r.place.cuisine.isNotEmpty) tr(r.place.cuisine), fmtKm(r.km)].join(' · '),
+                      terrace: _sunMap[r.place.osmId],
+                      tone: AppColors.peachSoft,
+                      onTap: () => _openSheet(context, r, _sunMap[r.place.osmId]),
+                    ),
+                ];
+                if (tiles.isEmpty) {
                   return Card(
                     child: ListTile(
-                      leading: Icon(Icons.explore_off_outlined),
-                      title: Text(tr('Aún no tenemos recomendaciones por aquí')),
+                      leading: const Icon(Icons.explore_off_outlined),
+                      title: Text(tr('Aún no tenemos nada por aquí')),
+                      subtitle: Text(tr('Guarda sitios en "Quiero ir" o abre Explorar.')),
                     ),
                   );
                 }
-                final wants = wantNear(t.mine, here.lat, here.lng, 1.5).take(2);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (r, km) in wants) _WantCard(r, km, terrace: _sunMap[r.osmId]),
-                    for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
-                    if ((t.profile?.cuisines ?? const []).isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          tr('Consejo: elige tus cocinas favoritas en tu perfil para afinar.'),
-                          style: TextStyle(
-                              fontSize: 13, color: Theme.of(context).colorScheme.outline),
-                        ),
-                      ),
+                    ...tiles.take(6),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                      child: Text(tr('💚 tus Quiero ir · 📋 de tus listas · ✨ recomendado para ti'),
+                          style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                    ),
                   ],
                 );
               },
             ),
           ),
       ],
+    );
+  }
+}
+
+class _NearCard extends StatelessWidget {
+  final String badge;
+  final String kind;
+  final String name;
+  final String detail;
+  final Terrace? terrace;
+  final Color tone;
+  final VoidCallback onTap;
+  const _NearCard({
+    required this.badge,
+    required this.kind,
+    required this.name,
+    required this.detail,
+    required this.tone,
+    required this.onTap,
+    this.terrace,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(14)),
+                child: Text(badge, style: const TextStyle(fontSize: 22)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                    Text(detail, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                    if (terrace != null)
+                      Text(trf('☀️ Terraza · {0}', [sunSummary(terrace!.intervals(now), now).$1]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.peachInk)),
+                    Text(kind, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.aubergineSoft)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
