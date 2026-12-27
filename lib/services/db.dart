@@ -92,38 +92,85 @@ class Db {
 
   static Future<void> saveProfile(UserProfile p) async {
     // El alias es único: así se puede buscar a alguien por su alias exacto sin poder
-    // listar a los demás usuarios.
+    // listar a los demás usuarios. Perfil e índice se escriben juntos (en un lote):
+    // si otra persona se queda el alias a la vez, falla todo y no queda repetido.
     final key = aliasKey(p.alias);
-    final idx = await fs.collection('aliasIndex').doc(key).get();
+    final problem = aliasProblem(p.alias);
+    if (problem != null) throw AliasInvalid(problem);
+    final aliasRef = fs.collection('aliasIndex').doc(key);
+    final idx = await aliasRef.get();
     final owner = idx.data()?['uid'] as String?;
     if (owner != null && owner != p.uid) throw const AliasTaken();
     final before = (await userRef(p.uid).get()).data()?['aliasLower'] as String?;
-    await userRef(p.uid).set({...p.toMap(), 'aliasLower': key}, SetOptions(merge: true));
-    ProfileCache.invalidate(p.uid);
-    if (owner == null) await fs.collection('aliasIndex').doc(key).set({'uid': p.uid});
-    if (before != null && before != key) {
+    final batch = fs.batch();
+    batch.set(userRef(p.uid), {...p.toMap(), 'aliasLower': key}, SetOptions(merge: true));
+    if (owner == null) batch.set(aliasRef, {'uid': p.uid});
+    if (before != null && before.isNotEmpty && before != key) {
       try {
         final old = await fs.collection('aliasIndex').doc(before).get();
-        if (old.data()?['uid'] == p.uid) await old.reference.delete();
+        if (old.data()?['uid'] == p.uid) batch.delete(old.reference);
       } catch (_) {}
     }
+    try {
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      // Si justo otra persona lo ha reservado, el lote entero se rechaza.
+      if (e.code == 'permission-denied') {
+        final now = await aliasRef.get();
+        final o = now.data()?['uid'] as String?;
+        if (o != null && o != p.uid) throw const AliasTaken();
+      }
+      rethrow;
+    }
+    ProfileCache.invalidate(p.uid);
     await syncEmailIndex();
   }
 
   /// Alias en minúsculas, sin "@" delante ni barras (vale como id de documento).
+  /// Las reglas de Firestore calculan lo mismo (aliasKeyOf).
   static String aliasKey(String alias) =>
-      alias.trim().toLowerCase().replaceFirst(RegExp(r'^@+'), '').replaceAll('/', '_');
+      alias.toLowerCase().trim().replaceFirst(RegExp(r'^@+'), '').replaceAll('/', '_');
+
+  /// Palabras que nadie puede usar como alias (las mismas que en las reglas).
+  static const reservedAliases = {
+    'duelseat', 'duelseats', 'duelseatapp', 'admin', 'administrador', 'soporte',
+    'support', 'ayuda', 'help', 'oficial', 'official', 'staff', 'moderador',
+    'moderator', 'equipo', 'team', 'root', 'sistema', 'system',
+  };
+
+  /// Por qué no vale un alias (null si vale).
+  static String? aliasProblem(String alias) {
+    final key = aliasKey(alias);
+    if (key.length < 2) return tr('El alias tiene que tener al menos 2 caracteres.');
+    if (key.length > 30) return tr('El alias puede tener como máximo 30 caracteres.');
+    if (reservedAliases.contains(key)) return tr('Ese alias está reservado. Elige otro.');
+    if (key == '..' || RegExp(r'^__.*__$').hasMatch(key)) return tr('Ese alias no vale. Elige otro.');
+    return null;
+  }
 
   /// Apunta tu alias en el índice si está libre (perfiles de versiones anteriores).
+  /// Perfil e índice van en el mismo lote, como exigen las reglas.
   static Future<void> syncAliasIndex(UserProfile p) async {
     try {
       final key = aliasKey(p.alias);
-      if (key.isEmpty) return;
+      if (aliasProblem(p.alias) != null) return;
       final ref = fs.collection('aliasIndex').doc(key);
       final idx = await ref.get();
-      if (!idx.exists) await ref.set({'uid': p.uid});
+      final saved = (await userRef(p.uid).get()).data()?['aliasLower'] as String?;
+      if (idx.exists) {
+        // Ya es tuyo: solo falta apuntarlo en el perfil si no estaba.
+        if (idx.data()?['uid'] == p.uid && saved != key) {
+          await userRef(p.uid).set({'aliasLower': key}, SetOptions(merge: true));
+        }
+        return;
+      }
+      final batch = fs.batch();
+      batch.set(ref, {'uid': p.uid});
+      if (saved != key) batch.set(userRef(p.uid), {'aliasLower': key}, SetOptions(merge: true));
+      await batch.commit();
     } catch (_) {
-      // No es crítico: si otro ya tiene ese alias, solo te encontrarán por email.
+      // No es crítico: si otro ya tiene ese alias, solo te encontrarán por email
+      // (y al editar el perfil tendrás que elegir otro).
     }
   }
 
@@ -150,10 +197,6 @@ class Db {
 
   /// Rellena campos de búsqueda en perfiles creados con versiones anteriores.
   static Future<void> ensureSearchFields(UserProfile p) async {
-    final d = await userRef(p.uid).get();
-    if (d.data()?['aliasLower'] == null) {
-      await userRef(p.uid).set({'aliasLower': aliasKey(p.alias)}, SetOptions(merge: true));
-    }
     await syncAliasIndex(p);
     await syncEmailIndex();
   }
@@ -343,17 +386,23 @@ class Db {
         } catch (_) {}
       }
     } catch (_) {}
-    // Alias reservado.
+    // Alias reservado: se suelta en el mismo lote que el perfil (las reglas solo dejan
+    // soltarlo si el perfil desaparece o ya no lo usa).
+    DocumentReference<Map<String, dynamic>>? aliasRef;
     try {
       final key = (await userRef(me).get()).data()?['aliasLower'] as String?;
       if (key != null && key.isNotEmpty) {
         final idx = await fs.collection('aliasIndex').doc(key).get();
-        if (idx.data()?['uid'] == me) refs.add(idx.reference);
+        if (idx.data()?['uid'] == me) aliasRef = idx.reference;
       }
     } catch (_) {}
-    refs.addAll([_settings, userRef(me)]);
-    final seen = <String>{};
+    refs.add(_settings);
+    final seen = <String>{userRef(me).path, if (aliasRef != null) aliasRef.path};
     await _deleteInChunks([for (final r in refs) if (seen.add(r.path)) r]);
+    final last = fs.batch();
+    last.delete(userRef(me));
+    if (aliasRef != null) last.delete(aliasRef);
+    await last.commit();
     final email = FirebaseAuth.instance.currentUser?.email?.trim().toLowerCase();
     if (email != null && email.isNotEmpty) {
       try {
@@ -998,6 +1047,14 @@ class ProfileCache {
   static void invalidate(String uid) => _cache.remove(uid);
 }
 
+
+/// El alias no cumple las normas (muy corto, reservado…).
+class AliasInvalid implements Exception {
+  final String message;
+  const AliasInvalid(this.message);
+  @override
+  String toString() => message;
+}
 
 /// El alias elegido ya lo tiene otra persona.
 class AliasTaken implements Exception {

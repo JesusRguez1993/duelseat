@@ -836,6 +836,7 @@ class _DataTabState extends State<_DataTab> {
                 'web' => '${a['n']} eventos de la web en 24 horas: posible abuso',
                 'formulario' => '${a['n']} restaurantes enviados en 24 horas: revisar si es spam',
                 'preregistro' => '${a['n']} preregistros en 24 horas: revisar si es spam',
+                'alias' => '${a['n']} perfiles comparten alias: tendrán que elegir otro al editar el perfil',
                 _ => a.toString(),
               }),
               subtitle: a['uid'] == null ? null : Text('uid ${a['uid']}'),

@@ -122,10 +122,18 @@ log('Demostración anterior borrada.');
 // ------------------------------------------------------------ Perfiles y amistades
 const CUISINES = ['Tapas', 'Italiana', 'Japonesa', 'Española', 'Mexicana', 'Hamburguesas', 'Vegetariana', 'India'];
 for (const b of bots) {
-  await setDoc(D(b, 'users', b.uid), {
-    alias: b.alias, aliasLower: b.alias.toLowerCase(), photo: '', photoUrl: '', bio: 'Cuenta de prueba (datos de demostración)',
+  // Perfil e índice de alias en el mismo lote (las reglas lo exigen para que el alias sea único).
+  const key = b.alias.toLowerCase();
+  const idx = await getDoc(D(b, 'aliasIndex', key));
+  const owner = idx.data()?.uid;
+  if (owner && owner !== b.uid) throw new Error(`El alias ${key} ya lo tiene otra cuenta`);
+  const pb = writeBatch(b.db);
+  pb.set(D(b, 'users', b.uid), {
+    alias: b.alias, aliasLower: key, photo: '', photoUrl: '', bio: 'Cuenta de prueba (datos de demostración)',
     city: 'Madrid', cuisines: [pick(CUISINES), pick(CUISINES)], budget: pick(['€', '€€', '€€€']), updatedAt: serverTimestamp(),
   }, { merge: true });
+  if (!owner) pb.set(D(b, 'aliasIndex', key), { uid: b.uid });
+  await pb.commit();
   // Las pruebas de los agentes dejan a Bot1 fuera de las medias (opt-out): aquí cuentan todos.
   await setDoc(D(b, 'users', b.uid, 'private', 'settings'), { statsOptOut: false }, { merge: true });
 }

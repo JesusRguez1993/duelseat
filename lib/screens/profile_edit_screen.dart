@@ -77,8 +77,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       showSnack(context, tr('Elige un alias.'));
       return;
     }
-    if (alias.length > 30) {
-      showSnack(context, tr('El alias puede tener como máximo 30 caracteres.'));
+    final problem = Db.aliasProblem(alias);
+    if (problem != null) {
+      showSnack(context, problem);
       return;
     }
     setState(() => _busy = true);

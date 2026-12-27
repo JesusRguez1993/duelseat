@@ -19,6 +19,11 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email_verified == true;
     }
     function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    // Igual que Db.aliasKey en la app: minúsculas, sin espacios a los lados, sin "@"
+    // delante y con "/" cambiada por "_".
+    function aliasKeyOf(a) {
+      return a is string ? a.lower().trim().replace('^@+', '').replace('/', '_') : '';
+    }
 
     // ------------------------------------------------------------ Perfiles
     match /users/{userId} {
@@ -43,9 +48,19 @@ service cloud.firestore {
               || (d.photoUrl is string && d.photoUrl.size() <= 500
                   && d.photoUrl.matches('^https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
           && (!('cuisines' in d) || (d.cuisines is list && d.cuisines.size() <= 30))
-          && (!('aliasLower' in touched()) || (shortStr(d.aliasLower, 30)
-              && (!exists(/databases/$(database)/documents/aliasIndex/$(d.aliasLower))
-                  || get(/databases/$(database)/documents/aliasIndex/$(d.aliasLower)).data.uid == me())));
+          && aliasOk(d);
+      }
+      // Alias único: si cambia el alias (o es un perfil nuevo), aliasLower tiene que ser
+      // su versión normalizada y en la misma escritura (lote) el índice de alias tiene que
+      // quedar a tu nombre. Así nadie puede mostrar un alias que tenga otra persona, ni
+      // dos personas quedarse el mismo a la vez (la segunda escritura falla entera), ni
+      // usar un alias protegido o de menos de 2 letras (el índice no lo admite).
+      function aliasOk(d) {
+        return !('alias' in touched() || 'aliasLower' in touched())
+          || (shortStr(d.aliasLower, 30)
+              && d.aliasLower == aliasKeyOf(d.alias)
+              && existsAfter(/databases/$(database)/documents/aliasIndex/$(d.aliasLower))
+              && getAfter(/databases/$(database)/documents/aliasIndex/$(d.aliasLower)).data.uid == me());
       }
 
       // Restaurantes personales: solo su dueño, con tamaños máximos (que nadie llene
@@ -285,8 +300,12 @@ service cloud.firestore {
         && !(alias in ['duelseat', 'duelseats', 'duelseatapp', 'admin', 'administrador', 'soporte',
                        'support', 'ayuda', 'help', 'oficial', 'official', 'staff', 'moderador',
                        'moderator', 'equipo', 'team', 'root', 'sistema', 'system'])
-        && get(/databases/$(database)/documents/users/$(me())).data.get('aliasLower', '') == alias;
-      allow delete: if signedIn() && resource.data.uid == me();
+        && getAfter(/databases/$(database)/documents/users/$(me())).data.get('aliasLower', '') == alias;
+      // Solo se suelta un alias que ya no está en tu perfil (al cambiarlo, en el mismo
+      // lote) o al borrar la cuenta. Si no, otro podría quedarse el alias que muestras.
+      allow delete: if signedIn() && resource.data.uid == me()
+        && (!existsAfter(/databases/$(database)/documents/users/$(me()))
+            || getAfter(/databases/$(database)/documents/users/$(me())).data.get('aliasLower', '') != alias);
     }
 
     // ------------------------------------------------------- Buscar por email

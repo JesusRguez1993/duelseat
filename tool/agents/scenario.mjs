@@ -130,36 +130,43 @@ const profile = (b, extra = {}) => ({
 
 // ------------------------------------------------------------ Perfil y alias
 sec('Perfil y alias');
+// Como la app: perfil e índice de alias en el mismo lote (y el alias viejo se suelta ahí).
+const saveAlias = (b, alias, oldKey) => {
+  const key = alias.toLowerCase();
+  const batch = writeBatch(b.db);
+  batch.set(D(b, 'users', b.uid), profile(b, { alias, aliasLower: key }), { merge: true });
+  batch.set(D(b, 'aliasIndex', key), { uid: b.uid });
+  if (oldKey) batch.delete(D(b, 'aliasIndex', oldKey));
+  return batch.commit();
+};
 for (const b of bots) {
   await ok(`${b.alias} guarda su perfil y su alias`, async () => {
     const idx = await getDoc(D(b, 'aliasIndex', b.key));
     const owner = idx.data()?.uid;
     assert(!owner || owner === b.uid, `El alias ${b.key} ya lo tiene otra cuenta`);
-    await setDoc(D(b, 'users', b.uid), profile(b), { merge: true });
-    if (!owner) await setDoc(D(b, 'aliasIndex', b.key), { uid: b.uid });
+    if (owner) await setDoc(D(b, 'users', b.uid), profile(b), { merge: true });
+    else {
+      const batch = writeBatch(b.db);
+      batch.set(D(b, 'users', b.uid), profile(b), { merge: true });
+      batch.set(D(b, 'aliasIndex', b.key), { uid: b.uid });
+      await batch.commit();
+    }
   });
 }
 await no('Alias vacío no se guarda', () => setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: '' }), { merge: true }));
 await no('Alias de más de 30 letras no se guarda', () => setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: 'x'.repeat(31) }), { merge: true }));
 await ok('Cambiar de alias libera el anterior', async () => {
-  // Como la app: primero el perfil, luego el índice.
-  await setDoc(D(b1, 'users', b1.uid), profile(b1, { alias: 'Bot1-nuevo', aliasLower: 'bot1-nuevo' }), { merge: true });
-  await setDoc(D(b1, 'aliasIndex', 'bot1-nuevo'), { uid: b1.uid });
-  await deleteDoc(D(b1, 'aliasIndex', 'bot1'));
+  await saveAlias(b1, 'Bot1-nuevo', 'bot1');
   assert(!(await getDoc(D(b2, 'aliasIndex', 'bot1'))).exists(), 'El alias viejo sigue ocupado');
-  // y vuelta atrás
-  await setDoc(D(b1, 'users', b1.uid), profile(b1), { merge: true });
-  await setDoc(D(b1, 'aliasIndex', 'bot1'), { uid: b1.uid });
-  await deleteDoc(D(b1, 'aliasIndex', 'bot1-nuevo'));
+  await saveAlias(b1, b1.alias, 'bot1-nuevo'); // y vuelta atrás
 });
 // Ataques (plan de seguridad H7, H8)
 await no('Ataque: acaparar un alias que no es el de tu perfil', () => setDoc(D(b2, 'aliasIndex', 'bot2-otro'), { uid: b2.uid }));
-await no('Ataque: reservar un alias protegido ("soporte")', async () => {
-  await setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: 'soporte', aliasLower: 'soporte' }), { merge: true }).catch(() => {});
-  try { await setDoc(D(b2, 'aliasIndex', 'soporte'), { uid: b2.uid }); }
-  finally { await setDoc(D(b2, 'users', b2.uid), profile(b2), { merge: true }); }
-});
+await no('Ataque: alias protegido ("soporte"), ni en el perfil ni en el índice', () => saveAlias(b2, 'soporte', 'bot2'));
+await no('Ataque: poner en el perfil un alias sin reservarlo', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: 'Bot2-libre', aliasLower: 'bot2-libre' }), { merge: true }));
 await no('Ataque: poner en el perfil el alias de otra persona', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: 'Bot1', aliasLower: 'bot1' }), { merge: true }));
+await no('Ataque: mismo alias de otra persona cambiando mayúsculas o espacios', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { alias: ' BOT1 ', aliasLower: 'bot2' }), { merge: true }));
+await no('Ataque: soltar tu alias sin cambiarlo (para que otro lo coja)', () => deleteDoc(D(b2, 'aliasIndex', 'bot2')));
 await no('Ataque: foto de perfil de una web cualquiera (rastreo de IP)', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { photoUrl: 'https://evil.example.com/p.png' }), { merge: true }));
 await ok('La foto de Google sí se admite', () => setDoc(D(b2, 'users', b2.uid), profile(b2, { photoUrl: 'https://lh3.googleusercontent.com/a/abc=s96-c' }), { merge: true }));
 await no('Ataque: campos inventados en el perfil (isAdmin)', () => setDoc(D(b2, 'users', b2.uid), { isAdmin: true }, { merge: true }));

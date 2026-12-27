@@ -718,6 +718,25 @@ const security = { alerts: [], orphans: {}, cleanup: process.env.CLEANUP === '1'
     all(db.collection('aliasIndex')), all(db.collection('emailIndex')), all(db.collection('closureReports')),
   ]);
   for (const a of aliasIdx) if (gone(a.data().uid)) note('alias', a.ref);
+  // Alias únicos: cuántos perfiles comparten alias (sin mayúsculas ni "@") o muestran uno
+  // que no tienen reservado (perfiles de antes de las reglas). Solo cuenta, no toca nada.
+  {
+    const aliasKey = (a) => String(a || '').toLowerCase().trim().replace(/^@+/, '').replace(/\//g, '_');
+    const owner = new Map(aliasIdx.map((a) => [a.id, a.data().uid]));
+    const byKey = new Map();
+    let unreserved = 0;
+    for (const p of profiles) {
+      if (gone(p.id)) continue;
+      const k = aliasKey(p.data().alias);
+      if (!k) continue;
+      byKey.set(k, (byKey.get(k) || 0) + 1);
+      if (owner.get(k) !== p.id) unreserved++;
+    }
+    const shared = [...byKey.values()].filter((n) => n > 1).reduce((t, n) => t + n, 0);
+    security.aliases = { repetidos: shared, sinReservar: unreserved };
+    if (shared > 0) security.alerts.push({ kind: 'alias', n: shared });
+    console.log(`Alias: ${shared} perfiles con alias repetido, ${unreserved} sin reservar`);
+  }
   for (const e of emailIdx) {
     const u = authById.get(e.data().uid);
     const google = (u?.providerData || []).some((p) => p.providerId === 'google.com');

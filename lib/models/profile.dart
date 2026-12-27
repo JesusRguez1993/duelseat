@@ -59,7 +59,6 @@ class UserProfile {
 
   Map<String, dynamic> toMap() => {
         'alias': alias,
-        'aliasLower': alias.trim().toLowerCase(),
         'photo': photo,
         'photoUrl': photoUrl,
         'bio': bio,

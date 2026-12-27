@@ -61,19 +61,68 @@ test('ataque: perfil con el alias de otra persona', async () => {
 test('ataque: cambiar el perfil de otro', async () => {
   await assertFails(updateDoc(doc(db(B), 'users', A), { bio: 'hackeado' }));
 });
-test('alias: reservar el alias de tu perfil', async () => {
+// Como la app: perfil e índice en el mismo lote.
+const saveAlias = (uid, alias, oldKey) => {
+  const d = db(uid);
+  const key = alias.toLowerCase().trim().replace(/^@+/, '').replace(/\//g, '_');
+  const batch = writeBatch(d);
+  batch.set(doc(d, 'users', uid), profile(alias, { aliasLower: key }), { merge: true });
+  batch.set(doc(d, 'aliasIndex', key), { uid });
+  if (oldKey) batch.delete(doc(d, 'aliasIndex', oldKey));
+  return batch.commit();
+};
+test('alias: reservar el alias de tu perfil (perfil antiguo sin índice)', async () => {
   await assertSucceeds(setDoc(doc(db(B), 'aliasIndex', 'bob'), { uid: B }));
+});
+test('alias: cambiar de alias en un lote suelta el anterior', async () => {
+  await assertSucceeds(saveAlias(A, 'Alicia', 'alice'));
+  await assertSucceeds(saveAlias(B, 'Alice'));
+});
+test('alias: perfil nuevo con su alias', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'users', C)); });
+  await assertSucceeds(saveAlias(C, 'Carolina'));
+});
+test('alias: "@Pepe" y "pepe" son el mismo', async () => {
+  await assertSucceeds(saveAlias(B, '@Pepe'));
+  await assertFails(saveAlias(C, 'pepe'));
 });
 test('ataque: acaparar un alias que no es el tuyo', async () => {
   await assertFails(setDoc(doc(db(B), 'aliasIndex', 'jesus'), { uid: B }));
 });
-test('ataque: alias protegido aunque lo pongas en el perfil', async () => {
-  const d = db(B);
-  await assertSucceeds(setDoc(doc(d, 'users', B), profile('Soporte'), { merge: true }));
-  await assertFails(setDoc(doc(d, 'aliasIndex', 'soporte'), { uid: B }));
+test('ataque: alias protegido, ni en el perfil ni en el índice', async () => {
+  await assertFails(saveAlias(B, 'Soporte'));
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Soporte'), { merge: true }));
+});
+test('ataque: alias de una letra', async () => {
+  await assertFails(saveAlias(B, 'X'));
+});
+test('ataque: cambiar el alias del perfil sin reservarlo', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Roberto'), { merge: true }));
+});
+test('ataque: mismo alias que otro cambiando mayúsculas', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('ALICE', { aliasLower: 'bob' }), { merge: true }));
+  await assertFails(saveAlias(B, ' ALICE '));
+});
+test('ataque: aliasLower que no corresponde al alias', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'aliasIndex', 'bob'), { uid: B }));
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Alice', { aliasLower: 'bob' }), { merge: true }));
+});
+test('ataque: dos personas a la vez con el mismo alias (la segunda falla)', async () => {
+  await assertSucceeds(saveAlias(B, 'Nuevo'));
+  await assertFails(saveAlias(C, 'Nuevo'));
 });
 test('ataque: quitarle el alias a otro', async () => {
   await assertFails(deleteDoc(doc(db(B), 'aliasIndex', 'alice')));
+});
+test('ataque: soltar tu alias sin dejar de usarlo', async () => {
+  await assertFails(deleteDoc(doc(db(A), 'aliasIndex', 'alice')));
+});
+test('alias: al borrar la cuenta se suelta el alias en el mismo lote', async () => {
+  const d = db(A);
+  const batch = writeBatch(d);
+  batch.delete(doc(d, 'users', A));
+  batch.delete(doc(d, 'aliasIndex', 'alice'));
+  await assertSucceeds(batch.commit());
 });
 
 // ------------------------------------------------------------ Email
