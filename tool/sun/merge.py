@@ -68,9 +68,26 @@ def tile_places(k):
     return cache[k]
 
 
+# Parejas revisadas a mano (hoja "Terrazas: ¿es el mismo sitio?"): terraza,catálogo,si|no.
+MANUAL_YES, MANUAL_NO = {}, set()
+if os.path.exists("tool/sun/data/manual_links.csv"):
+    import csv
+    for row in csv.DictReader(open("tool/sun/data/manual_links.csv", encoding="utf-8")):
+        if row["decision"].strip().lower() in ("si", "sí"):
+            MANUAL_YES[row["terraza"]] = row["catalogo"]
+        else:
+            MANUAL_NO.add((row["terraza"], row["catalogo"]))
+    print(f"Parejas revisadas a mano: {len(MANUAL_YES)} sí, {len(MANUAL_NO)} no")
+
+
 def link(r):
     """Enlaza una terraza con su sitio del catálogo (r["cat"]). Las que ya lo tienen se dejan."""
+    if str(r["id"]) in MANUAL_YES:
+        r["cat"] = MANUAL_YES[str(r["id"])]
+        return
     if r.get("cat"):
+        if (str(r["id"]), r["cat"]) in MANUAL_NO:
+            r["cat"] = ""  # alguien dijo que no es ese sitio: no se vuelve a enlazar con él
         return
     r["cat"] = ""
     k = f"{math.floor(r['lon'] / TILE)}_{math.floor(r['lat'] / TILE)}"
@@ -99,6 +116,8 @@ def link(r):
         d = dist_m(r["lat"], r["lon"], p[2], p[3])
         if d > 100:
             continue
+        if (str(r["id"]), p[0]) in MANUAL_NO:
+            continue
         s = name_score(r["name"], p[1])
         if not name_match_ok(s, d):
             continue
@@ -110,7 +129,7 @@ def link(r):
     # Nombre genérico del censo ("Bar Restaurante"): el único sitio del catálogo en el mismo
     # portal (misma calle y número) a menos de 60 m.
     if is_generic_name(r["name"]) and r.get("addr"):
-        same = [p for p in tile_places(k) if len(p) > 6 and p[6]
+        same = [p for p in tile_places(k) if len(p) > 6 and p[6] and (str(r["id"]), p[0]) not in MANUAL_NO
                 and dist_m(r["lat"], r["lon"], p[2], p[3]) <= 60 and same_street_number(r["addr"], p[6])]
         if len(same) == 1:
             r["cat"], r["name"] = same[0][0], same[0][1]  # mejor el nombre del sitio que "Bar"
