@@ -42,13 +42,21 @@ service cloud.firestore {
       function validProfile(d) {
         return touched().hasOnly(['alias', 'aliasLower', 'photo', 'photoUrl', 'bio', 'city',
                                   'cuisines', 'budget', 'updatedAt'])
-          && optStr(d, 'photo', 16) && optStr(d, 'bio', 300) && optStr(d, 'city', 60)
+          && validPhoto(d) && optStr(d, 'bio', 300) && optStr(d, 'city', 60)
           && optStr(d, 'budget', 8)
           && (!('photoUrl' in d) || d.photoUrl == null || d.photoUrl == ''
               || (d.photoUrl is string && d.photoUrl.size() <= 500
                   && d.photoUrl.matches('^https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
           && (!('cuisines' in d) || (d.cuisines is list && d.cuisines.size() <= 30))
           && aliasOk(d);
+      }
+      // Foto de perfil: un emoji o una imagen subida desde el móvil, guardada dentro del
+      // perfil (la app la reduce a 320 px). Solo JPEG, PNG, WebP o GIF y como mucho unos
+      // 145 KB: nada de enlaces a otras webs (revelarían la IP de quien ve el perfil).
+      function validPhoto(d) {
+        return !('photo' in d) || d.photo == null || shortStr(d.photo, 16)
+          || (shortStr(d.photo, 200000)
+              && d.photo.matches('^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$'));
       }
       // Alias único: si cambia el alias (o es un perfil nuevo), aliasLower tiene que ser
       // su versión normalizada y en la misma escritura (lote) el índice de alias tiene que

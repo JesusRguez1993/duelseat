@@ -49,6 +49,18 @@ test('perfil: foto de Google sí', async () => {
 test('ataque: foto de cualquier web (rastreo de IP)', async () => {
   await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { photoUrl: 'https://evil.example.com/x.png' }), { merge: true }));
 });
+test('perfil: foto subida desde el móvil (imagen pequeña dentro del perfil)', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'users', B), profile('Bob', { photo: 'data:image/jpeg;base64,' + 'A'.repeat(40000) }), { merge: true }));
+});
+test('ataque: foto que no es imagen (SVG con código)', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { photo: 'data:image/svg+xml;base64,PHN2Zz4=' }), { merge: true }));
+});
+test('ataque: foto enlazada a otra web', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { photo: 'https://evil.example.com/x.png' }), { merge: true }));
+});
+test('ataque: foto gigante', async () => {
+  await assertFails(setDoc(doc(db(B), 'users', B), profile('Bob', { photo: 'data:image/png;base64,' + 'A'.repeat(200001) }), { merge: true }));
+});
 test('ataque: campo inventado en el perfil', async () => {
   await assertFails(setDoc(doc(db(B), 'users', B), { isAdmin: true }, { merge: true }));
 });

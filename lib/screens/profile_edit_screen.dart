@@ -60,11 +60,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       );
       if (x == null) return;
       final bytes = await x.readAsBytes();
-      if (bytes.length > 250000) {
+      // Cabe en el perfil (las reglas admiten unos 145 KB de imagen).
+      if (bytes.length > 145000) {
         if (mounted) showSnack(context, tr('La imagen es demasiado grande. Prueba con otra.'));
         return;
       }
-      final mime = x.mimeType ?? 'image/jpeg';
+      // Solo los tipos que admiten las reglas (el móvil a veces dice "image/jpg" o nada).
+      final raw = (x.mimeType ?? '').toLowerCase();
+      final mime = const {'image/png', 'image/webp', 'image/gif'}.contains(raw) ? raw : 'image/jpeg';
       setState(() => _photo = 'data:$mime;base64,${base64Encode(bytes)}');
     } catch (e) {
       if (mounted) showSnack(context, tr('No se pudo cargar la imagen.'));
