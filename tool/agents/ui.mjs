@@ -104,9 +104,9 @@ if (okLoad && local && process.env.BOT1_PASSWORD) {
   }, { noShot: true });
 }
 if (logged) {
-  await step('Inicio: saludo, buscador y resumen', async () => { await see('Busca un restaurante'); await see('¿Dónde comemos hoy?'); await shot('inicio'); });
+  await step('Inicio: saludo, buscador, resumen, Terrazas y Duelos', async () => { await see('¿Dónde comemos hoy?'); await see('Terrazas al sol'); await see('tu media'); await shot('inicio'); });
   await step('Buscar un restaurante sin más (Inicio → Buscar)', async () => {
-    await tap('Busca un restaurante');
+    await tap('¿Dónde comemos hoy?');
     await page.waitForTimeout(1200);
     await enableA11y();
     await dumpAria('buscar');
@@ -126,7 +126,7 @@ if (logged) {
     await tap('Mis sitios');
     // Bot1 empieza sin sitios: si está vacío, no hay botones de orden (es lo esperado).
     if (await page.locator('[aria-label*="Nada en"]').or(page.getByText('Nada en', { exact: false })).count()) return 'sin sitios: no hay nada que ordenar';
-    await see('Agrupar'); await tap('Ciudad'); await shot('mis-sitios-agrupado');
+    await see('Agrupar'); await tap('Agrupar'); await page.waitForTimeout(600); await tap('Por ciudad'); await shot('mis-sitios-agrupado');
   });
   await step('Campana: avisos y "Avisos en el móvil"', async () => {
     await tap('Inicio');
