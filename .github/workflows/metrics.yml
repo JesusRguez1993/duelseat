@@ -60,6 +60,10 @@ jobs:
           node compute.mjs > run.txt 2>&1 || { grep -iE "error|denied|permission" run.txt | head -20 | sed 's/^/::error::/'; cat run.txt; exit 1; }
           cat run.txt
           echo "::notice::$(tail -1 run.txt)"
+          # Tráfico de la web pública y Search Console (si la cuenta tiene acceso).
+          GSC_SITE="${{ vars.GSC_SITE || 'sc-domain:duelseat.com' }}" node web.mjs > web.txt 2>&1 || { cat web.txt; echo "::warning::Fallo al calcular el tráfico web"; }
+          cat web.txt
+          echo "::notice::$(grep -E 'Search Console|Sin permiso|propiedad' web.txt | head -1)"
 
       # El histórico ya queda en Firestore (stats/history, solo administradores). No se copia
       # a ninguna rama ni artefacto: con el repo público, cualquiera podría leerlo.

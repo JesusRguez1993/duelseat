@@ -20,6 +20,7 @@ f.addEventListener("submit", async (e) => {
       consent: true, at: serverTimestamp(),
     });
     msg.className = "msg ok"; msg.textContent = DONE;
+    dispatchEvent(new CustomEvent("de:conv", { detail: "prueba" }));
     f.reset();
   } catch (err) {
     // Si ya estaba apuntado se responde igual: así nadie puede averiguar qué emails lo están.

@@ -65,6 +65,7 @@ FOOT = """
   <a href="/terminos.html">Términos</a>
   <a href="/cookies.html">Cookies</a>
 </div></footer>
+<script type="module" src="/m.js"></script>
 </body>
 </html>
 """
@@ -203,6 +204,7 @@ f.addEventListener("submit", async (e) => {
       consent: true, at: serverTimestamp(),
     });
     msg.className = "msg ok"; msg.textContent = DONE;
+    dispatchEvent(new CustomEvent("de:conv", { detail: "prueba" }));
     f.reset();
   } catch (err) {
     // Si ya estaba apuntado se responde igual: así nadie puede averiguar qué emails lo están.
@@ -423,6 +425,7 @@ f.addEventListener("submit", async (e) => {
       consent: true, at: serverTimestamp(),
     });
     msg.className = "msg ok"; msg.textContent = "¡Recibido! Lo revisamos y te escribimos si falta algo.";
+    dispatchEvent(new CustomEvent("de:conv", { detail: "alta_restaurante" }));
     f.reset();
   } catch (err) {
     bad("No se pudo enviar. Inténtalo de nuevo o escríbenos a hola@duelseat.com.");
@@ -694,7 +697,7 @@ legal("privacidad.html", "privacidad.html", "Política de privacidad", "Qué dat
 legal("terminos.html", "terminos.html", "Términos de uso", "Condiciones de uso de DuelsEat.")
 page("cookies.html", "Cookies · DuelsEat", "Qué cookies usa la web de DuelsEat.", """
 <article class="doc"><h1>Política de cookies</h1><p class="meta">Última actualización: """ + TODAY + """</p>
-<p>Esta web no usa cookies propias de seguimiento. El formulario de preregistro guarda tu email en nuestra base de datos (Google Firebase) solo para avisarte del lanzamiento.</p>
+<p>Esta web no usa cookies de seguimiento. Para saber cuántas visitas recibimos, cada página vista se registra de forma anónima (página, web de procedencia, tipo de dispositivo, idioma y zona horaria), sin cookies, sin dirección IP y sin ningún identificador que permita reconocerte. Solo se guarda en tu navegador, mientras la pestaña está abierta, una marca para saber si la visita acaba de empezar. Los formularios guardan los datos que escribes en nuestra base de datos (Google Firebase) solo para lo que indican.</p>
 <h2>Publicidad</h2>
 <p>Si en el futuro mostramos anuncios de Google AdSense, Google y sus socios podrán usar cookies para mostrar anuncios. Antes te pediremos permiso con un aviso de consentimiento, y podrás cambiar tu elección en cualquier momento. Puedes saber más en <a href="https://policies.google.com/technologies/ads?hl=es" rel="nofollow">cómo usa Google las cookies en la publicidad</a>.</p>
 <h2>Cómo borrarlas</h2>
@@ -706,6 +709,45 @@ page("contacto.html", "Contacto · DuelsEat", "Cómo contactar con el equipo de 
 <a href="mailto:hola@""" + DOMAIN + """">hola@""" + DOMAIN + """</a>.</p>
 <p>Si quieres darte de baja del aviso de lanzamiento o borrar tu email, escríbenos desde esa dirección y lo eliminamos.</p>
 </article>""")
+
+
+# ------------------------------------------------------------- Medición propia
+# Medición de visitas sin cookies ni identificadores: cada página vista se guarda como un
+# evento anónimo (página, de dónde viene, campaña, tipo de dispositivo, idioma y zona horaria).
+# sessionStorage solo recuerda en esta pestaña si la visita ya empezó, para contar sesiones y
+# páginas de entrada; no sale del navegador. El cálculo diario lo agrega y borra lo antiguo.
+M_JS = r"""import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { CONFIG } from "/config.js";
+if (!navigator.webdriver && !/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) {
+  const db = getFirestore(initializeApp(CONFIG, "m"));
+  const q = new URLSearchParams(location.search);
+  let fresh = false;
+  try { fresh = !sessionStorage.getItem("de"); sessionStorage.setItem("de", "1"); } catch (_) {}
+  let ref = "";
+  try { const r = document.referrer ? new URL(document.referrer).hostname : ""; ref = r === location.hostname ? "" : r.replace(/^www\./, ""); } catch (_) {}
+  const base = () => ({
+    path: location.pathname.slice(0, 120),
+    dev: Math.min(screen.width, innerWidth) < 760 ? "m" : "d",
+    lang: (navigator.language || "").slice(0, 5),
+    tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "").slice(0, 40),
+    at: serverTimestamp(),
+  });
+  const send = (e) => addDoc(collection(db, "webEvents"), { ...base(), ...e }).catch(() => {});
+  send({ t: "pv", fresh, ref: ref.slice(0, 80), src: (q.get("utm_source") || "").slice(0, 40),
+         med: (q.get("utm_medium") || "").slice(0, 40), camp: (q.get("utm_campaign") || "").slice(0, 60), label: "" });
+  // Clics en botones y enlaces importantes (llamadas a la acción).
+  document.addEventListener("click", (ev) => {
+    const a = ev.target.closest("a.btn, button.btn, nav a, .cards a, details summary");
+    if (!a) return;
+    send({ t: "click", fresh: false, ref: "", src: "", med: "", camp: "", label: (a.textContent || "").trim().slice(0, 60) });
+  }, { passive: true });
+  // Formularios enviados con éxito (los marca prereg.js / openings.js).
+  addEventListener("de:conv", (ev) => send({ t: "conv", fresh: false, ref: "", src: "", med: "", camp: "", label: String(ev.detail || "").slice(0, 30) }));
+}
+"""
+with open(os.path.join(OUT, "m.js"), "w", encoding="utf-8") as f:
+    f.write(M_JS)
 
 # ------------------------------------------------------------- Para Google
 with open(os.path.join(OUT, "robots.txt"), "w") as f:

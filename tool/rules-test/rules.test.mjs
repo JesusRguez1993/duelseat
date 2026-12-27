@@ -232,3 +232,14 @@ test('ataque: el administrador cambia el nombre de un alta', async () => {
   await seedReview();
   await assertFails(updateDoc(doc(db(C), 'openings', 'O1'), { name: 'Otro', status: 'approved' }));
 });
+
+// ------------------------------------------------------------ Medición web
+const pv = (o = {}) => ({ t: 'pv', path: '/', dev: 'm', lang: 'es-ES', tz: 'Europe/Madrid', at: serverTimestamp(), fresh: true, ref: 'google.com', src: '', med: '', camp: '', label: '', ...o });
+test('web: guardar una visita anónima', async () => {
+  await assertSucceeds(addDoc(collection(anon(), 'webEvents'), pv()));
+});
+test('ataque: leer visitas o meter datos de más', async () => {
+  await assertFails(getDoc(doc(anon(), 'webEvents', 'x')));
+  await assertFails(addDoc(collection(anon(), 'webEvents'), pv({ email: 'a@b.c' })));
+  await assertFails(addDoc(collection(anon(), 'webEvents'), pv({ t: 'otro' })));
+});

@@ -24,6 +24,7 @@ f.addEventListener("submit", async (e) => {
       consent: true, at: serverTimestamp(),
     });
     msg.className = "msg ok"; msg.textContent = "¡Recibido! Lo revisamos y te escribimos si falta algo.";
+    dispatchEvent(new CustomEvent("de:conv", { detail: "alta_restaurante" }));
     f.reset();
   } catch (err) {
     bad("No se pudo enviar. Inténtalo de nuevo o escríbenos a hola@duelseat.com.");
