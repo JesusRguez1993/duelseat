@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/metrics.dart';
 import '../theme.dart';
+import '../utils/back_history.dart';
 import '../utils/nav.dart';
 import 'duels_screen.dart';
 import 'friends_screen.dart';
@@ -53,6 +54,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     homeTab.value = Tabs.home;
     homeTab.addListener(_onTab);
+    BackHistory.shellVisible = true;
     WidgetsBinding.instance.addObserver(this);
     Metrics.markActive();
   }
@@ -66,12 +68,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     homeTab.removeListener(_onTab);
+    BackHistory.shellVisible = false;
+    BackHistory.sync();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Atrás en una pestaña que no es Inicio vuelve a Inicio (en la app de Android; en la
+    // web lo hace BackHistory).
+    return PopScope(
+      canPop: _index == Tabs.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index != Tabs.home) homeTab.value = Tabs.home;
+      },
+      child: Scaffold(
       body: IndexedStack(
         index: _index,
         children: [
@@ -108,6 +119,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
         ),
       ),
+    ),
     );
   }
 

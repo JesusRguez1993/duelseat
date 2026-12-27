@@ -9,6 +9,7 @@ import 'firebase_options.dart';
 import 'l10n/i18n.dart';
 import 'screens/auth_gate.dart';
 import 'theme.dart';
+import 'utils/back_history.dart';
 import 'utils/nav.dart';
 import 'utils/local_store.dart';
 import 'utils/reload.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
   themeSetting.value = localGet('theme') ?? 'system';
   themeSetting.addListener(() => localSet('theme', themeSetting.value));
   I18n.init();
+  BackHistory.init();
   runApp(const DuelsEatApp());
 }
 
@@ -63,6 +65,10 @@ class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  // Botón Atrás del móvil (ver BackHistory): un observador por cada app creada.
+  String? _observerKey;
+  BackObserver? _observer;
+
   void _changed() => setState(() {});
 
   @override
@@ -73,11 +79,17 @@ class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
     final platformDark =
         WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
     final dark = themeSetting.value == 'dark' || (themeSetting.value == 'system' && platformDark);
+    final appKey = '$dark-${I18n.lang}';
+    if (appKey != _observerKey) {
+      _observerKey = appKey;
+      _observer = BackHistory.newObserver();
+    }
     return MaterialApp(
       // Al cambiar de tema se reconstruye toda la app con los colores nuevos.
-      key: ValueKey('$dark-${I18n.lang}'),
+      key: ValueKey(appKey),
       title: 'DuelsEat',
       navigatorKey: appNavigator,
+      navigatorObservers: [_observer!],
       debugShowCheckedModeBanner: false,
       theme: buildTheme(dark: dark),
       themeMode: ThemeMode.light,
