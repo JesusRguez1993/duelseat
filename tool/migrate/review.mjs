@@ -1,5 +1,5 @@
 // Cuenta para los revisores de Google Play en la app DEFINITIVA: revision@duelseat.com con la
-// contraseña del secret REVIEW_PASSWORD, email verificado y perfil "Clara". Repetible: si ya
+// contraseña del secret REVIEW_PASSWORD, email verificado y perfil "Revisor Google". Repetible: si ya
 // existe, solo actualiza la contraseña. No imprime la contraseña.
 import fs from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
@@ -18,16 +18,16 @@ try {
   user = await auth.getUserByEmail(email);
   await auth.updateUser(user.uid, { password, emailVerified: true });
 } catch {
-  user = await auth.createUser({ email, password, emailVerified: true, displayName: 'Clara' });
+  user = await auth.createUser({ email, password, emailVerified: true, displayName: 'Revisor Google' });
 }
-const alias = 'Clara';
+const alias = 'Revisor Google';
 const idx = db.collection('aliasIndex').doc(alias.toLowerCase());
 const taken = (await idx.get()).data()?.uid;
-const finalAlias = taken && taken !== user.uid ? 'Clara R' : alias;
+const finalAlias = taken && taken !== user.uid ? 'Revisor Google 2' : alias;
 const b = db.batch();
 b.set(db.collection('users').doc(user.uid), {
   alias: finalAlias, aliasLower: finalAlias.toLowerCase(), photo: '', photoUrl: '',
-  bio: 'Me encanta descubrir restaurantes nuevos', city: 'Madrid', cuisines: ['Española', 'Japonesa'], budget: '€€',
+  bio: 'Cuenta para la revisión de Google Play', city: 'Madrid', cuisines: ['Española', 'Japonesa'], budget: '€€',
   updatedAt: FieldValue.serverTimestamp(),
 }, { merge: true });
 b.set(db.collection('aliasIndex').doc(finalAlias.toLowerCase()), { uid: user.uid });
