@@ -56,6 +56,8 @@ jobs:
       - name: Subir
         env:
           GH_TOKEN: ${{ github.token }}
+        if: always()
         run: |
+          ls tool/agents/store/ || exit 0
           gh release view store >/dev/null 2>&1 || gh release create store --title "Ficha de Play" --notes "Capturas de la ficha (datos ficticios)."
-          gh release upload store tool/agents/store/*.png --clobber
+          gh release upload store tool/agents/store/* --clobber

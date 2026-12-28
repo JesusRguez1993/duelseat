@@ -46,7 +46,14 @@ await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForSelector('flutter-view, flt-glass-pane', { timeout: 60000 });
 await wait(2500);
 await enableA11y();
-await byText('Continuar con Google').waitFor({ timeout: 40000 });
+try {
+  await byText('Continuar con Google').waitFor({ timeout: 40000 });
+} catch (e) {
+  await page.screenshot({ path: 'store/00-debug.png' });
+  fs.writeFileSync('store/00-debug.txt', (await page.locator('body').ariaSnapshot().catch((x) => String(x))).slice(0, 8000));
+  console.log((await page.locator('body').ariaSnapshot().catch((x) => String(x))).slice(0, 3000));
+  throw e;
+}
 await enableA11y();
 await wait(800);
 await page.getByRole('textbox', { name: /Email/i }).first().click();
