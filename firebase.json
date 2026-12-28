@@ -5,14 +5,11 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
+        "**/.DS_Store",
         "**/node_modules/**"
       ],
       "rewrites": [
-        {
-          "source": "/.well-known/assetlinks.json",
-          "destination": "/assetlinks.json"
-        },
         {
           "source": "**",
           "destination": "/index.html"
