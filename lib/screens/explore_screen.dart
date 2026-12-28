@@ -600,8 +600,10 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   bool _sunOnly = false;
   Map<String, Terrace> _sunMap = const {};
 
-  /// Distinción de guía: null (todas), 'm' (Michelin) o 'r' (Repsol).
+  /// Distinción de guía: null (todas), 'm' (Michelin) o 'r' (Repsol), y nivel exacto
+  /// (estrellas o soles; null = cualquiera).
   String? _award;
+  int? _awardLevel;
 
   void _loadSun() {
     SunService.around(_center.lat, _center.lng, rings: _rings).then((l) {
@@ -618,10 +620,16 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
     });
   }
 
-  Future<List<PlaceResult>?> _loadCandidates() =>
-      CatalogService.around(_center.lat, _center.lng, rings: _rings);
+  /// _rings: 1 = 1,5 km, 2 = 3 km, 0 = sin límite (toda España, solo sitios de las guías).
+  Future<List<PlaceResult>?> _loadCandidates() async {
+    if (_rings == 0) {
+      await Awards.load();
+      return Awards.places();
+    }
+    return CatalogService.around(_center.lat, _center.lng, rings: _rings);
+  }
 
-  double get _maxKm => _rings == 1 ? 1.5 : 3;
+  double get _maxKm => _rings == 0 ? 5000 : (_rings == 1 ? 1.5 : 3);
 
   Future<void> _changePlace() async {
     final p = await pickPlace(context, title: '¿Dónde quieres explorar?');
@@ -686,7 +694,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
               candidates: [
                 for (final p in base)
                   if ((!_sunOnly || (_sunMap[p.osmId]?.sunnyAt(now) ?? false)) &&
-                      (_award == null || Awards.has(p.osmId, guide: _award)))
+                      (_award == null || Awards.has(p.osmId, guide: _award, level: _awardLevel)))
                     p,
               ],
               lat: _center.lat,
@@ -728,6 +736,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                             segments: [
                               ButtonSegment(value: 1, label: Text(tr('1,5 km'))),
                               ButtonSegment(value: 2, label: Text(tr('3 km'))),
+                              ButtonSegment(value: 0, label: Text(tr('Sin límite'))),
                             ],
                             selected: {_rings},
                             onSelectionChanged: (v) => setState(() {
@@ -811,7 +820,14 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                             ),
                           ),
                         ),
-                        if (base.any((p) => Awards.has(p.osmId)))
+                        if (_rings == 0)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 26, top: 4),
+                            child: Text(tr('Sin límite: toda España, solo con los sitios de las guías (Michelin y Repsol), del más cercano al más lejano.'),
+                                style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                          ),
+                        if (_rings == 0 || base.any((p) => Awards.has(p.osmId))) ...[
+                          const SizedBox(height: 10),
                           _FilterRow(
                             icon: Icons.workspace_premium_outlined,
                             label: tr('Guías'),
@@ -823,11 +839,22 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                                   ChoiceChip(
                                     label: Text(l),
                                     selected: _award == k,
-                                    onSelected: (_) => setState(() => _award = k),
+                                    onSelected: (_) => setState(() {
+                                      _award = k;
+                                      _awardLevel = null;
+                                    }),
                                   ),
+                                if (_award != null)
+                                  for (final n in [1, 2, 3])
+                                    ChoiceChip(
+                                      label: Text((_award == 'm' ? '⭐' : '☀️') * n),
+                                      selected: _awardLevel == n,
+                                      onSelected: (_) => setState(() => _awardLevel = _awardLevel == n ? null : n),
+                                    ),
                               ],
                             ),
                           ),
+                        ],
                         if (_sunMap.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           SwitchListTile(
@@ -854,7 +881,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                           tr('Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.')),
                     ),
                   ),
-                if (_cuisine == null && !_sunOnly && _award == null)
+                if (_cuisine == null && !_sunOnly && _award == null && _rings != 0)
                   for (final (r, km) in wantNear(t.mine, _center.lat, _center.lng, _maxKm))
                     _WantCard(r, km, terrace: _sunMap[r.osmId]),
                 Text(trf('{0} sitios que aún no tienes guardados', [list.length]),

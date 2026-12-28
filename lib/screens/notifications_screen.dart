@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'wrapped_screen.dart';
 import '../services/push.dart';
 
 import 'reservations_screen.dart';
@@ -37,6 +38,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'list_added' => Icons.playlist_add_rounded,
         'reservation_reminder' => Icons.event_available_rounded,
         'reservation_check' => Icons.rate_review_outlined,
+        'wrapped' => Icons.card_giftcard_rounded,
         _ => Icons.restaurant_menu_rounded,
       };
 
@@ -53,6 +55,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           MaterialPageRoute(builder: (_) => SharedListScreen(listId: l.substring(5))));
     } else if (l.startsWith('reservation:')) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const ReservationsScreen()));
+    } else if (l == 'wrapped') {
+      final y = Wrapped.openYear();
+      if (y != null) Navigator.push(context, MaterialPageRoute(builder: (_) => WrappedScreen(year: y)));
     } else if (l == 'preload') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const VisitInboxScreen()));
     }

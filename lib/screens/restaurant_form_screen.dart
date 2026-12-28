@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/awards.dart';
 import '../logic/geo.dart';
 import '../models/profile.dart' show kCuisineOptions;
 import '../models/restaurant.dart';
@@ -73,6 +74,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   SearchArea _area = SearchArea.spain;
   String? _searchError;
   List<PlaceResult>? _results;
+
+  /// Filtro de guías sobre los resultados: null, 'm' (Michelin) o 'r' (Repsol).
+  String? _guide;
   Set<String> _mineIds = const {}; // resultados que ya están en tus sitios
   bool _showDetails = false;
 
@@ -308,6 +312,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   @override
   void initState() {
     super.initState();
+    Awards.load().then((_) {
+      if (mounted) setState(() {});
+    });
     final r = widget.initial;
     _name = TextEditingController(text: r?.name ?? '');
     _zone = TextEditingController(text: r?.zone ?? '');
@@ -599,6 +606,18 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                 ),
               if (_results != null) ...[
                 const SizedBox(height: 10),
+                if (_results!.any((p) => Awards.has(p.osmId)))
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final (k, l) in [(null, tr('Todos')), ('m', '⭐ MICHELIN'), ('r', '☀️ Repsol')])
+                        ChoiceChip(
+                          label: Text(l),
+                          selected: _guide == k,
+                          onSelected: (_) => setState(() => _guide = k),
+                        ),
+                    ],
+                  ),
                 if (_results!.isEmpty)
                   Card(
                     child: ListTile(
@@ -607,6 +626,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                     ),
                   ),
                 for (final p in _results!)
+                  if (_guide == null || Awards.has(p.osmId, guide: _guide))
                   Card(
                     child: ListTile(
                       leading: Icon(
@@ -617,6 +637,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                       subtitle: Text(
                         [
                           if (p.osmId.startsWith('cp/')) tr('Nuevo · añadido por la comunidad'),
+                          for (final a in Awards.of(p.osmId)) Awards.short(a),
                           if (p.cuisine.isNotEmpty) p.cuisine,
                           p.address,
                         ].where((e) => e.isNotEmpty).join(' · '),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'wrapped_screen.dart';
 import '../logic/stats.dart';
 import '../models/category.dart';
 import '../models/restaurant.dart';
@@ -87,6 +88,7 @@ class _StatsScreenState extends State<StatsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 110),
                 children: [
+                  const WrappedCard(),
                   _ProfileCard(visited: visited, avg: avg, topCuisine: topCuisine?.key, allVisits: allVisits),
                   const SizedBox(height: 12),
                   GridView.count(

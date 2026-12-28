@@ -249,9 +249,40 @@ for (const doc of reservations.docs) {
   }
 }
 
+// "Tu año en DuelsEat": abre el 1 de diciembre y cierra el 15 de enero. Un aviso al abrir y
+// otro el 10 de enero (solo a quien aún no lo ha visto). Cada aviso sale una sola vez.
+let wrappedSent = 0;
+{
+  const mad = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
+  const m = mad.getMonth() + 1, d = mad.getDate(), h = mad.getHours();
+  const year = m === 12 ? mad.getFullYear() : (m === 1 && d <= 15 ? mad.getFullYear() - 1 : null);
+  const phase = year == null || h < 10 ? null : (m === 12 ? 'open' : (d >= 10 ? 'ending' : null));
+  if (phase && !ONLY.length) {
+    const flag = db.collection('config').doc(`wrapped-${year}`);
+    const f = (await flag.get()).data() || {};
+    if (!f[phase]) {
+      const users = (await db.collection('users').select().get()).docs.map((u) => u.id);
+      for (const u of users) {
+        if (phase === 'ending') {
+          const seen = (await db.collection('users').doc(u).collection('private').doc('wrapped').get()).data();
+          if (seen?.seenYear === year) continue;
+        }
+        notify([u], 'wrapped',
+          phase === 'open' ? `🎁 Ya está aquí tu ${year} en DuelsEat` : `⏳ Tu ${year} en DuelsEat se acaba el 15`,
+          phase === 'open'
+            ? 'Dónde has comido, tu sitio del año, tu cocina favorita y tu perfil de comensal. Ábrelo en Mis stats.'
+            : 'Aún no lo has visto: dónde has comido este año y tu sitio del año. Disponible hasta el 15 de enero.',
+          'wrapped');
+        wrappedSent++;
+      }
+      await flag.set({ [phase]: FieldValue.serverTimestamp() }, { merge: true });
+    }
+  }
+}
+
 for (let i = 0; i < notices.length; i += 400) {
   const b = db.batch();
   for (const ref of notices.slice(i, i + 400)) b.set(ref, ref._payload);
   await b.commit();
 }
-console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · copiados a Visitados: ${copied} · recordatorios: ${reminded} · revanchas: ${rematchNudges} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · avisos: ${notices.length}`);
+console.log(`Duelos activos: ${duels.size} · cerrados: ${closed} · copiados a Visitados: ${copied} · recordatorios: ${reminded} · revanchas: ${rematchNudges} · reservas: ${reservations.size} (aviso previo ${resReminded}, pregunta ${resAsked}) · tu año: ${wrappedSent} · avisos: ${notices.length}`);

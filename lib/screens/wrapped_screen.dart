@@ -192,6 +192,8 @@ class _WrappedScreenState extends State<WrappedScreen> {
   bool _busy = false;
 
   Future<YearData> _load() async {
+    // Para no mandar el aviso de "se acaba" a quien ya lo ha visto.
+    Db.userRef(Db.uid).collection('private').doc('wrapped').set({'seenYear': widget.year}).catchError((_) {});
     final mine = await Db.myRestaurantsStream().first;
     List<FoodList> lists = const [];
     try {
