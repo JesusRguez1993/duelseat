@@ -26,6 +26,7 @@ jobs:
           REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
         run: |
           printf '%s' "$SA_PROD" > "$RUNNER_TEMP/prod.json"
+          set -o pipefail
           SA_PROD_FILE="$RUNNER_TEMP/prod.json" node review.mjs | tee out.txt
           rm -f "$RUNNER_TEMP/prod.json"
           echo "::notice::$(tail -1 out.txt)"
