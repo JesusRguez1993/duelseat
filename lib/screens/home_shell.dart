@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/db.dart';
 import '../services/metrics.dart';
+import '../widgets/common.dart';
 import '../theme.dart';
 import '../utils/back_history.dart';
 import '../utils/invite_link.dart';
@@ -60,6 +62,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     Metrics.markActive();
     // Si se abrió la app con un enlace de invitación, unirse y abrir el duelo o la lista.
+    // Enlace de "vente a DuelsEat" de un amigo: le mandamos la solicitud de amistad.
+    final friend = InviteLink.takeFriend();
+    if (friend != null && friend != Db.uid) {
+      Db.getProfile(friend).then((p) async {
+        if (p == null) return;
+        await Db.sendFriendRequest(friend, viaInvite: true);
+        if (mounted) showSnack(context, trf('Solicitud de amistad enviada a {0} 👋', [p.alias]));
+      }).catchError((_) {});
+    }
     final code = InviteLink.take();
     if (code != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

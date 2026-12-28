@@ -13,6 +13,7 @@ class InviteCard extends StatelessWidget {
   final String text;
   final bool duel;
   final String name;
+  final String? title;
 
   const InviteCard({
     super.key,
@@ -20,6 +21,7 @@ class InviteCard extends StatelessWidget {
     required this.text,
     this.duel = true,
     this.name = '',
+    this.title,
   });
 
   Future<void> _share(BuildContext context) async {
@@ -44,7 +46,7 @@ class InviteCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('Invita con un enlace'),
+            Text(title ?? tr('Invita con un enlace'),
                 style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 4),
             Text(text, style: TextStyle(fontSize: 13, color: ink)),

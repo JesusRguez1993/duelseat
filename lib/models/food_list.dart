@@ -58,6 +58,10 @@ class FoodList {
   /// Listas: quien entra con el código o el enlace entra como lector.
   final bool joinAsViewer;
 
+  /// Listas: segundo código, el del enlace "solo ver". El de siempre ([inviteCode]) es
+  /// para editar. Vacío en listas antiguas hasta que alguien crea el enlace.
+  final String viewerCode;
+
   const FoodList({
     required this.id,
     required this.type,
@@ -85,6 +89,7 @@ class FoodList {
     this.viewerIds = const [],
     this.invitedViewerIds = const [],
     this.joinAsViewer = false,
+    this.viewerCode = '',
   });
 
   bool get isDuel => type == 'duel';
@@ -143,6 +148,7 @@ class FoodList {
       viewerIds: List<String>.from((m['viewerIds'] as List?) ?? const []),
       invitedViewerIds: List<String>.from((m['invitedViewerIds'] as List?) ?? const []),
       joinAsViewer: m['joinAsViewer'] == true,
+      viewerCode: (m['viewerCode'] ?? '').toString(),
     );
   }
 }

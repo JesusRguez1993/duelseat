@@ -383,7 +383,8 @@ service cloud.firestore {
         && me() in request.resource.data.users
         && request.resource.data.requester == me()
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['users', 'requester', 'status', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['users', 'requester', 'status', 'via', 'createdAt'])
+        && (!('via' in request.resource.data) || request.resource.data.via == 'invite');
       allow update: if isParty()
         && resource.data.requester != me()
         && resource.data.status == 'pending'
@@ -396,7 +397,8 @@ service cloud.firestore {
     match /invites/{code} {
       allow get: if signedIn();
       allow create: if signedIn() && request.resource.data.createdBy == me()
-        && request.resource.data.keys().hasOnly(['listId', 'type', 'name', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['listId', 'type', 'name', 'role', 'createdBy', 'createdAt'])
+        && (!('role' in request.resource.data) || request.resource.data.role == 'viewer')
         && code.size() <= 12
         && shortStr(request.resource.data.listId, 40)
         && optStr(request.resource.data, 'name', 60);
@@ -429,6 +431,8 @@ service cloud.firestore {
           && d.get('retiredIds', []) == [] && d.get('kickedIds', []) == []
           && (!('express' in d) || d.express is bool)
           && (!('joinAsViewer' in d) || d.joinAsViewer is bool)
+          && (!('viewerCode' in d) || (d.type == 'shared' && shortStr(d.viewerCode, 12)))
+          && !('joinedWith' in d)
           && validInvites(d);
       }
 
@@ -473,20 +477,28 @@ service cloud.firestore {
       }
 
       // Unirse con el código o el enlace: solo se añade uno mismo. Duelos: solo en la sala
-      // de espera y como máximo 10. Listas "solo lectura por enlace": entras como lector.
+      // de espera y como máximo 10. Listas: entrar como lector vale siempre; entrar como
+      // editor solo si la lista no es "solo ver por enlace" y, en las listas con dos enlaces,
+      // con el código de editar (el del enlace "solo ver" no sirve para editar).
       function joining() {
         let d = request.resource.data;
+        let jw = d.get('joinedWith', {});
         return signedIn()
           && !(me() in resource.data.memberIds)
-          && changed().hasOnly(['memberIds', 'members', 'viewerIds'])
+          && changed().hasOnly(['memberIds', 'members', 'viewerIds', 'joinedWith'])
           && d.memberIds.size() == resource.data.memberIds.size() + 1
           && d.memberIds.hasAll(resource.data.memberIds)
           && me() in d.memberIds
           && d.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
-          && (!isDuel() || (resource.data.status == 'lobby' && d.memberIds.size() <= 10))
-          && (!isDuel() && resource.data.get('joinAsViewer', false)
-              ? addsOnly(d.get('viewerIds', []), viewers(), me())
-              : d.get('viewerIds', []) == viewers());
+          && jw.diff(resource.data.get('joinedWith', {})).affectedKeys().hasOnly([me()])
+          && (isDuel()
+              ? (resource.data.status == 'lobby' && d.memberIds.size() <= 10
+                 && d.get('viewerIds', []) == viewers() && !('joinedWith' in d))
+              : (addsOnly(d.get('viewerIds', []), viewers(), me())
+                 || (d.get('viewerIds', []) == viewers()
+                     && !resource.data.get('joinAsViewer', false)
+                     && (!('viewerCode' in resource.data)
+                         || jw.get(me(), '') == resource.data.inviteCode))));
       }
 
       function leaving() {
@@ -518,8 +530,10 @@ service cloud.firestore {
       function ownerEdit() {
         let d = request.resource.data;
         return isOwner() && (
-          (!isDuel() && changed().hasOnly(['name', 'joinAsViewer', 'invitedIds', 'invitedViewerIds', 'viewerIds'])
+          (!isDuel() && changed().hasOnly(['name', 'joinAsViewer', 'invitedIds', 'invitedViewerIds', 'viewerIds', 'viewerCode'])
               && (!('joinAsViewer' in d) || d.joinAsViewer is bool)
+              && (!('viewerCode' in d) || shortStr(d.viewerCode, 12))
+              && (!('viewerCode' in resource.data) || d.viewerCode == resource.data.viewerCode)
               && resource.data.memberIds.hasAll(d.get('viewerIds', []))
               && !(me() in d.get('viewerIds', []))
               && validInvites(d))

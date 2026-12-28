@@ -6,9 +6,9 @@ import '../widgets/common.dart';
 import '../widgets/star_rating.dart';
 import '../l10n/i18n.dart';
 
-/// Pantalla para puntuar un restaurante. Primero una nota general (rápido); "Dar más
-/// detalle" abre los apartados, primero los esenciales. La nota general se aplica a los
-/// apartados que no toques, así las medias siguen funcionando igual.
+/// Pantalla para puntuar un restaurante. Arriba una nota general (lo rápido) y debajo,
+/// siempre a la vista, todos los apartados en el orden del duelo o la lista. La nota general
+/// se aplica a comida, calidad-precio, atención y ambiente si no los tocas.
 /// Devuelve `Map<String, double?>` (null = No aplica) con Navigator.pop.
 class RateScreen extends StatefulWidget {
   final String restaurantName;
@@ -32,15 +32,11 @@ class _RateScreenState extends State<RateScreen> {
   /// Clave ausente = sin tocar; clave con null = No aplica.
   late final Map<String, double?> _scores = {...?widget.initial};
   double? _general;
-  late bool _detail = (widget.initial ?? const {}).isNotEmpty;
-  bool _extras = false;
 
   static const _essentialIds = {'comida', 'calidad_precio', 'atencion', 'ambiente'};
 
   List<RatingCategory> get _essentials =>
       widget.categories.where((c) => _essentialIds.contains(c.id) || c.id.startsWith('c')).toList();
-  List<RatingCategory> get _others =>
-      widget.categories.where((c) => !_essentialIds.contains(c.id) && !c.id.startsWith('c')).toList();
 
   static String _face(double v) => v >= 4.5
       ? '😍'
@@ -128,7 +124,7 @@ class _RateScreenState extends State<RateScreen> {
                       const SizedBox(height: 6),
                       Text(
                         _general == null
-                            ? tr('Con esto basta. Si quieres, abajo puedes afinar por apartados.')
+                            ? tr('Con esto basta. Si quieres, abajo afinas cada apartado.')
                             : tr('Cuenta para comida, calidad-precio, atención y ambiente si no los tocas.'),
                         textAlign: TextAlign.center,
                         style: t.bodySmall,
@@ -137,24 +133,10 @@ class _RateScreenState extends State<RateScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+              Text(tr('Por apartados'), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              TextButton.icon(
-                onPressed: () => setState(() => _detail = !_detail),
-                icon: Icon(_detail ? Icons.expand_less_rounded : Icons.tune_rounded),
-                label: Text(_detail ? tr('Ocultar el detalle') : trf('Dar más detalle ({0} apartados)', [widget.categories.length])),
-              ),
-              if (_detail) ...[
-                for (final c in _essentials) _row(c),
-                if (_others.isNotEmpty) ...[
-                  TextButton.icon(
-                    onPressed: () => setState(() => _extras = !_extras),
-                    icon: Icon(_extras ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-                    label: Text(_extras ? tr('Menos apartados') : trf('Más apartados ({0}): bebida, postres, espera…', [_others.length])),
-                  ),
-                  if (_extras || _others.any((c) => _scores.containsKey(c.id)))
-                    for (final c in _others) _row(c),
-                ],
-              ],
+              for (final c in widget.categories) _row(c),
             ],
           ),
         ),

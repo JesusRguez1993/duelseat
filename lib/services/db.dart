@@ -458,8 +458,9 @@ class Db {
     return p == null ? const [] : [p];
   }
 
-  static Future<void> sendFriendRequest(String other) async {
+  static Future<void> sendFriendRequest(String other, {bool viaInvite = false}) async {
     final me = uid;
+    if (other == me) return;
     final ref = fs.collection('friendships').doc(pairId(me, other));
     final existing = await ref.get();
     if (existing.exists) {
@@ -473,11 +474,13 @@ class Db {
       'users': users,
       'requester': me,
       'status': 'pending',
+      if (viaInvite) 'via': 'invite',
       'createdAt': FieldValue.serverTimestamp(),
     });
     final a = await Notify.myAlias();
-    Notify.send([other], 'friend_request', 'Solicitud de amistad',
-        '$a quiere ser tu amigo en DuelsEat.', link: 'friends');
+    Notify.send([other], 'friend_request', viaInvite ? '¡Ha venido por tu invitación!' : 'Solicitud de amistad',
+        viaInvite ? '$a ha entrado en DuelsEat con tu enlace y quiere ser tu amigo.' : '$a quiere ser tu amigo en DuelsEat.',
+        link: 'friends');
   }
 
   static Future<void> acceptFriend(String id) async {
@@ -852,6 +855,33 @@ class Db {
         .join();
   }
 
+  static Future<String> _freeCode({String avoid = ''}) async {
+    var code = _newCode();
+    for (var i = 0; i < 5; i++) {
+      if (code != avoid && !(await fs.collection('invites').doc(code).get()).exists) break;
+      code = _newCode();
+    }
+    return code;
+  }
+
+  /// Enlace "solo ver" de una lista antigua (se crea la primera vez que se pide).
+  static Future<String> ensureViewerCode(FoodList l) async {
+    if (l.viewerCode.isNotEmpty) return l.viewerCode;
+    final code = await _freeCode(avoid: l.inviteCode);
+    final batch = fs.batch();
+    batch.set(fs.collection('invites').doc(code), {
+      'listId': l.id,
+      'type': l.type,
+      'name': l.name,
+      'role': 'viewer',
+      'createdBy': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(listRef(l.id), {'viewerCode': code});
+    await batch.commit();
+    return code;
+  }
+
   static Future<String> createList({
     required String type,
     required String name,
@@ -859,12 +889,9 @@ class Db {
   }) async {
     final me = uid;
     final profile = await getProfile(me);
-    var code = _newCode();
-    for (var i = 0; i < 5; i++) {
-      final existing = await fs.collection('invites').doc(code).get();
-      if (!existing.exists) break;
-      code = _newCode();
-    }
+    final code = await _freeCode();
+    // Las listas llevan dos enlaces: uno para editar y otro para solo ver.
+    final viewerCode = type == 'shared' ? await _freeCode(avoid: code) : '';
     final ref = fs.collection('lists').doc();
     final batch = fs.batch();
     batch.set(ref, {
@@ -874,6 +901,7 @@ class Db {
       'memberIds': [me],
       'members': {me: profile?.alias ?? 'Yo'},
       'inviteCode': code,
+      if (viewerCode.isNotEmpty) 'viewerCode': viewerCode,
       'createdAt': FieldValue.serverTimestamp(),
       ...extra,
     });
@@ -884,6 +912,16 @@ class Db {
       'createdBy': me,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    if (viewerCode.isNotEmpty) {
+      batch.set(fs.collection('invites').doc(viewerCode), {
+        'listId': ref.id,
+        'type': type,
+        'name': name,
+        'role': 'viewer',
+        'createdBy': me,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
     await batch.commit();
     // Retados al crear el duelo: que les llegue el aviso.
     final invited = [for (final u in (extra['invitedIds'] as List? ?? const [])) u.toString()];
@@ -915,11 +953,21 @@ class Db {
 
     final me = uid;
     final profile = await getProfile(me);
+    final viewer = type != 'duel' && data['role'] == 'viewer';
+    Map<String, Object> join({required bool asViewer}) => {
+          'memberIds': FieldValue.arrayUnion([me]),
+          'members.$me': profile?.alias ?? 'Alguien',
+          if (type != 'duel') 'joinedWith.$me': code,
+          if (asViewer) 'viewerIds': FieldValue.arrayUnion([me]),
+        };
     try {
-      await listRef(listId).update({
-        'memberIds': FieldValue.arrayUnion([me]),
-        'members.$me': profile?.alias ?? 'Alguien',
-      });
+      try {
+        await listRef(listId).update(join(asViewer: viewer));
+      } on FirebaseException catch (e) {
+        // Listas antiguas con "solo ver por enlace": se entra como lector.
+        if (e.code != 'permission-denied' || type == 'duel' || viewer) rethrow;
+        await listRef(listId).update(join(asViewer: true));
+      }
     } on FirebaseException catch (e) {
       if (e.code == 'not-found') {
         throw const JoinError('Ese duelo o lista ya no existe.');
@@ -955,6 +1003,7 @@ class Db {
       refs.add(r.reference);
     }
     refs.add(fs.collection('invites').doc(l.inviteCode));
+    if (l.viewerCode.isNotEmpty) refs.add(fs.collection('invites').doc(l.viewerCode));
     await _deleteInChunks(refs);
     await listRef(l.id).delete();
   }
@@ -1055,13 +1104,21 @@ class Db {
   }
 
   /// Revancha: mismo grupo (los que siguen en el duelo) y mismas condiciones.
-  static Future<String> createRematch(FoodList l) async {
-    final rivals = [for (final u in l.memberIds) if (u != uid) u].take(9).toList();
+  /// "Cenas · revancha", "Cenas · revancha 2"…
+  static String rematchName(FoodList l) {
     final base = l.name.replaceAll(RegExp(r'\s*·\s*revancha( \d+)?$'), '');
     final n = RegExp(r'revancha (\d+)$').firstMatch(l.name);
     final next = n != null ? int.parse(n.group(1)!) + 1 : (l.name.endsWith('revancha') ? 2 : 1);
-    final name = next == 1 ? '$base · revancha' : '$base · revancha $next';
-    return createList(type: 'duel', name: _cut(name, 60), extra: {
+    return _cut(next == 1 ? '$base · revancha' : '$base · revancha $next', 60);
+  }
+
+  /// Rivales de la revancha: los mismos de antes (menos yo).
+  static List<String> rematchRivals(FoodList l) => [for (final u in l.memberIds) if (u != uid) u].take(9).toList();
+
+  static Future<String> createRematch(FoodList l) async {
+    final rivals = rematchRivals(l);
+    final name = rematchName(l);
+    return createList(type: 'duel', name: name, extra: {
       'status': 'lobby',
       'endMode': l.endMode,
       'durationDays': l.durationDays,

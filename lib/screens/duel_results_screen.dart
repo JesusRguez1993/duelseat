@@ -11,6 +11,7 @@ import '../widgets/avatar.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'duel_create_screen.dart';
 import 'duel_screen.dart';
 import 'results_story_screen.dart';
 import '../l10n/i18n.dart';
@@ -122,6 +123,39 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
   String _who(String uid) => uid == Db.uid ? tr('Tú') : d.alias(uid);
 
   Future<void> _rematch() async {
+    final how = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🔥', style: TextStyle(fontSize: 40)),
+            Text(tr('¡Revancha!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Text('⚡', style: TextStyle(fontSize: 26)),
+              title: Text(tr('Mismas reglas, ¡ya!'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(tr('Mismo grupo, mismos apartados y mismo premio. Un toque y listo.')),
+              onTap: () => Navigator.pop(ctx, 'same'),
+            ),
+            ListTile(
+              leading: const Text('🛠️', style: TextStyle(fontSize: 26)),
+              title: Text(tr('Cambiar las reglas'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(tr('Empieza con todo igual y cambia lo que quieras: apartados, duración, premio, rivales…')),
+              onTap: () => Navigator.pop(ctx, 'edit'),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (how == null || !mounted) return;
+    if (how == 'edit') {
+      Metrics.log(Ev.duelAction, {'a': 'rematch_edit'});
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DuelCreateScreen(rematchOf: d)));
+      return;
+    }
     setState(() => _rematching = true);
     try {
       final id = await Db.createRematch(d);
@@ -259,6 +293,8 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
           results: res,
           bestPlace: best == null ? null : _placeName(best.restaurantId),
           bestScore: best?.average,
+          insights: _insights,
+          places: {for (final r in _places) r.id: (r.name, r.proposedBy ?? '')},
         ),
       ),
     );

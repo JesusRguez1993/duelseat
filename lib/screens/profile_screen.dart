@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../utils/legal.dart';
 import 'admin_metrics_screen.dart';
 import 'profile_edit_screen.dart';
+import 'wrapped_screen.dart';
 import '../l10n/i18n.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -115,6 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: t.bodySmall
                           ?.copyWith(color: Theme.of(context).colorScheme.outline)),
                   const SizedBox(height: 20),
+                  const WrappedCard(),
                   Card(
                     child: Column(
                       children: [

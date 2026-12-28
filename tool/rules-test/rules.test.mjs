@@ -268,12 +268,46 @@ test('ataque: con "solo ver por enlace", entrar como editor', async () => {
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { joinAsViewer: true }));
   await assertFails(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol' }));
 });
+test('lista con dos enlaces: con el de solo ver se entra como lector', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { inviteCode: 'EDIT1', viewerCode: 'VIEW1' }));
+  await assertSucceeds(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', viewerIds: arrayUnion(C), [`joinedWith.${C}`]: 'VIEW1' }));
+});
+test('lista con dos enlaces: con el de editar se entra como editor', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { inviteCode: 'EDIT1', viewerCode: 'VIEW1' }));
+  await assertSucceeds(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', [`joinedWith.${C}`]: 'EDIT1' }));
+});
+test('ataque: con el enlace de solo ver, entrar como editor', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { inviteCode: 'EDIT1', viewerCode: 'VIEW1' }));
+  await assertFails(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol', [`joinedWith.${C}`]: 'VIEW1' }));
+  await assertFails(updateDoc(doc(db(C), 'lists', 'L1'), { memberIds: arrayUnion(C), [`members.${C}`]: 'Carol' }));
+});
+test('ataque: un miembro cambia el código de solo ver', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'lists', 'L1'), { viewerCode: 'VIEW1' }));
+  await assertFails(updateDoc(doc(db(B), 'lists', 'L1'), { viewerCode: 'HACK1' }));
+  await assertFails(updateDoc(doc(db(A), 'lists', 'L1'), { viewerCode: 'HACK1' }));
+});
+test('lista antigua: el creador crea el enlace de solo ver', async () => {
+  await assertSucceeds(updateDoc(doc(db(A), 'lists', 'L1'), { viewerCode: 'VIEW2' }));
+});
+test('código de invitación de solo ver', async () => {
+  await assertSucceeds(setDoc(doc(db(A), 'invites', 'VIEW3'), { listId: 'L1', type: 'shared', name: 'Cenas', role: 'viewer', createdBy: A, createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db(A), 'invites', 'VIEW4'), { listId: 'L1', type: 'shared', name: 'Cenas', role: 'admin', createdBy: A, createdAt: serverTimestamp() }));
+});
 test('lista: el creador cambia a alguien a lector y lo saca', async () => {
   await assertSucceeds(updateDoc(doc(db(A), 'lists', 'L1'), { viewerIds: [B] }));
   await assertSucceeds(updateDoc(doc(db(A), 'lists', 'L1'), { memberIds: [A], members: { [A]: 'Alice' }, viewerIds: [] }));
 });
 test('ataque: un miembro se hace lector a otro', async () => {
   await assertFails(updateDoc(doc(db(B), 'lists', 'L1'), { viewerIds: [A] }));
+});
+
+test('amistad: solicitud que llega por tu enlace de invitación', async () => {
+  const [u1, u2] = [C, 'dave'].sort();
+  await assertSucceeds(setDoc(doc(db(C), 'friendships', `${u1}_${u2}`), { users: [u1, u2], requester: C, status: 'pending', via: 'invite', createdAt: serverTimestamp() }));
+});
+test('ataque: solicitud con un "via" inventado', async () => {
+  const [u1, u2] = [C, 'erin'].sort();
+  await assertFails(setDoc(doc(db(C), 'friendships', `${u1}_${u2}`), { users: [u1, u2], requester: C, status: 'pending', via: 'premio', createdAt: serverTimestamp() }));
 });
 
 // ------------------------------------------------------------ Sugerir un cambio

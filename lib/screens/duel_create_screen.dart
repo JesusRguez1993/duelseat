@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
+import '../models/food_list.dart';
 import '../models/profile.dart';
 import '../services/db.dart';
 import '../widgets/avatar.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/friend_picker.dart';
 import 'duel_express.dart';
 import 'duel_screen.dart';
 import '../theme.dart';
@@ -14,7 +16,10 @@ import '../l10n/i18n.dart';
 class DuelCreateScreen extends StatefulWidget {
   /// Amigos ya elegidos (p. ej. al retar desde la ficha de un amigo).
   final List<String> initialInvites;
-  const DuelCreateScreen({super.key, this.initialInvites = const []});
+
+  /// Revancha cambiando las reglas: el formulario sale relleno con las del duelo anterior.
+  final FoodList? rematchOf;
+  const DuelCreateScreen({super.key, this.initialInvites = const [], this.rematchOf});
 
   @override
   State<DuelCreateScreen> createState() => _DuelCreateScreenState();
@@ -33,7 +38,31 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
   final Set<String> _selected = {for (final c in defaultCategories) c.id};
   final List<RatingCategory> _customCats = [];
   bool _busy = false;
-  late final Set<String> _invites = {...widget.initialInvites};
+  late final Set<String> _invites = {
+    ...widget.initialInvites,
+    if (widget.rematchOf != null) ...Db.rematchRivals(widget.rematchOf!),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.rematchOf;
+    if (r == null) return;
+    _name.text = Db.rematchName(r);
+    _prize.text = r.prize;
+    _endMode = r.endMode;
+    _days = r.durationDays;
+    _perPerson = r.perPerson;
+    _winBy = r.winBy;
+    final stock = {for (final c in defaultCategories) c.id};
+    _selected
+      ..clear()
+      ..addAll(r.categories.where((c) => stock.contains(c.id)).map((c) => c.id));
+    _customCats.addAll(r.categories.where((c) => !stock.contains(c.id)));
+    if (![7, 14, 30, 90].contains(_days)) {
+      _customEnd = DateTime.now().add(Duration(days: _days));
+    }
+  }
   late final Future<List<UserProfile>> _friends = _loadFriends();
 
   Future<List<UserProfile>> _loadFriends() async {
@@ -135,6 +164,7 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
         'prize': _prize.text.trim(),
         'winBy': _winBy,
         if (_invites.isNotEmpty) 'invitedIds': _invites.toList(),
+        if (widget.rematchOf != null) 'rematchOf': widget.rematchOf!.id,
       });
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -157,22 +187,20 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
         .bodySmall
         ?.copyWith(color: scheme.onSurfaceVariant);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Nuevo duelo'))),
+      appBar: AppBar(title: Text(widget.rematchOf != null ? tr('Revancha: cambia las reglas') : tr('Nuevo duelo'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
-              // Atajo: el duelo exprés, para empezar en dos toques.
-              Card(
-                color: AppColors.peachSoft,
-                child: ListTile(
-                  leading: const Text('⚡', style: TextStyle(fontSize: 28)),
-                  title: Text(tr('¿Con prisa? Duelo exprés'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text(tr('Un sitio por cabeza, 4 apartados y a jugar.')),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
+              // Atajo discreto al duelo exprés.
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Text('⚡', style: TextStyle(fontSize: 18)),
+                  label: Text(tr('¿Con prisa? Mejor un duelo exprés')),
+                  onPressed: () async {
                     final id = await expressDuelFlow(context, preselected: _invites.toList());
                     if (id != null && context.mounted) {
                       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DuelScreen(listId: id)));
@@ -180,7 +208,6 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
               TextField(
                 controller: _name,
                 maxLength: 60,
@@ -258,94 +285,117 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
               ],
 
               SectionTitle(tr('Apartados a puntuar')),
-              Text(
-                  tr('Toca para marcar o desmarcar. Se puntúan de 0 a 5 estrellas y '
-                  'siempre se podrá poner "No aplica".'),
-                  style: small),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      trf('{0} marcados', [_categories.length]),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(
-                        () => _selected.addAll(defaultCategories.map((c) => c.id))),
-                    child: Text(tr('Marcar todos')),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(_selected.clear),
-                    child: Text(tr('Quitar todos')),
-                  ),
-                ],
-              ),
               Card(
                 margin: EdgeInsets.zero,
-                child: Column(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: AppColors.peach, width: 1.5),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  key: const PageStorageKey('duel-cats'),
+                  leading: const Text('📋', style: TextStyle(fontSize: 22)),
+                  title: Text(trf('{0} apartados marcados', [_categories.length]),
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(
+                    _categories.isEmpty
+                        ? tr('Toca para elegir qué se puntúa')
+                        : _categories.map((c) => c.label).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   children: [
-                    for (final c in defaultCategories)
-                      CheckboxListTile(
-                        dense: true,
-                        value: _selected.contains(c.id),
-                        title: Text(c.label,
-                            style: TextStyle(
-                                fontWeight: _selected.contains(c.id)
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: _selected.contains(c.id)
-                                    ? null
-                                    : Theme.of(context).colorScheme.outline)),
-                        subtitle: c.hintLabel == null ? null : Text(c.hintLabel!),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        onChanged: (v) => setState(() {
-                          if (v == true) {
-                            _selected.add(c.id);
-                          } else {
-                            _selected.remove(c.id);
-                          }
-                        }),
-                      ),
-                    for (final c in _customCats)
-                      CheckboxListTile(
-                        dense: true,
-                        value: true,
-                        title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(tr('Apartado propio')),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        secondary: IconButton(
-                          tooltip: tr('Quitar'),
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => setState(() => _customCats.remove(c)),
+                  Text(
+                      tr('Toca para marcar o desmarcar. Se puntúan de 0 a 5 estrellas y '
+                      'siempre se podrá poner "No aplica".'),
+                      style: small),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          trf('{0} marcados', [_categories.length]),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        onChanged: (_) => setState(() => _customCats.remove(c)),
                       ),
+                      TextButton(
+                        onPressed: () => setState(
+                            () => _selected.addAll(defaultCategories.map((c) => c.id))),
+                        child: Text(tr('Marcar todos')),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(_selected.clear),
+                        child: Text(tr('Quitar todos')),
+                      ),
+                    ],
+                  ),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (final c in defaultCategories)
+                          CheckboxListTile(
+                            dense: true,
+                            value: _selected.contains(c.id),
+                            title: Text(c.label,
+                                style: TextStyle(
+                                    fontWeight: _selected.contains(c.id)
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: _selected.contains(c.id)
+                                        ? null
+                                        : Theme.of(context).colorScheme.outline)),
+                            subtitle: c.hintLabel == null ? null : Text(c.hintLabel!),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            onChanged: (v) => setState(() {
+                              if (v == true) {
+                                _selected.add(c.id);
+                              } else {
+                                _selected.remove(c.id);
+                              }
+                            }),
+                          ),
+                        for (final c in _customCats)
+                          CheckboxListTile(
+                            dense: true,
+                            value: true,
+                            title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text(tr('Apartado propio')),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            secondary: IconButton(
+                              tooltip: tr('Quitar'),
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(() => _customCats.remove(c)),
+                            ),
+                            onChanged: (_) => setState(() => _customCats.remove(c)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _custom,
+                          maxLength: 30,
+                          textCapitalization: TextCapitalization.sentences,
+                          onSubmitted: (_) => _addCustom(),
+                          decoration: InputDecoration(
+                            labelText: tr('Añadir apartado propio'),
+                            hintText: tr('Maridaje, Pan, Música…'),
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(onPressed: _addCustom, icon: const Icon(Icons.add)),
+                    ],
+                  ),
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _custom,
-                      maxLength: 30,
-                      textCapitalization: TextCapitalization.sentences,
-                      onSubmitted: (_) => _addCustom(),
-                      decoration: InputDecoration(
-                        labelText: tr('Añadir apartado propio'),
-                        hintText: tr('Maridaje, Pan, Música…'),
-                        counterText: '',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(onPressed: _addCustom, icon: const Icon(Icons.add)),
-                ],
-              ),
-
               SectionTitle(tr('Rivales')),
               FutureBuilder<List<UserProfile>>(
                 future: _friends,
@@ -368,28 +418,12 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                       Text(tr('Les llegará el reto en su Inicio. También podrás compartir un código.'),
                           style: small),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final f in friends)
-                            FilterChip(
-                              avatar: ProfileAvatar(profile: f, name: f.alias, radius: 12),
-                              label: Text(f.alias),
-                              selected: _invites.contains(f.uid),
-                              onSelected: (s) => setState(() {
-                                if (s) {
-                                  if (_invites.length >= 9) {
-                                    showSnack(context, tr('Máximo 10 personas por duelo.'));
-                                    return;
-                                  }
-                                  _invites.add(f.uid);
-                                } else {
-                                  _invites.remove(f.uid);
-                                }
-                              }),
-                            ),
-                        ],
+                      FriendPicker(
+                        friends: friends,
+                        selected: _invites,
+                        max: 9,
+                        maxMessage: tr('Máximo 10 personas por duelo.'),
+                        onChanged: () => setState(() {}),
                       ),
                     ],
                   );

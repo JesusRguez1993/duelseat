@@ -13,6 +13,25 @@ class InviteLink {
   static const _key = 'pendingJoin';
   static const param = 'unirse';
 
+  // Invitar a un amigo a la app: https://<app>/?amigo=<uid>. Al entrar (o al crear la
+  // cuenta) le llega a quien invitó una solicitud de amistad.
+  static const _friendKey = 'pendingFriend';
+  static const friendParam = 'amigo';
+
+  static String forFriend(String uid) => '$_origin/?$friendParam=${Uri.encodeComponent(uid)}';
+
+  static String friendMessage(String uid, String alias) =>
+      '¡Vente a DuelsEat! Retémonos a ver quién elige mejor dónde comer 🍽️⚔️\n'
+      'Con este enlace nos hacemos amigos directamente${alias.isEmpty ? '' : ' (soy $alias)'}:\n${forFriend(uid)}';
+
+  /// Quien invitó (y lo borra para no repetir la solicitud).
+  static String? takeFriend() {
+    final c = localGet(_friendKey);
+    if (c == null || c.isEmpty) return null;
+    localSet(_friendKey, '');
+    return c;
+  }
+
   static String get _origin {
     if (kIsWeb) return Uri.base.origin;
     return isProd ? 'https://app.duelseat.com' : 'https://duelseat-dev.web.app';
@@ -32,6 +51,8 @@ class InviteLink {
     if (!kIsWeb) return;
     final code = Uri.base.queryParameters[param]?.trim().toUpperCase();
     if (code != null && RegExp(r'^[A-Z0-9]{4,12}$').hasMatch(code)) localSet(_key, code);
+    final friend = Uri.base.queryParameters[friendParam]?.trim();
+    if (friend != null && RegExp(r'^[A-Za-z0-9]{10,64}$').hasMatch(friend)) localSet(_friendKey, friend);
   }
 
   /// Código pendiente (y lo borra para no unirse dos veces).

@@ -25,6 +25,9 @@ class _DuelsScreenState extends State<DuelsScreen> {
   /// null = elegir automáticamente la primera sección con duelos.
   String? _filter;
 
+  /// El botón "Nuevo duelo" abierto en sus dos opciones.
+  bool _fabOpen = false;
+
   void _create() => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const DuelCreateScreen()),
@@ -44,24 +47,54 @@ class _DuelsScreenState extends State<DuelsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Un solo botón: al tocarlo se abre en dos (normal o exprés).
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          FloatingActionButton.extended(
-            heroTag: 'fab-express',
-            onPressed: _express,
-            backgroundColor: AppColors.peach,
-            foregroundColor: AppColors.aubergine,
-            icon: const Text('⚡', style: TextStyle(fontSize: 18)),
-            label: Text(tr('Duelo exprés')),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (c, a) => FadeTransition(
+              opacity: a,
+              child: SizeTransition(sizeFactor: a, axisAlignment: 1, child: c),
+            ),
+            child: !_fabOpen
+                ? const SizedBox.shrink()
+                : Column(
+                    key: const ValueKey('fab-open'),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      FloatingActionButton.extended(
+                        heroTag: 'fab-express',
+                        onPressed: () {
+                          setState(() => _fabOpen = false);
+                          _express();
+                        },
+                        backgroundColor: AppColors.peach,
+                        foregroundColor: AppColors.aubergine,
+                        icon: const Text('⚡', style: TextStyle(fontSize: 18)),
+                        label: Text(tr('Exprés')),
+                      ),
+                      const SizedBox(height: 10),
+                      FloatingActionButton.extended(
+                        heroTag: 'fab-normal',
+                        onPressed: () {
+                          setState(() => _fabOpen = false);
+                          _create();
+                        },
+                        icon: const Text('⚔️', style: TextStyle(fontSize: 18)),
+                        label: Text(tr('Normal')),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ),
           ),
-          const SizedBox(height: 10),
           FloatingActionButton.extended(
             heroTag: 'fab-duels',
-            onPressed: _create,
-            icon: const Icon(Icons.add_rounded),
-            label: Text(tr('Nuevo duelo')),
+            onPressed: () => setState(() => _fabOpen = !_fabOpen),
+            icon: Icon(_fabOpen ? Icons.close_rounded : Icons.add_rounded),
+            label: Text(_fabOpen ? tr('Cerrar') : tr('Nuevo duelo')),
           ),
         ],
       ),

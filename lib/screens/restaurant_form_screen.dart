@@ -76,8 +76,9 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
   Set<String> _mineIds = const {}; // resultados que ya están en tus sitios
   bool _showDetails = false;
 
-  // Selector de origen: 'want', 'fav', 'visited', 'lists' o 'search'.
-  String _source = 'search';
+  // "Mis restaurantes" (desplegable bajo el buscador): 'want', 'fav', 'visited' o 'lists'.
+  String _source = 'want';
+  bool _mineOpen = false;
   List<Restaurant> _mine = const [];
   List<Restaurant> _fromLists = const [];
   bool _listsLoaded = false;
@@ -89,7 +90,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       if (!mounted) return;
       setState(() {
         _mine = list;
-        if (_source == 'search' && list.any((r) => r.wantToGo && !r.visited)) _source = 'want';
+        if (!list.any((r) => r.wantToGo && !r.visited) && list.any((r) => r.visited)) _source = 'visited';
       });
     } catch (_) {}
   }
@@ -153,7 +154,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     setState(() {
       _osmId = r.osmId;
       if (r.lat == null) _lat = _lng = null;
-      _source = 'search';
+      _mineOpen = false;
     });
     if (widget.returnOnPick) _submit();
   }
@@ -164,7 +165,6 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
       ('fav', '❤️', tr('Favoritos')),
       ('visited', '✅', tr('He ido')),
       ('lists', '📋', tr('Mis listas')),
-      ('search', '🔎', tr('Buscar')),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -181,6 +181,36 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   setState(() => _source = o.$1);
                   if (o.$1 == 'lists') _loadLists();
                 },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Bajo el buscador: "Mis restaurantes", plegado; al abrirlo, tus Quiero ir, Favoritos,
+  /// He ido y listas.
+  Widget _mineCard() {
+    final n = _mine.length;
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      color: AppColors.lavender,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: const Text('📚', style: TextStyle(fontSize: 24)),
+            title: Text(tr('Mis restaurantes'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(n == 0 ? tr('Elige de tus sitios y tus listas') : trf('Elige entre tus {0} sitios y tus listas', [n])),
+            trailing: Icon(_mineOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+            onTap: () => setState(() => _mineOpen = !_mineOpen),
+          ),
+          if (_mineOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_sourceSelector(), _sourceList()],
               ),
             ),
         ],
@@ -321,6 +351,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       _searching = true;
+      _mineOpen = false;
       _searchError = null;
     });
     try {
@@ -496,13 +527,8 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
             children: [
-              if (widget.pickFromMine && widget.initial == null) ...[
-                _sourceSelector(),
-                if (_source != 'search') _sourceList(),
-                const SizedBox(height: 12),
-              ],
-              // ---------------------------------------------- Buscador
-              if (!widget.pickFromMine || _source == 'search' || widget.initial != null) ...[
+              // ---------------------------------------------- Buscador (siempre primero)
+              ...[
               Row(
                 children: [
                   Expanded(
@@ -557,6 +583,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                   ),
                 ],
               ),
+              if (widget.pickFromMine && widget.initial == null) _mineCard(),
               Padding(
                 padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text(

@@ -4,8 +4,8 @@ import '../models/profile.dart';
 import '../services/db.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
-import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/friend_picker.dart';
 import '../l10n/i18n.dart';
 
 /// Duelo exprés: eliges rivales y listo. Un sitio por persona, cuatro apartados (comida,
@@ -47,21 +47,12 @@ Future<String?> expressDuelFlow(BuildContext context, {List<String> preselected 
                   Text(tr('Aún no tienes amigos en la app: crea el duelo y comparte el enlace.'),
                       style: TextStyle(color: AppColors.muted))
                 else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final f in friends)
-                        FilterChip(
-                          avatar: ProfileAvatar(profile: f, name: f.alias, radius: 12),
-                          label: Text(f.alias),
-                          selected: picked.contains(f.uid),
-                          onSelected: (v) => set(() {
-                            if (v && picked.length >= 9) return;
-                            v ? picked.add(f.uid) : picked.remove(f.uid);
-                          }),
-                        ),
-                    ],
+                  FriendPicker(
+                    friends: friends,
+                    selected: picked,
+                    max: 9,
+                    maxMessage: tr('Máximo 10 personas por duelo.'),
+                    onChanged: () => set(() {}),
                   ),
                 const SizedBox(height: 20),
                 FilledButton.icon(

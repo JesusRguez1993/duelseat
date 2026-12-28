@@ -10,6 +10,7 @@ import '../services/db.dart';
 import '../services/reservations.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/friend_picker.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 import '../l10n/i18n.dart';
@@ -145,17 +146,11 @@ Future<Reservation?> _editWhen(BuildContext context, Reservation r) {
                     Text(tr('¿Con quién vas? (opcional, solo lo ves tú)'),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final f in list.take(20))
-                          FilterChip(
-                            label: Text(f.alias),
-                            selected: withIds.contains(f.uid),
-                            onSelected: (v) => setS(() => v ? withIds.add(f.uid) : withIds.remove(f.uid)),
-                          ),
-                      ],
+                    FriendPicker(
+                      friends: list,
+                      selected: withIds,
+                      hint: '¿Con quién vas?',
+                      onChanged: () => setS(() {}),
                     ),
                   ],
                 );

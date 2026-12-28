@@ -7,13 +7,12 @@ import '../models/profile.dart';
 import '../models/restaurant.dart';
 import '../services/db.dart';
 import '../theme.dart';
-import '../utils/format.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
+import '../widgets/friend_picker.dart';
 import '../widgets/community_score.dart';
 import '../widgets/restaurant_contact.dart';
-import 'availability_screen.dart';
 import 'rate_screen.dart';
 import 'restaurant_form_screen.dart';
 import '../l10n/i18n.dart';
@@ -203,6 +202,8 @@ class _SharedListScreenState extends State<SharedListScreen> {
     if (!mounted) return;
     final picked = <String>{};
     var asViewer = false;
+    // Enlace "solo ver": las listas nuevas ya lo traen; en las antiguas lo crea el creador.
+    var viewerCode = l.viewerCode;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -210,7 +211,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,54 +219,75 @@ class _SharedListScreenState extends State<SharedListScreen> {
                 children: [
                   Text(trf('Invitar a "{0}"', [l.name]),
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: false, label: Text(tr('Puede editar')), icon: const Icon(Icons.edit_rounded)),
-                      ButtonSegment(value: true, label: Text(tr('Solo ver')), icon: const Icon(Icons.visibility_outlined)),
-                    ],
-                    selected: {asViewer},
-                    onSelectionChanged: (v) => set(() => asViewer = v.first),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    asViewer
-                        ? tr('Verán la lista y podrán marcar lo suyo (he ido, quiero ir), pero no añadir ni quitar sitios.')
-                        : tr('Podrán añadir sitios, editarlos y marcar lo suyo.'),
-                    style: TextStyle(fontSize: 13, color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(tr('Amigos de la app'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
                   if (profiles.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(tr('No hay más amigos que invitar. Usa el enlace para gente de fuera.'),
+                      child: Text(tr('No hay más amigos que invitar. Usa un enlace para gente de fuera.'),
                           style: TextStyle(color: AppColors.muted)),
+                    )
+                  else ...[
+                    FriendPicker(friends: profiles, selected: picked, max: 30, onChanged: () => set(() {})),
+                    const SizedBox(height: 10),
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: false, label: Text(tr('Puede editar')), icon: const Icon(Icons.edit_rounded)),
+                        ButtonSegment(value: true, label: Text(tr('Solo ver')), icon: const Icon(Icons.visibility_outlined)),
+                      ],
+                      selected: {asViewer},
+                      onSelectionChanged: (v) => set(() => asViewer = v.first),
                     ),
-                  for (final p in profiles)
-                    CheckboxListTile(
-                      value: picked.contains(p.uid),
-                      secondary: ProfileAvatar(profile: p, name: p.alias),
-                      title: Text(p.alias),
-                      onChanged: (v) => set(() => v == true ? picked.add(p.uid) : picked.remove(p.uid)),
+                    const SizedBox(height: 6),
+                    Text(
+                      asViewer
+                          ? tr('Verán la lista y podrán marcar lo suyo (he ido, quiero ir), pero no añadir ni quitar sitios.')
+                          : tr('Podrán añadir sitios, editarlos y marcar lo suyo.'),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: picked.isEmpty ? null : () => Navigator.pop(ctx, true),
-                    child: Text(picked.isEmpty ? tr('Elige a quién invitar') : trf('Invitar ({0})', [picked.length])),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: picked.isEmpty ? null : () => Navigator.pop(ctx, true),
+                      child: Text(picked.isEmpty ? tr('Elige a quién invitar') : trf('Invitar ({0})', [picked.length])),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                   Text(tr('Gente que no está en la app'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(tr('Dos enlaces distintos: cada uno entra con los permisos de su enlace.'),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted)),
                   const SizedBox(height: 6),
-                  InviteCard(
-                    code: l.inviteCode,
-                    duel: false,
-                    name: l.name,
-                    text: l.joinAsViewer
-                        ? tr('Quien entre con el enlace podrá ver la lista (solo ver).')
-                        : tr('Quien entre con el enlace podrá añadir y editar sitios.'),
-                  ),
+                  if (!l.joinAsViewer)
+                    InviteCard(
+                      code: l.inviteCode,
+                      duel: false,
+                      name: l.name,
+                      title: '✏️ ${tr('Enlace para editar')}',
+                      text: tr('Quien entre con este enlace podrá añadir y editar sitios.'),
+                    ),
+                  if (viewerCode.isNotEmpty || l.joinAsViewer)
+                    InviteCard(
+                      code: viewerCode.isNotEmpty ? viewerCode : l.inviteCode,
+                      duel: false,
+                      name: l.name,
+                      title: '👀 ${tr('Enlace para solo ver')}',
+                      text: tr('Quien entre con este enlace podrá ver la lista y marcar lo suyo, pero no cambiarla.'),
+                    )
+                  else if (l.ownerId == Db.uid)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final c = await Db.ensureViewerCode(l);
+                          set(() => viewerCode = c);
+                        } catch (e) {
+                          if (ctx.mounted) showSnack(ctx, trf('No se pudo: {0}', [e]));
+                        }
+                      },
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: Text(tr('Crear un enlace para solo ver')),
+                    ),
                 ],
               ),
             ),
@@ -343,18 +365,6 @@ class _SharedListScreenState extends State<SharedListScreen> {
                           : tr('Invitado · puede editar')),
                     ),
                   ),
-              ],
-              if (owner) ...[
-                const Divider(),
-                SwitchListTile(
-                  title: Text(tr('Con el enlace, solo ver')),
-                  subtitle: Text(tr('Quien entre con el enlace o el código no podrá añadir ni quitar sitios.')),
-                  value: l.joinAsViewer,
-                  onChanged: (v) {
-                    Navigator.pop(ctx);
-                    Db.setJoinAsViewer(l, v);
-                  },
-                ),
               ],
               const SizedBox(height: 8),
             ],
@@ -458,7 +468,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
                       children: [
-                        _header(l, canEdit),
+                        _header(l, canEdit, all),
                         const SizedBox(height: 8),
                         _filters(all, me),
                         const SizedBox(height: 4),
@@ -482,57 +492,126 @@ class _SharedListScreenState extends State<SharedListScreen> {
     );
   }
 
-  Widget _header(FoodList l, bool canEdit) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _members(l),
-                    child: SizedBox(
-                      height: 36,
-                      child: Stack(
-                        children: [
-                          for (var i = 0; i < l.memberIds.length && i < 7; i++)
-                            Positioned(
-                              left: i * 24.0,
-                              child: Container(
-                                padding: const EdgeInsets.all(1.5),
-                                decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
-                                child: UserAvatar(uid: l.memberIds[i], name: l.alias(l.memberIds[i]), radius: 16),
-                              ),
+  Widget _pill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+      );
+
+  Widget _header(FoodList l, bool canEdit, List<Restaurant> all) {
+    final me = Db.uid;
+    final want = all.where((r) => r.wantBy.isNotEmpty).length;
+    final went = all.where((r) => r.wentBy.any(l.memberIds.contains)).length;
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 4),
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF146150), Color(0xFF3E9E86), AppColors.mint],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('📋', style: TextStyle(fontSize: 30)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(l.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _pill(trf('🍽️ {0} sitios', [all.length])),
+              if (want > 0) _pill(trf('💚 {0} con ganas', [want])),
+              if (went > 0) _pill(trf('✅ {0} visitados', [went])),
+              if (l.isViewer(me)) _pill(tr('👀 Solo ver')),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => _members(l),
+                  borderRadius: BorderRadius.circular(20),
+                  child: SizedBox(
+                    height: 36,
+                    child: Stack(
+                      children: [
+                        for (var i = 0; i < l.memberIds.length && i < 6; i++)
+                          Positioned(
+                            left: i * 24.0,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                              child: UserAvatar(uid: l.memberIds[i], name: l.alias(l.memberIds[i]), radius: 15),
                             ),
-                        ],
-                      ),
+                          ),
+                        if (l.memberIds.length > 6)
+                          Positioned(
+                            left: 6 * 24.0 + 4,
+                            top: 8,
+                            child: Text('+${l.memberIds.length - 6}',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-                if (canEdit)
-                  FilledButton.tonalIcon(
-                    onPressed: () => _invite(l),
-                    icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: Text(tr('Invitar')),
+              ),
+              if (canEdit)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF146150),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            AvailabilityButton(list: l),
-            const SizedBox(height: 6),
-            Text(
-              l.isViewer(Db.uid)
-                  ? tr('👀 Puedes ver esta lista y marcar lo tuyo, pero no añadir ni quitar sitios.')
-                  : trf('{0} personas · cada uno marca si ha ido o quiere ir', [l.memberIds.length]),
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
-          ],
-        ),
+                  onPressed: () => _invite(l),
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  label: Text(tr('Invitar')),
+                ),
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  static String _emoji(Restaurant r) {
+    final t = '${r.cuisine} ${r.name}'.toLowerCase();
+    const map = [
+      (['sushi', 'japon', 'ramen', 'izakaya'], '🍣'),
+      (['pizza', 'italian', 'pasta', 'trattoria'], '🍕'),
+      (['burger', 'hamburg'], '🍔'),
+      (['mexican', 'taco', 'taquer'], '🌮'),
+      (['marisc', 'pescad', 'seafood', 'fish'], '🦐'),
+      (['asador', 'parrilla', 'carne', 'steak', 'brasa', 'grill'], '🥩'),
+      (['tapa', 'bar', 'taberna', 'tasca', 'vermut'], '🍷'),
+      (['arroz', 'paella', 'arroc'], '🥘'),
+      (['thai', 'tailand', 'vietnam', 'asiat', 'chin', 'wok', 'india', 'korea'], '🍜'),
+      (['vegan', 'vegetar', 'healthy', 'ensalad'], '🥗'),
+      (['café', 'cafe', 'coffee', 'brunch', 'panader', 'bakery', 'pastel'], '☕'),
+      (['helad', 'ice cream', 'postre', 'dulce'], '🍨'),
+      (['peru', 'cevich', 'nikkei'], '🐟'),
+    ];
+    for (final (keys, e) in map) {
+      if (keys.any(t.contains)) return e;
+    }
+    return '🍽️';
   }
 
   Widget _filters(List<Restaurant> all, String me) {
@@ -564,51 +643,97 @@ class _SharedListScreenState extends State<SharedListScreen> {
     final ratings = allRatings.where((x) => x.restaurantId == r.id).toList();
     final avg = averageOf(ratings.map((x) => x.average));
     final went = r.wentBy.where(l.memberIds.contains).toList();
-    final wentText = went.isEmpty
-        ? null
-        : trf('Han ido: {0}', [joinNames([for (final u in went) u == me ? tr('tú') : l.alias(u)])]);
+    final wants = r.wantBy.where(l.memberIds.contains).toList();
     final sub = [
       if (r.subtitle.isNotEmpty) r.subtitle,
       trf('por {0}', [r.proposedBy == me ? tr('ti') : l.alias(r.proposedBy ?? '')]),
     ].join(' · ');
     final iWant = r.wantBy.contains(me);
     final iWent = r.wentBy.contains(me);
+    Widget faces(List<String> uids, String label, Color bg, Color ink) => Container(
+          margin: const EdgeInsets.only(top: 6, right: 6),
+          padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final u in uids.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(right: 2),
+                  child: UserAvatar(uid: u, name: l.alias(u), radius: 9),
+                ),
+              const SizedBox(width: 4),
+              Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+            ],
+          ),
+        );
     return Card(
+      margin: const EdgeInsets.symmetric(vertical: 5),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _actions(l, r, ratings),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: iWent ? AppColors.mintSoft : AppColors.peachSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(_emoji(r), style: const TextStyle(fontSize: 24)),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     const SizedBox(height: 2),
-                    Text(sub, style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                    if (wentText != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(wentText, style: TextStyle(fontSize: 13, color: AppColors.mintInk)),
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                    if (went.isNotEmpty || wants.isNotEmpty)
+                      Wrap(
+                        children: [
+                          if (went.isNotEmpty)
+                            faces(went, trf('Han ido {0}', [went.length]), AppColors.mintSoft, AppColors.mintInk),
+                          if (wants.isNotEmpty)
+                            faces(wants, trf('Quieren ir {0}', [wants.length]), AppColors.peachSoft, AppColors.peachInk),
+                        ],
                       ),
                   ],
                 ),
               ),
-              if (avg != null) Padding(padding: const EdgeInsets.only(right: 4), child: ScoreBadge(avg)),
-              IconButton(
-                tooltip: tr('Quiero ir'),
-                onPressed: () => _toggle(r, 'wantBy', !iWant),
-                icon: Text(iWant ? '💚' : '🤍', style: const TextStyle(fontSize: 20)),
-              ),
-              IconButton(
-                tooltip: tr('He ido'),
-                onPressed: () => iWent && r.ratedBy.contains(me)
-                    ? showSnack(context, tr('Ya lo has valorado: cuenta como visitado.'))
-                    : _toggle(r, 'visitedBy', !iWent),
-                icon: Icon(iWent ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
-                    color: iWent ? AppColors.mintInk : AppColors.muted),
+              Column(
+                children: [
+                  if (avg != null) Padding(padding: const EdgeInsets.only(right: 8, bottom: 2), child: ScoreBadge(avg)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: tr('Quiero ir'),
+                        onPressed: () => _toggle(r, 'wantBy', !iWant),
+                        icon: Text(iWant ? '💚' : '🤍', style: const TextStyle(fontSize: 20)),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: tr('He ido'),
+                        onPressed: () => iWent && r.ratedBy.contains(me)
+                            ? showSnack(context, tr('Ya lo has valorado: cuenta como visitado.'))
+                            : _toggle(r, 'visitedBy', !iWent),
+                        icon: Icon(iWent ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
+                            color: iWent ? AppColors.mintInk : AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../utils/invite_link.dart';
+import '../services/metrics.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:flutter/services.dart';
 import '../utils/format.dart';
 import 'duel_screen.dart';
 import 'duel_express.dart';
@@ -44,16 +48,23 @@ class _FriendsScreenState extends State<FriendsScreen> {
           final outgoing = all.where((f) => f.isPending && !f.incoming).toList();
           final friends = all.where((f) => f.isAccepted).toList();
           if (all.isEmpty) {
-            return EmptyState(
-              emoji: '👋',
-              title: tr('Aún no tienes amigos aquí'),
-              message: tr('Búscalos por su alias o por su email para retaros a duelos '
-                  'y compartir listas.'),
-              action: FilledButton.icon(
-                onPressed: () => openFriendSearch(context),
-                icon: const Icon(Icons.search_rounded),
-                label: Text(tr('Buscar amigos')),
-              ),
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
+              children: [
+                EmptyState(
+                  emoji: '👋',
+                  title: tr('Aún no tienes amigos aquí'),
+                  message: tr('Búscalos por su alias o por su email para retaros a duelos '
+                      'y compartir listas.'),
+                  inList: true,
+                  action: FilledButton.icon(
+                    onPressed: () => openFriendSearch(context),
+                    icon: const Icon(Icons.search_rounded),
+                    label: Text(tr('Buscar amigos')),
+                  ),
+                ),
+                const FriendInviteCard(),
+              ],
             );
           }
           return Center(
@@ -62,6 +73,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
                 children: [
+                  const FriendInviteCard(),
                   if (incoming.isNotEmpty) ...[
                     SectionTitle(trf('Solicitudes recibidas ({0})', [incoming.length])),
                     for (final f in incoming)
@@ -435,5 +447,60 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
       );
     }
     return Text(tr('Enviada'), style: TextStyle(color: AppColors.muted));
+  }
+}
+
+
+/// "Invita a tus amigos a DuelsEat": tu enlace personal. Quien entra con él te manda la
+/// solicitud de amistad solo (y más adelante podrá dar ventajas a los dos).
+class FriendInviteCard extends StatelessWidget {
+  const FriendInviteCard({super.key});
+
+  Future<void> _share(BuildContext context) async {
+    final me = Db.uid;
+    final alias = (await Db.getProfile(me))?.alias ?? '';
+    final msg = InviteLink.friendMessage(me, alias);
+    Metrics.log(Ev.inviteShare, {'type': 'friend'});
+    try {
+      final r = await SharePlus.instance.share(ShareParams(text: msg));
+      if (r.status != ShareResultStatus.unavailable) return;
+    } catch (_) {}
+    await Clipboard.setData(ClipboardData(text: msg));
+    if (context.mounted) showSnack(context, tr('Enlace copiado. Pégalo por WhatsApp 😉'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.mintSoft,
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text('💌', style: TextStyle(fontSize: 30)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(tr('Invita a tus amigos a DuelsEat'),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.mintInk)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(tr('Tu enlace personal: quien entre con él te mandará la solicitud de amistad al momento, sin buscaros.'),
+                style: TextStyle(fontSize: 13, color: AppColors.mintInk)),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () => _share(context),
+              icon: const Icon(Icons.ios_share_rounded),
+              label: Text(tr('Compartir mi enlace')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
