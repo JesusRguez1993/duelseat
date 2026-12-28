@@ -41,7 +41,8 @@ const back = async () => {
 // Pestañas de abajo (cierra antes lo que haya abierto encima).
 const nav = async (label) => {
   await back();
-  const b = page.getByRole('button', { name: label, exact: true }).last();
+  await back();
+  const b = page.getByRole('button', { name: new RegExp(`^${label}`) }).last();
   await b.waitFor({ timeout: 15000 });
   await b.click(); await wait(2500); await enableA11y();
 };
@@ -77,31 +78,15 @@ await byText('Hola').waitFor({ timeout: 30000 });
 await wait(3000);
 
 await wait(6000);
-await step('Inicio', async () => { await nav('Inicio'); await wait(4000); await shot('01-inicio'); });
-await step('Duelos', async () => { await nav('Duelos'); await wait(4000); await shot('02-duelos'); });
-await step('Resultado del duelo', async () => {
-  await tap('Duelo de tapas'); await wait(3000); await shot('03-duelo');
-  await tap('Ver resultados'); await wait(4000); await shot('04-resultados');
-});
-await step('Lista compartida', async () => {
-  await nav('Mis sitios');
-  await tap('Listas'); await wait(2500); await shot('05-listas');
-  await tap('Cenas con amigos'); await wait(4000); await shot('06-lista');
-});
-await step('Mis sitios', async () => { await nav('Mis sitios'); await tap('Visitados'); await wait(2500); await shot('07-mis-sitios'); });
-await step('Terrazas al sol', async () => {
-  await nav('Inicio'); await tap('Terrazas al sol'); await wait(6000);
-  const sl = page.getByRole('slider').first();
-  if (await sl.count()) { await sl.focus(); for (let i = 0; i < 24; i++) { await page.keyboard.press('ArrowLeft'); await wait(60); } }
-  await wait(5000); await shot('08-terrazas');
-});
+await step('Inicio', async () => { await nav('Duelos'); await nav('Inicio'); await wait(6000); await shot('01-inicio'); });
+await step('Mis stats', async () => { await nav('Mis stats'); await wait(5000); await shot('11-stats'); });
 await step('Explorar', async () => {
-  await nav('Inicio'); await tap('Explorar'); await wait(7000); await shot('09-explorar');
+  await nav('Inicio'); await tap('Explorar'); await wait(8000); await shot('09-explorar');
   await tap('Sin límite').catch(() => {}); await wait(3000);
-  await tap('Cualquiera').catch(() => {}); await wait(1200);
-  await tap('MICHELIN').catch(() => {}); await wait(5000); await shot('10-explorar-michelin');
+  await tap('Cualquiera').catch(() => {}); await wait(1500);
+  await page.getByRole('menuitem', { name: /MICHELIN/ }).or(page.getByText('MICHELIN')).last().click().catch(() => {});
+  await wait(6000); await shot('10-explorar-michelin');
 });
-await step('Mis stats', async () => { await nav('Mis stats'); await wait(4000); await shot('11-stats'); });
 
 await browser.close();
 console.log(`Capturas: ${done.join(', ')}`);
