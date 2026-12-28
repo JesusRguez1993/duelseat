@@ -21,7 +21,9 @@ class Awards {
       }();
 
   /// Distinciones de un sitio (vacío si no tiene o aún no se han cargado).
-  static List<(String, int)> of(String id) => _byId[id] ?? const [];
+  /// Acepta el id del catálogo con o sin el prefijo de la app ("ov/…").
+  static List<(String, int)> of(String id) =>
+      _byId[id.startsWith('ov/') ? id.substring(3) : id] ?? const [];
 
   static bool has(String id, {String? guide}) =>
       of(id).any((a) => guide == null || a.$1 == guide);
