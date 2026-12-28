@@ -119,7 +119,7 @@ class _DuelsEatAppState extends State<DuelsEatApp> with WidgetsBindingObserver {
             child: app,
           );
         }
-        if (!isProd) {
+        if (!isProd && !_shots) {
           app = Banner(message: 'DEV', location: BannerLocation.topEnd, child: app);
         }
         return app;
@@ -137,3 +137,6 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
   ScrollPhysics getScrollPhysics(BuildContext context) =>
       const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics());
 }
+
+/// ?shots=1 en la web de prueba: sin la etiqueta DEV (capturas para la ficha de Google Play).
+final bool _shots = kIsWeb && Uri.base.queryParameters.containsKey('shots');
