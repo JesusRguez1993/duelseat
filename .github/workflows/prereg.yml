@@ -1,0 +1,38 @@
+name: Altas de la web (prueba → definitiva)
+
+# Manual. Cuenta los apuntados a la prueba y los restaurantes enviados desde la web en los dos
+# entornos y, en modo "copiar", pasa a la app definitiva los que solo están en la de prueba.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "ensayo = solo contar; copiar = pasar a la definitiva"
+        type: choice
+        options: [ensayo, copiar]
+        default: ensayo
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - working-directory: tool/migrate
+        run: npm ci --no-audit --no-fund --silent
+      - name: Altas
+        working-directory: tool/migrate
+        env:
+          SA_DEV: ${{ secrets.FIREBASE_SA_DATA_DEV || secrets.FIREBASE_SA_DEV }}
+          SA_PROD: ${{ secrets.FIREBASE_SA_DATA_PROD || secrets.FIREBASE_SA_PROD }}
+          DRY_RUN: ${{ inputs.modo != 'copiar' }}
+        run: |
+          printf '%s' "$SA_DEV" > "$RUNNER_TEMP/dev.json"; printf '%s' "$SA_PROD" > "$RUNNER_TEMP/prod.json"
+          SA_DEV_FILE="$RUNNER_TEMP/dev.json" SA_PROD_FILE="$RUNNER_TEMP/prod.json" node prereg.mjs | tee out.txt
+          rm -f "$RUNNER_TEMP/dev.json" "$RUNNER_TEMP/prod.json"
+          echo "::notice::$(tail -1 out.txt)"
