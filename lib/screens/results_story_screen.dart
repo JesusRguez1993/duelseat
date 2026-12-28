@@ -332,7 +332,7 @@ class _StoryCard extends StatelessWidget {
                     box('🍽️', tr('El mejor sitio'), '${w.bestPlace}${w.bestScore != null ? ' · ${fmtScore(w.bestScore)} ⭐' : ''}', const Color(0x336FD6B8)),
                   if (worst != null)
                     box('🙈', tr('El que nadie repetiría'), '${name(worst.restaurantId)} · ${fmtScore(worst.average)} ⭐ (${by(worst.restaurantId)})', const Color(0x1FFFFFFF)),
-                  for (final (e, h, b) in fun.take(worst == null ? 3 : 2)) box(e, h, b, const Color(0x1FFFFFFF)),
+                  for (final (e, h, b) in fun.take(worst == null ? 2 : 1)) box(e, h, b, const Color(0x1FFFFFFF)),
                         ],
                       ),
                     ),
