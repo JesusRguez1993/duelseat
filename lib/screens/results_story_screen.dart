@@ -259,7 +259,7 @@ class _StoryCard extends StatelessWidget {
             ])
               Positioned(left: x, top: y, child: Text(e, style: const TextStyle(fontSize: 22))),
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -282,7 +282,7 @@ class _StoryCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   Center(
                     child: Text(d.name.toUpperCase(),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -304,7 +304,7 @@ class _StoryCard extends StatelessWidget {
                     ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 170,
+                    height: 158,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [step(at(1), 2, 54), step(at(0), 1, 78), step(at(2), 3, 38)],
@@ -319,7 +319,13 @@ class _StoryCard extends StatelessWidget {
                         style: t(12, color: const Color(0xCCFFFFFF)),
                       ),
                     ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  // Lo de abajo nunca desborda: si no cabe, se recorta (sin franjas amarillas).
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Column(
+                        children: [
                   if (best != null)
                     box('🍽️', tr('El mejor sitio'), '${name(best.restaurantId)} · ${fmtScore(best.average)} ⭐ (${by(best.restaurantId)})', const Color(0x336FD6B8))
                   else if (w.bestPlace != null)
@@ -327,7 +333,11 @@ class _StoryCard extends StatelessWidget {
                   if (worst != null)
                     box('🙈', tr('El que nadie repetiría'), '${name(worst.restaurantId)} · ${fmtScore(worst.average)} ⭐ (${by(worst.restaurantId)})', const Color(0x1FFFFFFF)),
                   for (final (e, h, b) in fun.take(worst == null ? 3 : 2)) box(e, h, b, const Color(0x1FFFFFFF)),
-                  const Spacer(),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Center(
                     child: Text(tr('¿Quién elige mejor dónde comer? Retad a los vuestros en DuelsEat'),
                         textAlign: TextAlign.center,
