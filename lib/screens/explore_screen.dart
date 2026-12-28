@@ -831,27 +831,13 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                           _FilterRow(
                             icon: Icons.workspace_premium_outlined,
                             label: tr('Guías'),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final (k, l) in [(null, tr('Todas')), ('m', '⭐ MICHELIN'), ('r', '☀️ Repsol')])
-                                  ChoiceChip(
-                                    label: Text(l),
-                                    selected: _award == k,
-                                    onSelected: (_) => setState(() {
-                                      _award = k;
-                                      _awardLevel = null;
-                                    }),
-                                  ),
-                                if (_award != null)
-                                  for (final n in [1, 2, 3])
-                                    ChoiceChip(
-                                      label: Text((_award == 'm' ? '⭐' : '☀️') * n),
-                                      selected: _awardLevel == n,
-                                      onSelected: (_) => setState(() => _awardLevel = _awardLevel == n ? null : n),
-                                    ),
-                              ],
+                            child: GuideFilter(
+                              guide: _award,
+                              level: _awardLevel,
+                              onChanged: (g, l) => setState(() {
+                                _award = g;
+                                _awardLevel = l;
+                              }),
                             ),
                           ),
                         ],

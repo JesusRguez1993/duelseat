@@ -1073,4 +1073,5 @@ const Map<String, String> kEn = {
   'Sin límite': 'No limit',
   'Sin límite: toda España, solo con los sitios de las guías (Michelin y Repsol), del más cercano al más lejano.': 'No limit: all of Spain, only places from the guides (Michelin and Repsol), nearest first.',
   'Todos': 'All',
+  'Cualquiera': 'Any',
 };

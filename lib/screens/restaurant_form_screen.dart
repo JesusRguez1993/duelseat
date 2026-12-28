@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/awards.dart';
+import '../widgets/award_chips.dart';
 import '../logic/geo.dart';
 import '../models/profile.dart' show kCuisineOptions;
 import '../models/restaurant.dart';
@@ -77,6 +78,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
 
   /// Filtro de guías sobre los resultados: null, 'm' (Michelin) o 'r' (Repsol).
   String? _guide;
+  int? _guideLevel;
   Set<String> _mineIds = const {}; // resultados que ya están en tus sitios
   bool _showDetails = false;
 
@@ -607,16 +609,13 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
               if (_results != null) ...[
                 const SizedBox(height: 10),
                 if (_results!.any((p) => Awards.has(p.osmId)))
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final (k, l) in [(null, tr('Todos')), ('m', '⭐ MICHELIN'), ('r', '☀️ Repsol')])
-                        ChoiceChip(
-                          label: Text(l),
-                          selected: _guide == k,
-                          onSelected: (_) => setState(() => _guide = k),
-                        ),
-                    ],
+                  GuideFilter(
+                    guide: _guide,
+                    level: _guideLevel,
+                    onChanged: (g, l) => setState(() {
+                      _guide = g;
+                      _guideLevel = l;
+                    }),
                   ),
                 if (_results!.isEmpty)
                   Card(
@@ -626,7 +625,7 @@ class _RestaurantFormScreenState extends State<RestaurantFormScreen> {
                     ),
                   ),
                 for (final p in _results!)
-                  if (_guide == null || Awards.has(p.osmId, guide: _guide))
+                  if (_guide == null || Awards.has(p.osmId, guide: _guide, level: _guideLevel))
                   Card(
                     child: ListTile(
                       leading: Icon(
