@@ -77,7 +77,7 @@ class WrappedCard extends StatelessWidget {
   }
 }
 
-class _YearData {
+class YearData {
   final int year;
   final int visits;
   final int places;
@@ -95,7 +95,7 @@ class _YearData {
   final String profileEmoji;
   final String profileTitle;
 
-  const _YearData({
+  const YearData({
     required this.year,
     required this.visits,
     required this.places,
@@ -114,7 +114,7 @@ class _YearData {
     required this.profileTitle,
   });
 
-  static _YearData build(int year, List<Restaurant> mine, List<FoodList> lists) {
+  static YearData fromData(int year, List<Restaurant> mine, List<FoodList> lists) {
     List<DateTime> datesOf(Restaurant r) =>
         r.visitDates.isNotEmpty ? r.visitDates : [if (r.visitedAt != null) r.visitedAt!];
     final inYear = <Restaurant, int>{};
@@ -150,7 +150,7 @@ class _YearData {
       _ => ('🔪', tr('Crítico implacable')),
     };
     bool thisYear(FoodList l) => (l.createdAt ?? DateTime(1970)).year == year || (l.finishedAt?.year == year);
-    return _YearData(
+    return YearData(
       year: year,
       visits: visits,
       places: inYear.length,
@@ -185,19 +185,19 @@ class WrappedScreen extends StatefulWidget {
 }
 
 class _WrappedScreenState extends State<WrappedScreen> {
-  late final Future<_YearData> _data = _load();
+  late final Future<YearData> _data = _load();
   final _page = PageController();
   final _shareKey = GlobalKey();
   int _index = 0;
   bool _busy = false;
 
-  Future<_YearData> _load() async {
+  Future<YearData> _load() async {
     final mine = await Db.myRestaurantsStream().first;
     List<FoodList> lists = const [];
     try {
       lists = await Db.myListsStream().first.timeout(const Duration(seconds: 6));
     } catch (_) {}
-    return _YearData.build(widget.year, mine, lists);
+    return YearData.fromData(widget.year, mine, lists);
   }
 
   @override
@@ -242,7 +242,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
     return Scaffold(
       backgroundColor: AppColors.aubergine,
       body: SafeArea(
-        child: FutureBuilder<_YearData>(
+        child: FutureBuilder<YearData>(
           future: _data,
           builder: (context, snap) {
             if (snap.hasError) {
@@ -318,7 +318,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
         ),
       );
 
-  List<Widget> _slides(_YearData d) {
+  List<Widget> _slides(YearData d) {
     final y = d.year;
     if (d.visits == 0) {
       return [
@@ -402,7 +402,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
               child: FittedBox(
                 child: RepaintBoundary(
                   key: _shareKey,
-                  child: SizedBox(width: 360, height: 640, child: _summary(d)),
+                  child: SizedBox(width: 360, height: 640, child: WrappedSummary(d)),
                 ),
               ),
             ),
@@ -422,7 +422,18 @@ class _WrappedScreenState extends State<WrappedScreen> {
     ];
   }
 
-  Widget _summary(_YearData d) {
+}
+
+/// La tarjeta resumen que se comparte (360 × 640, se exporta a 1080 × 1920).
+class WrappedSummary extends StatelessWidget {
+  final YearData d;
+  const WrappedSummary(this.d, {super.key});
+
+  TextStyle _t(double size, {Color color = Colors.white, FontWeight w = FontWeight.w700, double h = 1.15}) =>
+      TextStyle(fontSize: size, color: color, fontWeight: w, height: h, decoration: TextDecoration.none);
+
+  @override
+  Widget build(BuildContext context) {
     Widget stat(String n, String label) => Expanded(
           child: Column(
             children: [

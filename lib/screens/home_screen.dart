@@ -10,7 +10,6 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../utils/nav.dart';
 import '../widgets/avatar.dart';
-import '../widgets/common.dart';
 import 'explore_screen.dart';
 import 'terraces_screen.dart';
 import 'duel_express.dart';

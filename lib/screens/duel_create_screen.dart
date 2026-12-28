@@ -4,7 +4,6 @@ import '../models/category.dart';
 import '../models/food_list.dart';
 import '../models/profile.dart';
 import '../services/db.dart';
-import '../widgets/avatar.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/friend_picker.dart';
