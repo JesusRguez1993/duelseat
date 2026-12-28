@@ -2,7 +2,7 @@
 // ficticios de "seed.mjs" en modo STORE) y fotografía las pantallas principales a 1080×2160.
 // Nunca se fotografía la pantalla de entrar (saldría el email).
 import fs from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 
 const URL = process.env.APP_URL || 'https://duelseat-dev.web.app';
 const base = (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '';
@@ -12,7 +12,8 @@ const done = [];
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
-  viewport: { width: 360, height: 720 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  ...devices['Pixel 7'],
+  viewport: { width: 360, height: 720 }, screen: { width: 360, height: 720 }, deviceScaleFactor: 3,
   locale: 'es-ES', timezoneId: 'Europe/Madrid',
   geolocation: { latitude: 40.4153, longitude: -3.7035 }, permissions: ['geolocation'],
 });
