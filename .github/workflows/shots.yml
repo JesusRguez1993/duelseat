@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shots:
@@ -22,7 +22,9 @@ jobs:
         run: sudo apt-get install -y -qq fonts-dejavu-core fonts-noto-color-emoji >/dev/null
       - run: flutter pub get
       - run: flutter test test/shots_test.dart --dart-define=SHOTS=true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: capturas
-          path: shots/*.png
+      - name: Subir a la release "capturas"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view capturas >/dev/null 2>&1 || gh release create capturas --title "Capturas" --notes "Capturas con datos de ejemplo (flujo Capturas). Se reemplazan en cada ejecución." --prerelease
+          gh release upload capturas shots/*.png --clobber
