@@ -304,10 +304,10 @@ class _StoryCard extends StatelessWidget {
                     ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 158,
+                    height: 176,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [step(at(1), 2, 54), step(at(0), 1, 78), step(at(2), 3, 38)],
+                      children: [step(at(1), 2, 44), step(at(0), 1, 62), step(at(2), 3, 30)],
                     ),
                   ),
                   if (ranking.length > 3)
