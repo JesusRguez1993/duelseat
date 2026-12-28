@@ -213,6 +213,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                           onTap: () => openLegal('terminos'),
                         ),
+                        ListTile(
+                          leading: const Icon(Icons.info_outline_rounded),
+                          title: Text(tr('De dónde salen los datos')),
+                          subtitle: Text(tr('Catálogo, terrazas y sol, Michelin y Repsol')),
+                          trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                          onTap: () => openLegal('fuentes'),
+                        ),
                       ],
                     ),
                   ),

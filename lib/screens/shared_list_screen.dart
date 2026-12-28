@@ -11,6 +11,7 @@ import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/invite_card.dart';
 import '../widgets/friend_picker.dart';
+import '../widgets/award_chips.dart';
 import '../widgets/community_score.dart';
 import '../widgets/restaurant_contact.dart';
 import 'rate_screen.dart';
@@ -111,6 +112,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
               if (RestaurantContact.hasAny(r)) ...[
                 const Divider(),
                 RestaurantContact(r, source: 'shared_list'),
+                AwardChips(r.osmId),
                 CommunityScore(r.osmId),
               ],
               if (ratings.isNotEmpty) ...[

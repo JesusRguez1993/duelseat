@@ -6,6 +6,7 @@ import '../services/db.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/award_chips.dart';
 import '../widgets/community_score.dart';
 import '../widgets/rating_progress.dart';
 import '../widgets/terrace_info.dart';
@@ -241,6 +242,7 @@ void showMyRestaurantSheet(BuildContext context, Restaurant r) {
               ),
               RatingProgress(r),
               RestaurantContact(r, source: 'mine'),
+              AwardChips(r.osmId),
               CommunityScore(r.osmId),
               const Divider(),
               ListTile(

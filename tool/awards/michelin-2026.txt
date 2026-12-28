@@ -1,0 +1,315 @@
+3|Casa Marcial|Arriondas
+3|ABaC|Barcelona
+3|Cocina Hermanos Torres|Barcelona
+3|Disfrutar|Barcelona
+3|Lasarte|Barcelona
+3|Atrio|Cáceres
+3|Noor|Córdoba
+3|Quique Dacosta|Dénia
+3|Akelaŕe|Donostia/San Sebastián
+3|Arzak|Donostia/San Sebastián
+3|Aponiente|El Puerto de Santa María
+3|El Celler de Can Roca|Girona
+3|Azurmendi|Larrabetzu
+3|Martín Berasategui|Lasarte-Oria
+3|DiverXO|Madrid
+3|Cenador de Amós|Villaverde de Pontones
+2|El Rincón de Juan Carlos|Adeje
+2|Maralba|Almansa
+2|Aleia|Barcelona
+2|Enigma|Barcelona
+2|Cinc Sentits|Barcelona
+2|Enoteca Paco Pérez|Barcelona
+2|Mont Bar|Barcelona
+2|La Boscana|Bellvís
+2|Voro|Capdepera
+2|Alevante|Chiclana de la Frontera
+2|L'Escaleta|Cocentaina
+2|Bo.TiC|Corçà
+2|Venta Moncalvillo|Daroca de Rioja
+2|Amelia by Paulo Airaudo|Donostia/San Sebastián
+2|Cabaña Buenavista|El Palmar
+2|Mugaritz|Errenteria
+2|El Portal de Echaurren|Ezcaray
+2|M.B|Guía de Isora
+2|LÚ Cocina y Alma|Jerez de la Frontera
+2|Miramar|Llançà
+2|Coque|Madrid
+2|Deessa|Madrid
+2|DSTAgE|Madrid
+2|Paco Roncero|Madrid
+2|Ramón Freixa Atelier|Madrid
+2|Smoked Room|Madrid
+2|Skina|Marbella
+2|Culler de Pau|O Grove
+2|Les Cols|Olot
+2|Pepe Vieira|Poio
+2|Bardal|Ronda
+2|Retiro da Costiña|Santa Comba
+2|Iván Cerdeño|Toledo
+2|El Molino de Urdániz|Urdaitz
+2|El Poblet|València
+2|Ricard Camarena|València
+2|BonAmb|Xàbia
+1|Vandelvira|Baeza
+1|EMi|Madrid
+1|Flores Raras|València
+1|Ricard Camarena Restaurant|València
+1|Villa Retiro|Xerta
+1|Árbore da Veira|A Coruña
+1|Eclectic|A Coruña
+1|Cráter Identidad Canaria|Adeje
+1|Donaire|Adeje
+1|Haydée by Víctor Suárez|Adeje
+1|Il Bocconcino by Royal Hideaway|Adeje
+1|Nub|Adeje
+1|San-Hô|Adeje
+1|Callizo|Aínsa
+1|Espacio Montoro|Alacant
+1|Ababol|Albacete
+1|Mesón Sabor Andaluz|Alcalá del Valle
+1|Citrus del Tancat|Alcanar
+1|Atalaya|Alcossebre
+1|Marmurio do Río|Allariz
+1|Jauregibarria|Amorebieta-Etxano
+1|La Revelía|Amorebieta-Etxano
+1|Solana|Ampuero
+1|Ansils|Anciles
+1|L'Aliança d'Anglès|Anglès
+1|Les Magnòlies|Arbúcies
+1|El Corral del Indianu|Arriondas
+1|Barro|Ávila
+1|Caleña|Ávila
+1|Yume|Avilés
+1|Etxebarri|Axpe
+1|Txispa|Axpe
+1|Alkimia|Barcelona
+1|Angle|Barcelona
+1|Atempo|Barcelona
+1|Caelis|Barcelona
+1|COME by Paco Méndez|Barcelona
+1|DIREKTE|Barcelona
+1|Dos Palillos|Barcelona
+1|Fishølogy|Barcelona
+1|Hisop|Barcelona
+1|Hofmann|Barcelona
+1|Kamikaze|Barcelona
+1|Koy Shunka|Barcelona
+1|MAE Barcelona|Barcelona
+1|Melós|Barcelona
+1|Moments|Barcelona
+1|Prodigi|Barcelona
+1|Quirat|Barcelona
+1|Suto|Barcelona
+1|Via Veneto|Barcelona
+1|As Garzas|Barizo
+1|El Ermitaño|Benavente
+1|Raúl Resino|Benicarló
+1|Casa Bernardi|Benissa
+1|Islares|Bilbao
+1|Mina|Bilbao
+1|Nerua Guggenheim Bilbao|Bilbao
+1|Ola Martín Berasategui|Bilbao
+1|Zarate|Bilbao
+1|Cobo Evolución|Burgos
+1|Ricardo Temiño|Burgos
+1|Código de Barra|Cádiz
+1|Mare|Cádiz
+1|Can Jubany|Calldetenes
+1|Audrey's|Calp
+1|Beat by José Manuel Miguel|Calp
+1|Yayo Daporta|Cambados
+1|Can Bosch|Cambrils
+1|Rincón de Diego|Cambrils
+1|Canfranc Express|Canfranc
+1|Can Simoneta Gastronòmic|Canyamel
+1|Pico Velasco|Carasa
+1|Origen|Carcaixent
+1|Magoga|Cartagena
+1|Oba|Casas-Ibáñez
+1|Emporium|Castelló d'Empúries
+1|Anhelo|Castelló de la Plana
+1|Lera|Castroverde de Campos
+1|Aquiara|Ciutadella de Menorca
+1|Choco|Córdoba
+1|ReComiendo|Córdoba
+1|Quatre Molins|Cornudella de Montsant
+1|El Pellizco by Rigoberto Almeida|Costa Calma
+1|Casas Colgadas Restaurante|Cuenca
+1|Toy|Dénia
+1|Garena|Dima
+1|Bruno Oteiza|Donostia/San Sebastián
+1|iBAi by Paulo Airaudo|Donostia/San Sebastián
+1|Itzuli|Donostia/San Sebastián
+1|Kokotxa|Donostia/San Sebastián
+1|brula|Eivissa
+1|Omakase by Walt|Eivissa
+1|La Costa|El Ejido
+1|La Finca|Elche
+1|Sa Clastra|Es Capdellà
+1|Sollo|Fuengirola
+1|Andra Mari|Galdakao
+1|Elkano|Getaria
+1|Auga|Gijón
+1|Marcos|Gijón
+1|Malena|Gimenells
+1|Divinum|Girona
+1|Massana|Girona
+1|Faralá|Granada
+1|La Fonda Xesc|Gombrèn
+1|Nublo|Haro
+1|Alameda|Hondarribia
+1|La Bicicleta|Hoznayo
+1|Lillas Pastia|Huesca
+1|Tatau|Huesca
+1|El Bohío|Illescas
+1|Bagá|Jaén
+1|Dama Juana|Jaén
+1|Malak|Jaén
+1|Radis|Jaén
+1|Mantúa|Jerez de la Frontera
+1|El Xato|La Nucia
+1|Ca l'Enric|La Vall de Bianya
+1|Eneko|Larrabetzu
+1|Muxgo|Las Palmas de Gran Canaria
+1|Poemas by Hermanos Padrón|Las Palmas de Gran Canaria
+1|Tabaiba|Las Palmas de Gran Canaria
+1|Cocinandos|León
+1|Kamín|León
+1|Pablo|León
+1|Els Tinars|Llagostera
+1|El Retiro|Llanes
+1|Andreu Genestra|Llucmajor
+1|Ajonegro|Logroño
+1|Ikaro|Logroño
+1|Kiro Sushi|Logroño
+1|Ochando|Los Rosales
+1|A'Barra|Madrid
+1|CEBO|Madrid
+1|Chispa Bistró|Madrid
+1|Clos Madrid|Madrid
+1|Corral de la Morería Gastronómico|Madrid
+1|Desde 1911|Madrid
+1|El Invernadero|Madrid
+1|Èter|Madrid
+1|Gaytán|Madrid
+1|Gofio|Madrid
+1|La Tasquería|Madrid
+1|La Sociedad Gastronomika|Madrid
+1|OSA|Madrid
+1|Pabú|Madrid
+1|Quimbaya|Madrid
+1|RavioXO|Madrid
+1|Saddle|Madrid
+1|Sen Omakase|Madrid
+1|Toki|Madrid
+1|Ugo Chan|Madrid
+1|VelascoAbellà|Madrid
+1|Yugo The Bunker|Madrid
+1|Blossom|Málaga
+1|José Carlos García|Málaga
+1|Kaleja|Málaga
+1|Palodú|Málaga
+1|René|Málaga
+1|BACK|Marbella
+1|Messina|Marbella
+1|Nintai|Marbella
+1|La Botica de Matapozuelos|Matapozuelos
+1|Bevir by Lopesan|Meloneras
+1|Alejandro Serrano|Miranda de Ebro
+1|Nazario Cano|Moraira
+1|Bakea|Mungia
+1|Almo de Juan Guillamón|Murcia
+1|Frases|Murcia
+1|Fusion19|Muro
+1|La Lobita|Navaleno
+1|Casa Pepa|Ondara
+1|Llavor|Oropesa del Mar
+1|Ferpel Gastronómico|Ortiguera
+1|Ceibe|Ourense
+1|Miguel González|Ourense
+1|Asador O'Pazo|Padrón
+1|DINS Santi Taura|Palma
+1|Marc Fosh|Palma
+1|Zaranda|Palma
+1|Es Fum|Palmanova
+1|Kabo|Pamplona
+1|Rodero|Pamplona
+1|La Aquarela|Patalavaca
+1|Ausiàs|Pedreguer
+1|Ambivium|Peñafiel
+1|Castell Perelada|Peralada
+1|Taste 1973|Playa de las Américas
+1|Kamezí|Playa Blanca
+1|Mu•na|Ponferrada
+1|O Eirado|Pontevedra
+1|Voramar|Portbou
+1|Maca de Castro|Port d'Alcúdia
+1|Ancestral|Pozuelo de Alarcón
+1|Casa Gerardo|Prendes
+1|El Taller Seve Díaz|Puerto de la Cruz
+1|Lava|Puerto de la Cruz
+1|Taller Arzuaga|Quintanilla de Onésimo
+1|Reina XIV|Real Sitio de San Ildefonso
+1|Ayalga Villa Rosario|Ribadesella
+1|Candlelight|S'Agaró
+1|Els Casals|Sagàs
+1|Arrels|Sagunt
+1|En la Parra|Salamanca
+1|Tayta by Víctor Gutiérrez|Salamanca
+1|Real Balneario|Salinas
+1|Simposio|San Antonio de Benagéber
+1|Monte|San Feliz
+1|Montia|San Lorenzo de El Escorial
+1|Solla|San Salvador de Poio
+1|L'Ó|Sant Fruitós de Bages
+1|Unic|Sant Josep de sa Talaia
+1|Esperit Roca|Sant Julià de Ramis
+1|Casa Nova|Sant Martí Sarroca
+1|Lluerna|Santa Coloma de Gramenet
+1|ARREA!|Santa Cruz de Campezo
+1|Estragón|Santa Eulària des Riu
+1|Casona del Judío|Santander
+1|El Serbal|Santander
+1|A Tafona|Santiago de Compostela
+1|Casa Marcelo|Santiago de Compostela
+1|La Era de los Nogales|Sardas
+1|Refectorio|Sardón de Duero
+1|Abantal|Sevilla
+1|Cañabota|Sevilla
+1|El Doncel|Sigüenza
+1|El Molino de Alcuneza|Sigüenza
+1|Vértigo|Sober
+1|Raíces Carlos Maldonado|Talavera de la Reina
+1|El Terrat|Tarragona
+1|Casa Rubén|Tella
+1|Ama|Tolosa
+1|Epílogo|Tomelloso
+1|Coto de Quevedo Evolución|Torre de Juan Abad
+1|Retama|Torrenueva
+1|Regueiro|Tox
+1|Hospedería El Batán|Tramacastilla
+1|El Choko de Remigio|Tudela
+1|L'Antic Molí|Ulldecona
+1|Les Moles|Ulldecona
+1|La Casa de Manolo Franco|Valdemorillo
+1|Chirón|Valdemoro
+1|Fierro|València
+1|Fraula|València
+1|Kaido Sushi Bar|València
+1|La Salita|València
+1|Lienzo|València
+1|Riff|València
+1|Cal Paradís|Vall d'Alba
+1|Alquimia Laboratorio|Valladolid
+1|Trigo|Valladolid
+1|Erre de Roca|Ventas de Armentia
+1|Casa Arcas|Villanova
+1|Maruja Limón|Vigo
+1|Silabario|Vigo
+1|Rubén Miralles|Vinaròs
+1|Tula|Xàbia
+1|Barahonda|Yecla
+1|Gente Rara|Zaragoza
+1|La Prensa|Zaragoza
+1|Versátil|Zarza de Granadilla

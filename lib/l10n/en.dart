@@ -1066,4 +1066,8 @@ const Map<String, String> kEn = {
   'octubre': 'October',
   'noviembre': 'November',
   'diciembre': 'December',
+  'Guías': 'Guides',
+  'Todas': 'All',
+  'De dónde salen los datos': 'Where the data comes from',
+  'Catálogo, terrazas y sol, Michelin y Repsol': 'Catalogue, terraces and sun, Michelin and Repsol',
 };

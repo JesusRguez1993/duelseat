@@ -22,6 +22,8 @@ import '../theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
+import '../services/awards.dart';
+import '../widgets/award_chips.dart';
 import '../widgets/community_score.dart';
 import '../l10n/i18n.dart';
 
@@ -149,6 +151,7 @@ Future<void> showPlaceSheet(BuildContext context, PlaceResult p,
                 if (reason.isNotEmpty) reason,
               ].where((t) => t.isNotEmpty).join('\n')),
             ),
+            AwardChips(p.osmId),
             CommunityScore(p.osmId),
             if (terrace == null)
               TerraceInfo(placeId: p.osmId, name: p.name, lat: p.lat, lng: p.lng),
@@ -597,6 +600,9 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   bool _sunOnly = false;
   Map<String, Terrace> _sunMap = const {};
 
+  /// Distinción de guía: null (todas), 'm' (Michelin) o 'r' (Repsol).
+  String? _award;
+
   void _loadSun() {
     SunService.around(_center.lat, _center.lng, rings: _rings).then((l) {
       if (mounted && l != null) setState(() => _sunMap = SunService.byPlace(l));
@@ -607,6 +613,9 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
   void initState() {
     super.initState();
     _loadSun();
+    Awards.load().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<List<PlaceResult>?> _loadCandidates() =>
@@ -674,9 +683,12 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
               });
             final now = DateTime.now();
             final list = recommend(
-              candidates: _sunOnly
-                  ? [for (final p in base) if (_sunMap[p.osmId]?.sunnyAt(now) ?? false) p]
-                  : base,
+              candidates: [
+                for (final p in base)
+                  if ((!_sunOnly || (_sunMap[p.osmId]?.sunnyAt(now) ?? false)) &&
+                      (_award == null || Awards.has(p.osmId, guide: _award)))
+                    p,
+              ],
               lat: _center.lat,
               lng: _center.lng,
               taste: tasteModel,
@@ -799,6 +811,23 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                             ),
                           ),
                         ),
+                        if (base.any((p) => Awards.has(p.osmId)))
+                          _FilterRow(
+                            icon: Icons.workspace_premium_outlined,
+                            label: tr('Guías'),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final (k, l) in [(null, tr('Todas')), ('m', '⭐ MICHELIN'), ('r', '☀️ Repsol')])
+                                  ChoiceChip(
+                                    label: Text(l),
+                                    selected: _award == k,
+                                    onSelected: (_) => setState(() => _award = k),
+                                  ),
+                              ],
+                            ),
+                          ),
                         if (_sunMap.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           SwitchListTile(
@@ -825,7 +854,7 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                           tr('Elige tus cocinas favoritas en tu perfil y puntúa sitios: las recomendaciones mejoran.')),
                     ),
                   ),
-                if (_cuisine == null && !_sunOnly)
+                if (_cuisine == null && !_sunOnly && _award == null)
                   for (final (r, km) in wantNear(t.mine, _center.lat, _center.lng, _maxKm))
                     _WantCard(r, km, terrace: _sunMap[r.osmId]),
                 Text(trf('{0} sitios que aún no tienes guardados', [list.length]),
