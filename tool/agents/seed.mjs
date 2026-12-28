@@ -25,6 +25,13 @@ const CONFIG = {
 };
 const DATA = 'https://duelseat-dev-data.web.app';
 const N = 5;
+// STORE=1: nombres y textos bonitos para las capturas de la ficha de Google Play (datos ficticios).
+const STORE = process.env.STORE === '1';
+const STORE_ALIASES = ['Lucía', 'Marcos', 'Ana', 'Dani', 'Sara'];
+const STORE_BIOS = ['Cazadora de croquetas y terrazas al sol ☀️', 'Si tiene brasa, voy', 'Ramen > todo', 'Probando un sitio nuevo cada semana', 'Brunch los domingos, sin excusas'];
+const L_SHARED = STORE ? 'Cenas con amigos' : 'Demo · Cenas de los bots';
+const L_DUEL = STORE ? 'Duelo de tapas' : 'Demo · Duelo de tapas';
+const isDemoList = (n) => String(n || '').startsWith('Demo · ') || ['Cenas con amigos', 'Duelo de tapas'].includes(n);
 const PLACES = Number(process.env.SEED_PLACES || 24);
 
 const base = (process.env.BOT_BASE_EMAIL || (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '').trim();
@@ -47,7 +54,7 @@ const log = (s) => console.log(s);
 const bots = [];
 for (let i = 1; i <= N; i++) {
   const app = initializeApp(CONFIG, `bot${i}`);
-  const b = { i, alias: `Bot${i}`, app, auth: getAuth(app), db: getFirestore(app) };
+  const b = { i, alias: STORE ? STORE_ALIASES[i - 1] : `Bot${i}`, app, auth: getAuth(app), db: getFirestore(app) };
   const pw = process.env[`BOT${i}_PASSWORD`];
   if (!pw) { console.error(`Falta BOT${i}_PASSWORD`); process.exit(2); }
   try {
@@ -108,7 +115,7 @@ for (const b of bots) {
   const s = await getDocs(query(C(b, 'users', b.uid, 'restaurants'), where('demo', '==', true)));
   for (const d of s.docs) await deleteDoc(d.ref);
   const ls = await getDocs(query(C(b, 'lists'), where('memberIds', 'array-contains', b.uid)));
-  for (const l of ls.docs.filter((x) => x.data().ownerId === b.uid && String(x.data().name || '').startsWith('Demo · '))) {
+  for (const l of ls.docs.filter((x) => x.data().ownerId === b.uid && isDemoList(x.data().name))) {
     for (const sub of ['ratings', 'restaurants']) {
       const ss = await getDocs(collection(b.db, 'lists', l.id, sub)).catch(() => null);
       for (const d of ss?.docs || []) await deleteDoc(d.ref).catch(() => {});
@@ -126,10 +133,15 @@ for (const b of bots) {
   const key = b.alias.toLowerCase();
   const idx = await getDoc(D(b, 'aliasIndex', key));
   const owner = idx.data()?.uid;
-  if (owner && owner !== b.uid) throw new Error(`El alias ${key} ya lo tiene otra cuenta`);
+  if (owner && owner !== b.uid) {
+    if (!STORE) throw new Error(`El alias ${key} ya lo tiene otra cuenta`);
+    log(`El alias ${b.alias} ya está cogido: Bot${b.i} sigue con su nombre`);
+    b.alias = `Bot${b.i}`;
+    continue;
+  }
   const pb = writeBatch(b.db);
   pb.set(D(b, 'users', b.uid), {
-    alias: b.alias, aliasLower: key, photo: '', photoUrl: '', bio: 'Cuenta de prueba (datos de demostración)',
+    alias: b.alias, aliasLower: key, photo: '', photoUrl: '', bio: STORE ? STORE_BIOS[b.i - 1] : 'Cuenta de prueba (datos de demostración)',
     city: 'Madrid', cuisines: [pick(CUISINES), pick(CUISINES)], budget: pick(['€', '€€', '€€€']), updatedAt: serverTimestamp(),
   }, { merge: true });
   if (!owner) pb.set(D(b, 'aliasIndex', key), { uid: b.uid });
@@ -214,7 +226,7 @@ const scoresFor = (b, p, cats = CATS) => Object.fromEntries(cats.map((c) => [c, 
 // Lista compartida entre los 5, con 6 sitios ya visitados y puntuados por todos.
 try {
   const [owner, ...rest] = bots;
-  const id = await createList(owner, { type: 'shared', name: 'Demo · Cenas de los bots' });
+  const id = await createList(owner, { type: 'shared', name: L_SHARED });
   for (const b of rest) await join(b, id);
   for (const p of chosen.filter((x) => x.popular).slice(0, 6)) {
     const by = pick(bots);
@@ -228,7 +240,7 @@ try {
 try {
   const [owner, ...rest] = bots;
   const id = await createList(owner, {
-    type: 'duel', name: 'Demo · Duelo de tapas', status: 'lobby', endMode: 'count', durationDays: 14, perPerson: 1,
+    type: 'duel', name: L_DUEL, status: 'lobby', endMode: 'count', durationDays: 14, perPerson: 1,
     categories: [{ id: 'comida', name: 'Comida' }, { id: 'atencion', name: 'Atención' }, { id: 'ambiente', name: 'Ambiente' }],
     prize: 'Paga la cena el último', winBy: 'others', invitedIds: rest.map((b) => b.uid),
   });
