@@ -17,7 +17,7 @@ Object.assign(m, {
   enableNotifications: true,
   fallbackType: 'customtabs',
   orientation: 'portrait',
-  minSdkVersion: 23,
+  minSdkVersion: 24,
   signingKey: { path: './upload.jks', alias: 'upload' },
 });
 const errs = m.validate?.();

@@ -34,8 +34,12 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         working-directory: ${{ runner.temp }}/twa
         run: |
-          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "::error::Faltan los secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD"; exit 1; fi
           export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          chmod +x gradlew
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            ./gradlew --no-daemon bundleRelease
+            echo "::error::Compila bien, pero faltan los secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD para firmar"; exit 1
+          fi
           printf '%s' "$KS_B64" | tr -d ' \n\r' | base64 -d > upload.jks
           chmod +x gradlew
           ./gradlew --no-daemon bundleRelease assembleRelease
