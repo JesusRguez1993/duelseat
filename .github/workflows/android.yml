@@ -1,0 +1,57 @@
+name: Android (Play)
+
+# Manual: genera el paquete .aab para Google Play (y un .apk para probar en el móvil)
+# y los sube a la versión "android" del repositorio.
+# Necesita los secrets ANDROID_KEYSTORE_B64 (la clave de subida en base64) y ANDROID_KEYSTORE_PASSWORD.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - name: Generar proyecto
+        working-directory: tool/android
+        run: |
+          npm install --no-audit --no-fund
+          node generate.mjs "$RUNNER_TEMP/twa" "$((GITHUB_RUN_NUMBER + 1))"
+
+      - name: Compilar y firmar
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        working-directory: ${{ runner.temp }}/twa
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "::error::Faltan los secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD"; exit 1; fi
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          printf '%s' "$KS_B64" | tr -d ' \n\r' | base64 -d > upload.jks
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          mkdir -p out
+          cp app/build/outputs/bundle/release/app-release.aab out/duelseat.aab
+          jarsigner -keystore upload.jks -storepass "$KS_PASS" -keypass "$KS_PASS" out/duelseat.aab upload
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk out/aligned.apk
+          "$BT/apksigner" sign --ks upload.jks --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias upload --out out/duelseat.apk out/aligned.apk
+          "$BT/apksigner" verify out/duelseat.apk
+          rm -f upload.jks
+          echo "::notice::Paquete Android listo · versión 1.0.$((GITHUB_RUN_NUMBER + 1))"
+
+      - name: Subir a la versión "android"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Android" --notes "Paquetes para Google Play (.aab) y para probar (.apk)."
+          gh release upload android "$RUNNER_TEMP/twa/out/duelseat.aab" "$RUNNER_TEMP/twa/out/duelseat.apk" --clobber

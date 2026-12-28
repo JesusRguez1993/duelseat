@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.duelseat",
+    "sha256_cert_fingerprints": [
+      "9F:61:6C:59:A3:CD:88:3F:12:27:51:10:D0:2A:7E:F6:E6:E4:94:E9:AC:07:30:5D:50:29:42:26:EA:83:14:D1"
+    ]
+  }
+}]
