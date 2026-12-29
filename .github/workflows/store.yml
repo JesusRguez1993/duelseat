@@ -4,6 +4,11 @@ name: Capturas de la ficha (Play)
 # pantallas principales. Se suben a la versión "store" del repositorio.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Solo estas pantallas (separadas por comas; vacío = todas)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -52,6 +57,7 @@ jobs:
         env:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
+          ONLY: ${{ inputs.only }}
         run: node store.mjs | tee store.txt; echo "::notice::$(tail -1 store.txt)"
       - name: Subir
         env:

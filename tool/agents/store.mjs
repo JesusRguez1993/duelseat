@@ -9,6 +9,7 @@ const base = (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '';
 const [local, domain] = base.split('@');
 fs.mkdirSync('store', { recursive: true });
 const done = [];
+const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
@@ -48,6 +49,7 @@ const nav = async (label) => {
 };
 const shot = async (name) => { await wait(1500); await page.screenshot({ path: `store/${name}.png` }); done.push(name); };
 const step = async (name, fn) => {
+  if (ONLY.length && !ONLY.includes(name)) return;
   try { await fn(); console.log(`✅ ${name}`); } catch (e) { console.log(`❌ ${name}: ${String(e.message || e).split('\n')[0].slice(0, 160)}`); await back(); }
 };
 
@@ -79,6 +81,18 @@ await wait(3000);
 
 await wait(6000);
 await step('Inicio', async () => { await nav('Duelos'); await nav('Inicio'); await wait(6000); await shot('01-inicio'); });
+await step('Resultados', async () => {
+  await nav('Duelos'); await wait(3000);
+  await tap('Duelo de tapas'); await wait(3000);
+  await tap('Ver resultados'); await wait(4000); await shot('04-resultados');
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 500); await wait(400); }
+  await wait(1500); await shot('04b-clasificacion');
+  const first = page.getByRole('button', { name: /Según los demás/ }).first();
+  if (await first.count()) { await first.click(); await wait(2000); await shot('04c-desplegado'); }
+  await page.mouse.wheel(0, 600); await wait(1200); await shot('04d-tarjetas');
+  const all = page.getByRole('button', { name: /Todas las notas/ }).first();
+  if (await all.count()) { await all.click(); await wait(2000); await page.mouse.wheel(0, 500); await wait(1200); await shot('04e-todas'); }
+});
 await step('Mis stats', async () => { await nav('Mis stats'); await wait(5000); await shot('11-stats'); });
 await step('Explorar', async () => {
   await nav('Inicio'); await tap('Explorar'); await wait(8000); await shot('09-explorar');
