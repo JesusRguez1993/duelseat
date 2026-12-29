@@ -13,7 +13,7 @@ import 'metrics.dart';
 /// - `delivery`: [{name, url}] — url con {q} (nombre del sitio) y {city} (ciudad, en minúsculas y con guiones).
 /// - `plans`: [{title, subtitle, url, city}] — planes en una ciudad (city vacía = en todas).
 /// - `prizes`: [{title, subtitle, url}] — premios de verdad para un duelo.
-/// Si no hay `delivery` configurado se usan Uber Eats y Glovo sin código de afiliado;
+/// Si no hay `delivery` configurado se usan Uber Eats y Just Eat sin código de afiliado;
 /// `plans` y `prizes` no se muestran hasta que haya alguno.
 class Affiliates {
   static Map<String, dynamic>? _cfg;
@@ -32,9 +32,11 @@ class Affiliates {
           if (e is Map) {for (final k in e.keys) k.toString(): (e[k] ?? '').toString()},
       ];
 
+  // Solo servicios con programa de afiliados (Uber Eats y Just Eat). Sin código todavía:
+  // cuando haya, se pone la url con el código en affiliates/config.delivery.
   static const _defaultDelivery = [
     {'name': 'Uber Eats', 'url': 'https://www.ubereats.com/es/search?q={q}'},
-    {'name': 'Glovo', 'url': 'https://glovoapp.com/es/es/{city}/'},
+    {'name': 'Just Eat', 'url': 'https://www.just-eat.es/'},
   ];
 
   static List<Map<String, String>> get delivery {
