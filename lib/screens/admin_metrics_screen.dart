@@ -254,6 +254,10 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
           KpiTile(label: 'Duelos terminados (30 d)', value: fmtInt(_n(duels, 'finished30'))),
           KpiTile(label: 'Sitios guardados', value: fmtInt(_n(rest, 'saved'))),
           KpiTile(label: 'Sitios visitados', value: fmtInt(_n(rest, 'visited'))),
+          KpiTile(
+              label: 'Votaciones hechas',
+              value: fmtInt(_n(rest, 'ratings')),
+              hint: '${fmtInt(_n(rest, 'personalRatings'))} en sus sitios · ${fmtInt(_n(rest, 'listRatings'))} en listas y duelos'),
           KpiTile(label: 'Con Media DuelsEat', value: fmtInt(_n(rest, 'withCommunityScore'))),
           KpiTile(label: 'Fichas en el panel', value: fmtInt(_n(a, 'panelCount'))),
         ]),

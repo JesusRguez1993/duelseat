@@ -291,7 +291,7 @@ for (const r of restaurants) {
 }
 for (const r of ratings) if (r.data().uid && !authById.has(r.data().uid)) optOut.add(r.data().uid);
 
-let saved = 0, visited = 0, withLocation = 0, personalTotal = 0;
+let saved = 0, visited = 0, withLocation = 0, personalTotal = 0, personalRated = 0;
 const nameByOsm = new Map();
 const listRestaurant = new Map(); // `${listId}/${rid}` -> {osmId}
 // osmId -> { people: Map(uid -> [vectores]), lists: Set, duels: Set }
@@ -324,6 +324,7 @@ for (const r of restaurants) {
     personalTotal++;
     if (m.status === 'visited') visited++;
     else saved++;
+    if (m.status === 'visited' && cleanScores(m.scores)) personalRated++;
     if (typeof m.lat === 'number') withLocation++;
     if (m.status === 'visited') addVector(m.osmId, parent.id, m.scores);
   } else if (parent.parent.id === 'lists') {
@@ -712,7 +713,10 @@ const stats = {
   restaurants: {
     saved,
     visited,
-    ratings: ratingsTotal + visited,
+    // Votaciones hechas: notas a tus sitios visitados + notas en listas y duelos.
+    ratings: personalRated + ratingsTotal,
+    personalRatings: personalRated,
+    listRatings: ratingsTotal,
     withLocationPct: round(ratio(withLocation, personalTotal)),
     withCommunityScore: restaurantStats.length,
   },
