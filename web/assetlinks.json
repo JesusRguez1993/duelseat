@@ -1,10 +1,17 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "app.duelseat",
-    "sha256_cert_fingerprints": [
-      "9F:61:6C:59:A3:CD:88:3F:12:27:51:10:D0:2A:7E:F6:E6:E4:94:E9:AC:07:30:5D:50:29:42:26:EA:83:14:D1"
-    ]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.duelseat",
+      "sha256_cert_fingerprints": [
+        "9F:61:6C:59:A3:CD:88:3F:12:27:51:10:D0:2A:7E:F6:E6:E4:94:E9:AC:07:30:5D:50:29:42:26:EA:83:14:D1",
+        "B5:0F:5B:20:92:46:78:C7:E4:E1:99:53:7B:29:9C:F7:AB:93:5A:D1:EE:05:2F:27:43:D3:CA:81:D0:F8:BD:1F",
+        "EB:E9:5C:2F:43:04:C9:D4:9C:E5:42:2D:09:17:F8:A4:3A:A9:97:1F:1B:FC:7E:38:B6:E4:38:6A:1A:87:71:40",
+        "B1:6C:9C:0E:2D:E4:8B:52:49:E1:D8:F9:3B:41:F5:81:83:61:DB:E3:CE:0D:AE:09:53:0C:02:30:C8:D0:66:26"
+      ]
+    }
   }
-}]
+]
