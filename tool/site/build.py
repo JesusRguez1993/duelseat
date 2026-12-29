@@ -289,6 +289,106 @@ GUIDES = [
 <p>Si sabes que te encantan los sitios pequeños de cocina casera y que no soportas esperar, ya tienes medio filtro hecho. Apuntar lo que te gusta te ayuda a reconocer el patrón.</p>
 <div class="callout"><strong>En DuelsEat</strong> la "Media DuelsEat" de un restaurante solo aparece cuando la han dado al menos 5 personas, y las recomendaciones se basan en lo que tú has valorado.</div>
 """),
+    ('organizar-un-duelo-gastronomico', 'Cómo organizar un duelo gastronómico entre amigos',
+     'Reglas, apartados y trucos para montar un reto de restaurantes con tus amigos y que sea justo y divertido.',
+     'Duelos',
+     """
+<p>Un duelo gastronómico es un juego sencillo: cada persona propone un restaurante, vais todos juntos y cada uno puntúa en secreto. Al final se descubren las notas y gana quien eligió mejor. Parece fácil, pero unas pocas reglas claras marcan la diferencia entre una noche divertida y una discusión eterna.</p>
+<h2>1. Decide quién juega y cuántos sitios</h2>
+<p>Lo ideal son entre 3 y 6 personas. Con menos, el resultado depende demasiado de una sola nota; con más, el duelo se alarga meses. Lo habitual es que cada uno proponga un sitio. Si sois pocos y os pica el gusanillo, podéis hacer dos rondas.</p>
+<h2>2. Elige los apartados antes de empezar</h2>
+<p>Puntuar "en general" invita a votar por simpatía. Es mejor separar la nota en apartados concretos: comida, atención, ambiente, calidad-precio y tiempo de espera son un buen punto de partida. Si el duelo es temático (por ejemplo, el mejor cocido o la mejor hamburguesa), añadid un apartado específico, como el punto de la carne o el pan.</p>
+<p>Decididlo antes del primer restaurante y no lo cambiéis a mitad: es la única forma de que todos jueguen con las mismas reglas.</p>
+<h2>3. Tu nota a tu propio sitio, ¿cuenta?</h2>
+<p>Es la pregunta que más discusiones genera. Nuestra recomendación: que gane quien consiga la mejor nota <strong>de los demás</strong>. Si cuenta tu propio voto, todo el mundo se pone un 10 y el duelo pierde gracia. Aun así, apuntar tu propia nota tiene valor: luego es divertido comparar lo que tú esperabas con lo que pensó el resto.</p>
+<h2>4. Pon un premio (pequeño)</h2>
+<p>El premio le da emoción, pero no hace falta que sea caro. Lo más clásico es que quien quede último pague la siguiente cena, o una ronda. En nuestra guía de <a href="/guias/ideas-de-premios-para-retos.html">ideas de premios</a> tienes un montón de opciones.</p>
+<h2>5. Fija un final</h2>
+<p>Los duelos sin fecha se mueren. Elegid una de dos: terminar cuando hayáis ido a todos los sitios, o poner una fecha límite (un mes suele funcionar). Si alguien no puede ir a un restaurante, es mejor que no lo puntúe a que lo puntúe de oídas.</p>
+<h2>6. Notas en secreto hasta el final</h2>
+<p>Si las notas se ven sobre la marcha, la gente se influye: "si Ana le ha puesto un 6, yo le pongo un 7". Guardad las notas hasta que termine el duelo y descubridlas todas a la vez. Ese momento, con la clasificación y los piques, es la mejor parte.</p>
+<h2>Cómo lo hace DuelsEat</h2>
+<p>En DuelsEat todo esto viene hecho: eliges a tus amigos, los apartados y el premio, cada uno propone su sitio y puntúa desde el móvil, las notas se guardan en secreto y al final la app enseña quién gana, la nota de cada sitio según los demás y quién puso qué. Si tenéis prisa, el duelo exprés se resuelve en una sola noche.</p>
+"""),
+    ('terrazas-al-sol-en-invierno', 'Terrazas al sol en invierno: cómo encontrar mesa con sol de diciembre a febrero',
+     'Por qué en invierno hay tan pocas terrazas con sol, a qué horas buscarlas y qué orientación mirar.',
+     'Terrazas',
+     """
+<p>En invierno, una terraza al sol es oro. Pero también es cuando más difícil resulta encontrarla: a mediodía de diciembre el sol está tan bajo que un edificio de cinco plantas puede dejar en sombra toda la acera de enfrente. Entender por qué pasa ayuda mucho a elegir bien.</p>
+<h2>El sol de invierno va bajo y por el sur</h2>
+<p>En Madrid, a mediodía del 21 de diciembre el sol sube solo unos 26 grados sobre el horizonte; en junio supera los 70. Con el sol tan bajo, las sombras son muy largas: un edificio de 15 metros proyecta una sombra de unos 30 metros. Por eso en calles estrechas muchas terrazas no ven el sol en todo el día durante los meses fríos.</p>
+<p>Además, en invierno el sol sale por el sureste y se pone por el suroeste, así que las terrazas que miran al norte quedan casi siempre en sombra.</p>
+<h2>Qué buscar</h2>
+<ul>
+<li><strong>Orientación sur o suroeste.</strong> Son las que más horas de sol reciben en invierno, sobre todo después de comer.</li>
+<li><strong>Espacios abiertos.</strong> Plazas, paseos anchos, frentes de río o de mar y parques. Cuanto más lejos esté el edificio de enfrente, mejor.</li>
+<li><strong>Edificios bajos al sur.</strong> Una terraza con casas de dos plantas al otro lado de la calle tendrá mucho más sol que una con un bloque de ocho.</li>
+<li><strong>Árboles de hoja caduca.</strong> En verano dan sombra y en invierno, sin hojas, dejan pasar casi todo el sol.</li>
+</ul>
+<h2>A qué hora ir</h2>
+<p>En invierno, la franja buena suele ir de las 12:00 a las 15:30, según la ciudad y la calle. Antes, el sol aún está muy bajo y detrás de los edificios; después, empieza a esconderse pronto. En las ciudades del oeste de España, como Huelva o Vigo, el sol sale y se pone más tarde que en Barcelona, así que la franja buena también se retrasa un poco.</p>
+<h2>Cuidado con los toldos y las sombrillas</h2>
+<p>Muchas terrazas dejan los toldos puestos todo el año. Si buscas sol, fíjate en si la terraza tiene sombrillas móviles (que se pueden quitar) o toldos fijos. Y si eres de los que se enfrían pronto, las terrazas con estufas alargan mucho la temporada.</p>
+<h2>Cómo te ayuda DuelsEat</h2>
+<p>DuelsEat calcula, para miles de terrazas de España, a qué horas les da el sol cada día del año, usando la altura de los edificios del Catastro y la posición del sol. Puedes buscar "terraza al sol ahora" o elegir otra hora. Te contamos cómo lo hacemos en <a href="/guias/terrazas-al-sol.html">esta guía</a>.</p>
+"""),
+    ('ideas-de-premios-para-retos', '15 ideas de premios para un reto entre amigos (que no sean dinero)',
+     'Premios divertidos y baratos para duelos de restaurantes, apuestas amistosas y retos de grupo.',
+     'Planes',
+     """
+<p>Un buen premio convierte una cena normal en un reto con emoción. No hace falta que sea caro: lo que funciona es que tenga gracia y que todo el mundo lo quiera ganar (o no quiera perderlo). Aquí van ideas probadas.</p>
+<h2>Premios de comida y bebida</h2>
+<ol>
+<li><strong>Paga la cena el último.</strong> El clásico. Funciona porque nadie quiere quedar último.</li>
+<li><strong>Una ronda para todos.</strong> Más ligero que pagar la cena entera.</li>
+<li><strong>El postre del ganador.</strong> En la siguiente quedada, quien pierde invita al postre o al café.</li>
+<li><strong>El ganador elige el próximo sitio.</strong> Sin votaciones ni debates. Un premio sorprendentemente codiciado.</li>
+<li><strong>Brunch de domingo.</strong> Quien pierde organiza (y paga) un brunch para el grupo.</li>
+<li><strong>Cocina el perdedor.</strong> Una cena en casa preparada por quien quedó último. Muy divertido si no sabe cocinar.</li>
+</ol>
+<h2>Premios con gracia</h2>
+<ol start="7">
+<li><strong>El trofeo itinerante.</strong> Un objeto ridículo (un cucharón dorado, una figura de plástico) que el ganador guarda hasta el próximo duelo.</li>
+<li><strong>Foto de perfil.</strong> El perdedor lleva una semana la foto que elija el ganador en el grupo.</li>
+<li><strong>Título oficial.</strong> "Mejor paladar del grupo" hasta el próximo reto, con derecho a recordarlo.</li>
+<li><strong>La reseña dictada.</strong> El perdedor escribe en el grupo una reseña épica del sitio del ganador.</li>
+<li><strong>Elegir la peli o el plan.</strong> El ganador decide el próximo plan, sea cual sea.</li>
+</ol>
+<h2>Premios para parejas</h2>
+<ol start="12">
+<li><strong>Cena sorpresa.</strong> Quien pierde organiza una cena en un sitio que el otro no conozca.</li>
+<li><strong>Semana sin fregar.</strong> Un premio que se valora más que muchos regalos.</li>
+<li><strong>Desayuno en la cama.</strong> Sencillo y efectivo.</li>
+<li><strong>Escapada gastronómica.</strong> Para retos largos: quien pierde planifica un fin de semana de comer bien.</li>
+</ol>
+<h2>Un consejo</h2>
+<p>Acordad el premio antes de empezar y dejadlo por escrito en el grupo. Así nadie "se olvida" al final. En DuelsEat el premio se elige al crear el duelo y aparece en los resultados, para que no haya excusas.</p>
+"""),
+    ('cenas-de-grupo-sin-dramas', 'Cenas de grupo sin dramas: elegir sitio, reservar y pagar a medias',
+     'Trucos para organizar cenas de grupo: cómo decidir el restaurante, cuándo reservar y cómo repartir la cuenta.',
+     'Planes',
+     """
+<p>Organizar una cena de grupo tiene tres momentos críticos: elegir el sitio, conseguir mesa y pagar. En cada uno hay una forma de evitar el típico hilo de 200 mensajes en el grupo.</p>
+<h2>Elegir el sitio: menos opciones, mejor</h2>
+<p>Preguntar "¿dónde vamos?" a ocho personas es la receta del caos. Funciona mucho mejor que una persona proponga <strong>tres opciones</strong> concretas y el grupo vote. Al elegirlas, ten en cuenta:</p>
+<ul>
+<li><strong>Restricciones.</strong> Pregunta antes por alergias, vegetarianos o quien no come algo. Mejor descartarlo al principio que descubrirlo en la mesa.</li>
+<li><strong>Presupuesto.</strong> Dar un rango orientativo ("unos 30 € por persona") evita que alguien se sienta incómodo.</li>
+<li><strong>Ubicación.</strong> Algo bien comunicado para todos, no al lado de casa de quien organiza.</li>
+</ul>
+<p>Tener una lista compartida de sitios pendientes ayuda muchísimo: cuando toca decidir, ya hay candidatos que a todos les apetecían.</p>
+<h2>Reservar: antes de lo que crees</h2>
+<p>Para grupos de más de seis, muchos restaurantes piden reserva con varios días de antelación, sobre todo en fin de semana y en diciembre. Al reservar, confirma el número exacto, pregunta si hay menú cerrado para grupos y si piden señal. Y el día antes, recuerda la reserva en el grupo.</p>
+<h2>Pagar: decide el método antes de pedir</h2>
+<ul>
+<li><strong>A partes iguales.</strong> Lo más rápido. Funciona cuando todos piden parecido.</li>
+<li><strong>Cada uno lo suyo.</strong> Más justo si hay mucha diferencia (quien no bebe vino, quien pide marisco), pero más lento.</li>
+<li><strong>Bote.</strong> Cada uno pone una cantidad al principio y se paga con eso. Ideal para rutas de tapas.</li>
+</ul>
+<p>Lo importante es decirlo antes de pedir, no al llegar la cuenta.</p>
+<h2>Y para la próxima, un reto</h2>
+<p>Si el grupo repite cenas, convertidlas en un <a href="/guias/organizar-un-duelo-gastronomico.html">duelo gastronómico</a>: cada uno organiza una y al final se decide quién eligió mejor. Así nunca falta quien proponga sitio.</p>
+"""),
 ]
 
 cards = '<div class="cards">' + "".join(
