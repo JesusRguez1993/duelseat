@@ -635,7 +635,9 @@ service cloud.firestore {
       allow update: if joining() || leaving() || ownerEdit() || starting() || finishing()
         || acceptingInvite() || decliningInvite() || ownerRemoving() || memberInviting()
         || ownerFinishing() || retiring() || kicking();
-      allow delete: if isOwner();
+      // El creador borra; en un duelo de dos, cualquiera de los dos puede borrarlo
+      // (al eliminar a ese amigo se elimina también el duelo).
+      allow delete: if isOwner() || (isDuel() && isMember() && resource.data.memberIds.size() <= 2);
 
       function listData() {
         return get(/databases/$(database)/documents/lists/$(listId)).data;

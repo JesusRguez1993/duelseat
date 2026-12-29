@@ -1163,6 +1163,43 @@ class Db {
     });
   }
 
+  /// Duelos sin terminar en los que estamos [other] y yo compitiendo.
+  static Future<List<FoodList>> openDuelsWith(String other) async {
+    final s = await fs.collection('lists').where('memberIds', arrayContains: uid).get();
+    return s.docs
+        .map((d) => FoodList.fromDoc(d))
+        .where((l) => l.isDuel && !l.isFinished && l.memberIds.contains(other) && !l.isRetired(other))
+        .toList();
+  }
+
+  /// Borra un duelo de dos. Lo que no se pueda borrar (notas ajenas) se queda sin lista y nadie lo ve.
+  static Future<void> deleteTwoPlayerDuel(FoodList l) async {
+    try {
+      await deleteList(l);
+      return;
+    } catch (_) {}
+    final rs = await listRestaurants(l.id).get();
+    for (final r in rs.docs) {
+      for (final m in l.memberIds) {
+        try {
+          await listRatings(l.id).doc('${r.id}_$m').delete();
+        } catch (_) {}
+      }
+      try {
+        await r.reference.delete();
+      } catch (_) {}
+    }
+    await listRef(l.id).delete();
+  }
+
+  /// El creador saca a [who] de un duelo de más de dos y, si [dropRatings], borra sus notas.
+  static Future<void> removeFromDuel(FoodList l, String who, {required bool dropRatings}) async {
+    await kickFromDuel(l, who);
+    if (!dropRatings) return;
+    final rs = await listRestaurants(l.id).get();
+    await _deleteInChunks([for (final r in rs.docs) listRatings(l.id).doc('${r.id}_$who')]);
+  }
+
   /// "Me retiro": sigues viendo el duelo pero ya no compites.
   static Future<void> retireFromDuel(FoodList l) async {
     await listRef(l.id).update({'retiredIds': FieldValue.arrayUnion([uid])});

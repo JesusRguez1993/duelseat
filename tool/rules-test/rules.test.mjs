@@ -481,3 +481,13 @@ test('bloqueo: guardar tu propia lista de bloqueados', async () => {
   await assertSucceeds(setDoc(doc(db(B), 'users', B, 'private', 'blocks'), { uids: [A] }, { merge: true }));
   await assertFails(setDoc(doc(db(B), 'users', A, 'private', 'blocks'), { uids: [] }));
 });
+
+// ------------------------------------------------ Eliminar amigo con duelo en marcha
+test('duelo de dos: cualquiera de los dos puede eliminarlo', async () => {
+  await seedDuel({ memberIds: [A, B], members: { [A]: 'Alice', [B]: 'Bob' } });
+  await assertSucceeds(deleteDoc(doc(db(B), 'lists', 'D1')));
+});
+test('ataque: un participante borra un duelo de tres que no ha creado', async () => {
+  await seedDuel();
+  await assertFails(deleteDoc(doc(db(B), 'lists', 'D1')));
+});

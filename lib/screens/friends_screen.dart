@@ -268,12 +268,7 @@ void showFriendSheet(BuildContext context, Friendship f) {
                 OutlinedButton.icon(
                   onPressed: () async {
                     Navigator.pop(ctx);
-                    final ok = await confirmDialog(context,
-                        title: tr('Eliminar amigo'),
-                        message: trf('¿Quitar a {0} de tus amigos?', [name]),
-                        confirm: tr('Eliminar'),
-                        destructive: true);
-                    if (ok) await Db.removeFriendship(f.id);
+                    await removeFriendFlow(context, f, name);
                   },
                   icon: const Icon(Icons.person_remove_outlined),
                   label: Text(tr('Eliminar de amigos')),
@@ -294,6 +289,78 @@ void showFriendSheet(BuildContext context, Friendship f) {
       ),
     ),
   );
+}
+
+/// Eliminar a un amigo. Si tenéis duelos sin terminar: los de dos se eliminan; en los de
+/// más personas, el creador decide si se quedan sus notas (si no eres el creador, el duelo
+/// sigue igual y solo el creador puede sacarle).
+Future<void> removeFriendFlow(BuildContext context, Friendship f, String name) async {
+  final duels = await Db.openDuelsWith(f.otherUid);
+  final two = duels.where((l) => l.activeIds.length <= 2).toList();
+  final many = duels.where((l) => l.activeIds.length > 2).toList();
+  final mineMany = many.where((l) => l.ownerId == Db.uid).toList();
+  final othersMany = many.where((l) => l.ownerId != Db.uid).toList();
+  var keepRatings = true;
+  if (!context.mounted) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(tr('Eliminar amigo')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(trf('¿Quitar a {0} de tus amigos?', [name])),
+              if (two.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(trf('También se eliminará el duelo que tenéis a solas: {0}.', [two.map((l) => '"${l.name}"').join(', ')])),
+              ],
+              if (mineMany.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(trf('Saldrá de tus duelos de grupo ({0}), que siguen con el resto.', [mineMany.map((l) => '"${l.name}"').join(', ')])),
+                CheckboxListTile(
+                  value: keepRatings,
+                  onChanged: (v) => set(() => keepRatings = v ?? true),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Mantener las notas que ya ha puesto')),
+                  subtitle: Text(tr('Si lo quitas, sus notas dejan de contar para los demás.')),
+                ),
+              ],
+              if (othersMany.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(trf('En {0} sigue participando: solo quien creó el duelo puede sacarle.', [othersMany.map((l) => '"${l.name}"').join(', ')]),
+                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            child: Text(tr('Eliminar')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  try {
+    for (final l in two) {
+      await Db.deleteTwoPlayerDuel(l);
+    }
+    for (final l in mineMany) {
+      await Db.removeFromDuel(l, f.otherUid, dropRatings: !keepRatings);
+    }
+    await Db.removeFriendship(f.id);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No se pudo guardar. Inténtalo de nuevo.'))));
+    }
+  }
 }
 
 /// "Bloquear o denunciar" a otra persona. Bloquear la quita de tus amigos y le impide
