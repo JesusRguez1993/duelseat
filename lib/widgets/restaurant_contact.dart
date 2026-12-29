@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/restaurant.dart';
+import '../services/affiliates.dart';
 import '../services/metrics.dart';
 import '../theme.dart';
 import '../l10n/i18n.dart';
@@ -125,6 +126,7 @@ class RestaurantContact extends StatelessWidget {
         _open(Uri(scheme: 'mailto', path: r.email));
       }));
     }
+    rows.add(DeliveryLinks(r));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

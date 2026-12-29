@@ -491,3 +491,9 @@ test('ataque: un participante borra un duelo de tres que no ha creado', async ()
   await seedDuel();
   await assertFails(deleteDoc(doc(db(B), 'lists', 'D1')));
 });
+
+// ------------------------------------------------------------ Enlaces de socios
+test('socios: cualquiera lee la configuración; solo el administrador la cambia', async () => {
+  await assertSucceeds(getDoc(doc(anon(), 'affiliates', 'config')));
+  await assertFails(setDoc(doc(db(B), 'affiliates', 'config'), { delivery: [] }));
+});

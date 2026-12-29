@@ -22,6 +22,7 @@ import '../theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/restaurant_contact.dart';
+import '../services/affiliates.dart';
 import '../services/awards.dart';
 import '../widgets/award_chips.dart';
 import '../widgets/community_score.dart';
@@ -883,6 +884,12 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                     style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 const SizedBox(height: 6),
                 for (final r in list) _RecoCard(r, terrace: _sunMap[r.place.osmId]),
+                PartnerBlock(
+                  title: tr('Planes con amigos'),
+                  note: tr('Enlaces de socios: DuelsEat puede llevarse una comisión, sin coste para ti.'),
+                  kind: 'plan',
+                  items: () => Affiliates.plansFor(_label),
+                ),
                 const SizedBox(height: 12),
                 Text(trf('Datos: {0}', [CatalogService.attribution]),
                     textAlign: TextAlign.center,

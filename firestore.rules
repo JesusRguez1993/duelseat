@@ -301,6 +301,12 @@ service cloud.firestore {
         && request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
 
+    // Enlaces de socios (afiliados): los lee la app; solo el administrador los cambia.
+    match /affiliates/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // "Bloquear y denunciar" a un usuario: cualquiera con sesión verificada envía una denuncia;
     // solo el administrador las lee y las marca como revisadas.
     match /reports/{id} {

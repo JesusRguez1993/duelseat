@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/affiliates.dart';
 import '../models/category.dart';
 import '../models/food_list.dart';
 import '../models/profile.dart';
@@ -482,6 +483,12 @@ class _DuelCreateScreenState extends State<DuelCreateScreen> {
                 'Las condiciones no se pueden cambiar una vez empezado.'),
                 textAlign: TextAlign.center,
                 style: small,
+              ),
+              PartnerBlock(
+                title: tr('🎁 ¿Un premio de verdad?'),
+                note: tr('Lo regala quien pierda. Enlaces de socios: DuelsEat puede llevarse una comisión, sin coste para ti.'),
+                kind: 'prize',
+                items: () => Affiliates.prizes,
               ),
             ],
           ),

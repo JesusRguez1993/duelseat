@@ -1096,4 +1096,10 @@ const Map<String, String> kEn = {
   'los demás': 'the others',
   '(suya)': '(own)',
   'Cada sitio con la nota que le puso cada uno': 'Each place with the score everyone gave it',
+  '¿Hoy en casa?': 'Staying in tonight?',
+  'Pedir por {0}': 'Order on {0}',
+  'Planes con amigos': 'Plans with friends',
+  'Enlaces de socios: DuelsEat puede llevarse una comisión, sin coste para ti.': 'Partner links: DuelsEat may earn a commission at no cost to you.',
+  '🎁 ¿Un premio de verdad?': '🎁 A real prize?',
+  'Lo regala quien pierda. Enlaces de socios: DuelsEat puede llevarse una comisión, sin coste para ti.': 'The loser gives it. Partner links: DuelsEat may earn a commission at no cost to you.',
 };
