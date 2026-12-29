@@ -120,6 +120,13 @@ class SunService {
   /// Los datos se sirven desde la web de datos; si aún no existe, desde la propia app.
   static String get _dataBase =>
       kEnv == 'prod' ? 'https://duelseat-prod-data.web.app' : 'https://duelseat-dev-data.web.app';
+  /// En producción, primero el dominio propio con la caché de Cloudflare delante
+  /// (así un pico de visitas no agota la cuota gratuita de Hosting).
+  static List<String> get _bases => [
+        if (kEnv == 'prod') 'https://data.duelseat.com',
+        _dataBase,
+        _appBase,
+      ];
   static String get _appBase {
     if (kIsWeb) return Uri.base.origin;
     return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
@@ -133,7 +140,7 @@ class SunService {
   static Future<(String, double)?> _loadMeta() async {
     try {
       Map? m;
-      for (final base in [_dataBase, _appBase]) {
+      for (final base in _bases) {
         try {
           final res = await http.get(Uri.parse('$base/sun/latest.json')).timeout(const Duration(seconds: 8));
           if (res.statusCode != 200 || !res.body.trimLeft().startsWith('{')) continue;

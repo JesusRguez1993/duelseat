@@ -24,6 +24,13 @@ class CatalogService {
   /// no existe, desde la propia app (como antes).
   static String get _dataBase =>
       kEnv == 'prod' ? 'https://duelseat-prod-data.web.app' : 'https://duelseat-dev-data.web.app';
+  /// En producción, primero el dominio propio con la caché de Cloudflare delante
+  /// (así un pico de visitas no agota la cuota gratuita de Hosting).
+  static List<String> get _bases => [
+        if (kEnv == 'prod') 'https://data.duelseat.com',
+        _dataBase,
+        _appBase,
+      ];
   static String get _appBase {
     if (kIsWeb) return Uri.base.origin;
     return kEnv == 'prod' ? 'https://duelseat-prod.web.app' : 'https://duelseat-dev.web.app';
@@ -40,7 +47,7 @@ class CatalogService {
   static Future<_Meta?> _loadMeta() async {
     try {
       Map? m;
-      for (final base in [_dataBase, _appBase]) {
+      for (final base in _bases) {
         try {
           final res = await http
               .get(Uri.parse('$base/catalog/latest.json'))
