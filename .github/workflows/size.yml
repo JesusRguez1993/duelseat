@@ -1,0 +1,19 @@
+name: Medir peso de la web
+on: workflow_dispatch
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Medir
+        run: |
+          m(){ for enc in identity gzip br; do s=$(curl -s -o /dev/null -w "%{http_code} %{size_download}" -H "Accept-Encoding: $enc" "$1"); echo "$enc $s  $1"; done; }
+          A=https://app.duelseat.com; D=https://duelseat-prod-data.web.app
+          for f in index.html flutter_bootstrap.js main.dart.js main.dart.wasm main.dart.mjs manifest.json assets/AssetManifest.bin.json assets/FontManifest.json assets/fonts/MaterialIcons-Regular.otf assets/data/awards.json sw.js; do m "$A/$f"; done
+          curl -s $A/flutter_bootstrap.js | grep -oE 'canvasKitBaseUrl[^,]*|gstatic[^"]*' | head -3
+          curl -s $A/assets/AssetManifest.bin.json | head -c 1500; echo
+          C=$(curl -s $D/catalog/latest.json); echo "catalog meta: $(echo "$C" | head -c 400)"
+          S=$(curl -s $D/sun/latest.json); echo "sun meta: $(echo "$S" | head -c 400)"
+          R=$(echo "$C" | jq -r .release); T=$(echo "$C" | jq -r .tile); V=$(echo "$S" | jq -r '.version // .release'); TS=$(echo "$S" | jq -r '.tile // 0.02')
+          tot=0; for dx in -1 0 1; do for dy in -1 0 1; do x=$(python3 -c "import math;print(math.floor(-3.703/$T)+$dx)"); y=$(python3 -c "import math;print(math.floor(40.4168/$T)+$dy)"); for p in "" "ES/"; do s=$(curl -s -o /dev/null -w "%{http_code} %{size_download}" -H "Accept-Encoding: gzip" "$D/catalog/$R/t/$p${x}_$y.json"); echo "cat $p${x}_$y $s"; done; done; done
+          for dx in -1 0 1; do for dy in -1 0 1; do x=$(python3 -c "import math;print(math.floor(-3.703/$TS)+$dx)"); y=$(python3 -c "import math;print(math.floor(40.4168/$TS)+$dy)"); s=$(curl -s -o /dev/null -w "%{http_code} %{size_download}" -H "Accept-Encoding: gzip" "$D/sun/$V/t/${x}_$y.json"); echo "sun ${x}_$y $s"; done; done
+          m https://duelseat.com/
