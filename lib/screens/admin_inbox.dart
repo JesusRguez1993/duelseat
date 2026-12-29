@@ -448,3 +448,122 @@ class _AdminReportsTabState extends State<AdminReportsTab> {
     );
   }
 }
+
+/// Enlaces de socios (afiliados): se editan aquí y la app los usa al momento (affiliates/config).
+class AdminPartnersTab extends StatefulWidget {
+  const AdminPartnersTab({super.key});
+  @override
+  State<AdminPartnersTab> createState() => _AdminPartnersTabState();
+}
+
+class _AdminPartnersTabState extends State<AdminPartnersTab> {
+  static const _sections = [
+    ('delivery', 'Pedir a domicilio (ficha)', ['name', 'url'],
+        'url admite {q} (nombre del sitio) y {city} (ciudad). Vacío = Uber Eats y Just Eat sin código.'),
+    ('plans', 'Planes con amigos (Explorar)', ['title', 'subtitle', 'url', 'city'],
+        'city vacía = en todas las ciudades. Se ven hasta 4.'),
+    ('prizes', 'Premio de verdad (crear duelo)', ['title', 'subtitle', 'url'], 'Se ven hasta 3.'),
+  ];
+  static const _labels = {'name': 'Nombre', 'title': 'Título', 'subtitle': 'Detalle', 'url': 'Enlace', 'city': 'Ciudad'};
+
+  final _data = <String, List<Map<String, TextEditingController>>>{};
+  bool _loaded = false, _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    Map<String, dynamic> d = const {};
+    try {
+      d = (await Db.fs.collection('affiliates').doc('config').get()).data() ?? const {};
+    } catch (_) {}
+    for (final (key, _, fields, _) in _sections) {
+      _data[key] = [
+        for (final e in (d[key] as List? ?? const []))
+          if (e is Map) {for (final f in fields) f: TextEditingController(text: (e[f] ?? '').toString())},
+      ];
+    }
+    if (mounted) setState(() => _loaded = true);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await Db.fs.collection('affiliates').doc('config').set({
+        for (final (key, _, _, _) in _sections)
+          key: [
+            for (final row in _data[key]!)
+              if ((row['url']?.text ?? '').trim().isNotEmpty) {for (final e in row.entries) e.key: e.value.text.trim()},
+          ],
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guardado: ya se ve en la app.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo guardar: $e')));
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    return _wrap([
+      PanelCard(
+        title: 'Enlaces de socios',
+        subtitle: 'Pega aquí los enlaces con tu código de afiliado. Las filas sin enlace no se guardan.',
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: const Icon(Icons.save_rounded),
+            label: const Text('Guardar'),
+          ),
+        ),
+      ),
+      for (final (key, title, fields, help) in _sections)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(help, style: const TextStyle(fontSize: 12)),
+                for (final (i, row) in _data[key]!.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(children: [
+                            for (final f in fields)
+                              TextField(
+                                controller: row[f],
+                                decoration: InputDecoration(labelText: _labels[f], isDense: true),
+                              ),
+                          ]),
+                        ),
+                        IconButton(
+                          tooltip: 'Quitar',
+                          onPressed: () => setState(() => _data[key]!.removeAt(i)),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _data[key]!.add({for (final f in fields) f: TextEditingController()})),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Añadir'),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ]);
+  }
+}

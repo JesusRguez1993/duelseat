@@ -57,7 +57,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
   late final TabController _tabs = TabController(length: _tabNames.length, vsync: this);
   int _range = 30;
 
-  static const _tabNames = ['Resumen', 'Usuarios', 'Uso', 'Restaurantes', 'Ingresos', 'Datos', 'Web', 'Altas web', 'Prueba', 'Cambios', 'Denuncias'];
+  static const _tabNames = ['Resumen', 'Usuarios', 'Uso', 'Restaurantes', 'Ingresos', 'Datos', 'Web', 'Altas web', 'Prueba', 'Cambios', 'Denuncias', 'Socios'];
 
   @override
   void dispose() {
@@ -109,6 +109,7 @@ class _AdminMetricsScreenState extends State<AdminMetricsScreen> with SingleTick
               const AdminSignupsTab(),
               const AdminSuggestionsTab(),
               const AdminReportsTab(),
+              const AdminPartnersTab(),
             ],
           );
         },
