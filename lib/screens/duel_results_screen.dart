@@ -247,7 +247,7 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                     child: ExpansionTile(
                       leading: const Text('👀', style: TextStyle(fontSize: 22)),
                       title: Text(tr('Todas las notas, al descubierto'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(tr('Quién puso qué a cada sitio')),
+                      subtitle: Text(tr('Cada sitio con la nota que le puso cada uno')),
                       children: [_allNotes()],
                     ),
                   ),
@@ -466,47 +466,72 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
         subtitle: Text(text),
       );
 
-  /// Tabla sitios × personas con la nota de cada uno.
+  /// Todos los sitios con la nota de cada persona, de mejor a peor según los demás.
   Widget _allNotes() {
-    final people = d.memberIds;
-    String cell(String rid, String uid) {
-      final x = _ratings.where((r) => r.restaurantId == rid && r.uid == uid).firstOrNull;
-      return x == null ? '—' : fmtScore(x.average);
+    double score(Restaurant r) {
+      final o = _ratings.where((x) => x.restaurantId == r.id && x.uid != r.proposedBy).map((x) => x.average).whereType<double>().toList();
+      return o.isEmpty ? -1 : o.reduce((a, b) => a + b) / o.length;
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        columnSpacing: 16,
-        columns: [
-          DataColumn(label: Text(tr('Sitio'))),
-          for (final u in people) DataColumn(label: Text(_who(u)), numeric: true),
-        ],
-        rows: [
-          for (final r in _places)
-            DataRow(cells: [
-              DataCell(SizedBox(
-                width: 140,
-                child: Text('${r.name}\n${tr('de')} ${_who(r.proposedBy ?? '')}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              )),
-              for (final u in people)
-                DataCell(Text(cell(r.id, u),
-                    style: TextStyle(
-                        fontWeight: u == r.proposedBy ? FontWeight.w400 : FontWeight.w700,
-                        fontStyle: u == r.proposedBy ? FontStyle.italic : FontStyle.normal))),
-            ]),
-        ],
-      ),
+    final sorted = [..._places]..sort((a, b) => score(b).compareTo(score(a)));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Column(children: [for (final r in sorted) _placeVotes(r)]),
     );
   }
+
+  /// Explica en una línea cómo se decide quién gana.
+  String get _ruleText => d.winBy == 'all'
+      ? tr('Cuenta la media de todas las notas, también la que cada uno pone a sus propios sitios.')
+      : tr('Cuenta solo lo que opinan los demás: la nota que pones a tus propios sitios no suma.');
 
   Widget _ranking(DuelResults res) {
     const medals = ['🥇', '🥈', '🥉'];
     final order = res.ranking(d.winBy);
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Text('⚖️', style: TextStyle(fontSize: 18)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_ruleText, style: TextStyle(fontSize: 13, color: AppColors.muted))),
+              ],
+            ),
+          ),
+          for (var i = 0; i < order.length; i++)
+            Builder(builder: (context) {
+              final uid = order[i];
+              final s = res.scores[uid];
+              final mine = _places.where((r) => r.proposedBy == uid).toList();
+              return ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 30,
+                      child: Text(i < 3 ? medals[i] : '${i + 1}º', style: const TextStyle(fontSize: 20)),
+                    ),
+                    UserAvatar(uid: uid, name: d.alias(uid)),
+                  ],
+                ),
+                title: Text(_who(uid), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                  trf('Según los demás {0} · con su voto {1}', [fmtScore(s?.totalOthers), fmtScore(s?.totalAll)]),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: ScoreBadge(s?.total(d.winBy), big: true),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                children: [
+                  if (mine.isEmpty) Text(tr('No propuso sitios.')),
+                  for (final r in mine) _placeVotes(r),
+                ],
+              );
+            }),
           for (final uid in d.retiredIds)
             Opacity(
               opacity: 0.5,
@@ -516,28 +541,83 @@ class _DuelResultsScreenState extends State<DuelResultsScreen> {
                 subtitle: Text(tr('Se retiró: fuera de la clasificación')),
               ),
             ),
-          for (var i = 0; i < order.length; i++)
-            Builder(builder: (context) {
-              final uid = order[i];
-              final s = res.scores[uid];
-              return ListTile(
-                leading: Row(
-                  mainAxisSize: MainAxisSize.min,
+        ],
+      ),
+    );
+  }
+
+  /// Un sitio con la nota que le puso cada persona (la de quien lo propuso, marcada).
+  Widget _placeVotes(Restaurant r) {
+    final votes = _ratings.where((x) => x.restaurantId == r.id).toList();
+    final others = votes.where((x) => x.uid != r.proposedBy).map((x) => x.average).whereType<double>().toList();
+    final avg = others.isEmpty ? null : others.reduce((a, b) => a + b) / others.length;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.lavender,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 30,
-                      child: Text(i < 3 ? medals[i] : '${i + 1}º',
-                          style: const TextStyle(fontSize: 20)),
-                    ),
-                    UserAvatar(uid: uid, name: d.alias(uid)),
+                    Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text(trf('Lo propuso {0}', [_who(r.proposedBy ?? '')]),
+                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ],
                 ),
-                title: Text(d.alias(uid),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(trf('{0} sitios propuestos', [s?.restaurants ?? 0])),
-                trailing: ScoreBadge(s?.total(d.winBy), big: true),
-              );
-            }),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ScoreBadge(avg),
+                  Text(tr('los demás'), style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final u in d.memberIds)
+                Builder(builder: (context) {
+                  final v = votes.where((x) => x.uid == u).firstOrNull;
+                  final own = u == r.proposedBy;
+                  return Container(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                    decoration: BoxDecoration(
+                      color: own ? Colors.transparent : AppColors.surface,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: own ? AppColors.muted : AppColors.border, style: BorderStyle.solid),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        UserAvatar(uid: u, name: d.alias(u), radius: 11),
+                        const SizedBox(width: 6),
+                        Text(
+                          v == null ? '—' : fmtScore(v.average),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontStyle: own ? FontStyle.italic : FontStyle.normal,
+                            color: own ? AppColors.muted : AppColors.ink,
+                          ),
+                        ),
+                        if (own) Text(' ${tr('(suya)')}', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
         ],
       ),
     );

@@ -1088,4 +1088,12 @@ const Map<String, String> kEn = {
   'Bloqueado.': 'Blocked.',
   'Gracias, revisaremos la denuncia.': 'Thanks, we\'ll review the report.',
   'No se pudo guardar. Inténtalo de nuevo.': 'Couldn\'t save. Please try again.',
+  'Cuenta la media de todas las notas, también la que cada uno pone a sus propios sitios.': 'It counts the average of all scores, including the one each person gives their own places.',
+  'Cuenta solo lo que opinan los demás: la nota que pones a tus propios sitios no suma.': 'Only what the others think counts: the score you give your own places doesn\'t count.',
+  'Según los demás {0} · con su voto {1}': 'From the others {0} · with their vote {1}',
+  'No propuso sitios.': 'Didn\'t propose any places.',
+  'Lo propuso {0}': 'Proposed by {0}',
+  'los demás': 'the others',
+  '(suya)': '(own)',
+  'Cada sitio con la nota que le puso cada uno': 'Each place with the score everyone gave it',
 };
