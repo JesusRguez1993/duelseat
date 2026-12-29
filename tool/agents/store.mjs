@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { chromium, devices } from 'playwright';
 
-const URL = process.env.APP_URL || 'https://duelseat-dev.web.app/?shots=1';
+const URL = (process.env.APP_URL || 'https://duelseat-dev.web.app') + '/?shots=1';
 const base = (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '';
 const [local, domain] = base.split('@');
 fs.mkdirSync('store', { recursive: true });

@@ -9,6 +9,10 @@ on:
         description: "Solo estas pantallas (separadas por comas; vacío = todas)"
         required: false
         default: ""
+      app_url:
+        description: "Dirección de la app (vacío = app de prueba)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -58,6 +62,7 @@ jobs:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS || vars.ADMIN_EMAILS }}
           BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
           ONLY: ${{ inputs.only }}
+          APP_URL: ${{ inputs.app_url }}
         run: node store.mjs | tee store.txt; echo "::notice::$(tail -1 store.txt)"
       - name: Subir
         env:
