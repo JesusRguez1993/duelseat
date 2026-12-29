@@ -456,3 +456,28 @@ test('ataque: leer visitas o meter datos de más', async () => {
   await assertFails(addDoc(collection(anon(), 'webEvents'), pv({ email: 'a@b.c' })));
   await assertFails(addDoc(collection(anon(), 'webEvents'), pv({ t: 'otro' })));
 });
+
+// ------------------------------------------------------------ Bloquear y denunciar
+const report = (uid, extra = {}) => ({ uid, target: A, reason: 'spam', note: 'Me manda publicidad', status: 'pending', at: serverTimestamp(), ...extra });
+test('denuncias: cualquiera con sesión denuncia a otro usuario', async () => {
+  await assertSucceeds(addDoc(collection(db(B), 'reports'), report(B)));
+});
+test('ataque: denunciar en nombre de otro, a uno mismo o ya revisada', async () => {
+  await assertFails(addDoc(collection(db(B), 'reports'), report(C)));
+  await assertFails(addDoc(collection(db(B), 'reports'), report(B, { target: B })));
+  await assertFails(addDoc(collection(db(B), 'reports'), report(B, { status: 'reviewed' })));
+  await assertFails(addDoc(collection(db(B), 'reports'), report(B, { reason: 'odio' })));
+});
+test('ataque: leer denuncias sin ser administrador', async () => {
+  await assertFails(getDoc(doc(db(B), 'reports', 'x')));
+});
+test('bloqueo: quien te ha bloqueado no puede pedirte amistad ni dejarte avisos', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'users', 'frank', 'private', 'blocks'), { uids: [C] }));
+  const [u1, u2] = [C, 'frank'].sort();
+  await assertFails(setDoc(doc(db(C), 'friendships', `${u1}_${u2}`), { users: [u1, u2], requester: C, status: 'pending', createdAt: serverTimestamp() }));
+  await assertFails(addDoc(collection(db(C), 'users', 'frank', 'notifications'), { type: 'friend_request', title: 'Hola', body: '', link: '', from: C, read: false, at: serverTimestamp() }));
+});
+test('bloqueo: guardar tu propia lista de bloqueados', async () => {
+  await assertSucceeds(setDoc(doc(db(B), 'users', B, 'private', 'blocks'), { uids: [A] }, { merge: true }));
+  await assertFails(setDoc(doc(db(B), 'users', A, 'private', 'blocks'), { uids: [] }));
+});

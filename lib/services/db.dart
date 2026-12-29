@@ -581,6 +581,37 @@ class Db {
   }
 
   /// Rechazar, cancelar o eliminar amistad.
+  // ------------------------------------------------ Bloquear y denunciar
+  static DocumentReference<Map<String, dynamic>> get _blocksRef =>
+      fs.collection('users').doc(uid).collection('private').doc('blocks');
+
+  /// Personas que he bloqueado (no pueden enviarme solicitudes ni avisos).
+  static Stream<Set<String>> blockedStream() => _blocksRef
+      .snapshots()
+      .map((d) => {for (final u in (d.data()?['uids'] as List? ?? const [])) u.toString()});
+
+  /// Bloquea a [other]: deja de ser amigo (si lo era) y ya no puede escribirme.
+  static Future<void> blockUser(String other) async {
+    await _blocksRef.set({'uids': FieldValue.arrayUnion([other])}, SetOptions(merge: true));
+    try {
+      await fs.collection('friendships').doc(pairId(uid, other)).delete();
+    } catch (_) {}
+  }
+
+  static Future<void> unblockUser(String other) =>
+      _blocksRef.set({'uids': FieldValue.arrayRemove([other])}, SetOptions(merge: true));
+
+  /// Denuncia a un usuario (la revisa el administrador). reason: spam, offensive, impersonation, other.
+  static Future<void> reportUser(String other, String reason, String note) =>
+      fs.collection('reports').add({
+        'uid': uid,
+        'target': other,
+        'reason': reason,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+        'status': 'pending',
+        'at': FieldValue.serverTimestamp(),
+      });
+
   static Future<void> removeFriendship(String id) =>
       fs.collection('friendships').doc(id).delete();
 

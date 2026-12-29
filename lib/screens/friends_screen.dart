@@ -84,6 +84,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: tr('Bloquear o denunciar'),
+                              icon: const Icon(Icons.more_vert_rounded),
+                              onPressed: () => showBlockReport(context, f.otherUid, ''),
+                            ),
+                            IconButton(
                               tooltip: tr('Rechazar'),
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () => Db.removeFriendship(f.id),
@@ -273,6 +278,15 @@ void showFriendSheet(BuildContext context, Friendship f) {
                   icon: const Icon(Icons.person_remove_outlined),
                   label: Text(tr('Eliminar de amigos')),
                 ),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    showBlockReport(context, f.otherUid, name);
+                  },
+                  style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                  icon: const Icon(Icons.block_rounded, size: 18),
+                  label: Text(tr('Bloquear o denunciar')),
+                ),
               ],
             ),
           );
@@ -280,6 +294,86 @@ void showFriendSheet(BuildContext context, Friendship f) {
       ),
     ),
   );
+}
+
+/// "Bloquear o denunciar" a otra persona. Bloquear la quita de tus amigos y le impide
+/// enviarte solicitudes o avisos; la denuncia la revisa el equipo de DuelsEat.
+Future<void> showBlockReport(BuildContext context, String other, String name) async {
+  String? reason;
+  var block = true;
+  final note = TextEditingController();
+  final reasons = [
+    ('spam', tr('Spam o publicidad')),
+    ('offensive', tr('Contenido ofensivo o acoso')),
+    ('impersonation', tr('Se hace pasar por otra persona')),
+    ('other', tr('Otro motivo')),
+  ];
+  final done = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(name.isEmpty ? tr('Bloquear o denunciar') : trf('Bloquear o denunciar a {0}', [name])),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CheckboxListTile(
+                value: block,
+                onChanged: (v) => set(() => block = v ?? true),
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Bloquear')),
+                subtitle: Text(tr('Dejáis de ser amigos y no podrá enviarte solicitudes ni avisos.')),
+              ),
+              const SizedBox(height: 6),
+              Text(tr('Denunciar (opcional)'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              for (final (k, l) in reasons)
+                RadioListTile<String>(
+                  value: k,
+                  groupValue: reason,
+                  onChanged: (v) => set(() => reason = v),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(l),
+                ),
+              if (reason != null)
+                TextField(
+                  controller: note,
+                  maxLength: 500,
+                  maxLines: 3,
+                  decoration: InputDecoration(hintText: tr('Cuéntanos qué ha pasado (opcional)')),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(
+            onPressed: (block || reason != null) ? () => Navigator.pop(ctx, true) : null,
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            child: Text(tr('Confirmar')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (done != true) return;
+  try {
+    if (reason != null) await Db.reportUser(other, reason!, note.text);
+    if (block) await Db.blockUser(other);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text([
+          if (block) tr('Bloqueado.'),
+          if (reason != null) tr('Gracias, revisaremos la denuncia.'),
+        ].join(' ')),
+      ));
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No se pudo guardar. Inténtalo de nuevo.'))));
+    }
+  }
 }
 
 void openFriendSearch(BuildContext context) => Navigator.push(

@@ -331,6 +331,13 @@ class _RecoCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     Text([if (p.cuisine.isNotEmpty) tr(p.cuisine), fmtKm(rec.km)].join(' · ')),
+                    if (Awards.of(p.osmId).isNotEmpty)
+                      Text(
+                        Awards.of(p.osmId).map(Awards.short).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFFB03A2E), fontSize: 13, fontWeight: FontWeight.w800),
+                      ),
                     if (terrace != null)
                       Text(
                         trf('☀️ Terraza · {0}', [sunSummary(terrace!.intervals(DateTime.now()), DateTime.now()).$1]),
@@ -734,9 +741,11 @@ class _ExploreScreenState extends State<ExploreScreen> with _TasteListener {
                             showSelectedIcon: false,
                             style: const ButtonStyle(visualDensity: VisualDensity.compact),
                             segments: [
-                              ButtonSegment(value: 1, label: Text(tr('1,5 km'))),
-                              ButtonSegment(value: 2, label: Text(tr('3 km'))),
-                              ButtonSegment(value: 0, label: Text(tr('Sin límite'))),
+                              for (final (v, l) in [(1, tr('1,5 km')), (2, tr('3 km')), (0, tr('Sin límite'))])
+                                ButtonSegment(
+                                  value: v,
+                                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(l, maxLines: 1, softWrap: false)),
+                                ),
                             ],
                             selected: {_rings},
                             onSelectionChanged: (v) => setState(() {

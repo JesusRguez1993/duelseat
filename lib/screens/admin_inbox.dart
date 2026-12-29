@@ -354,3 +354,97 @@ class _AdminSuggestionsTabState extends State<AdminSuggestionsTab> {
     );
   }
 }
+
+/// Denuncias de usuarios ("Bloquear o denunciar").
+class AdminReportsTab extends StatefulWidget {
+  const AdminReportsTab({super.key});
+  @override
+  State<AdminReportsTab> createState() => _AdminReportsTabState();
+}
+
+class _AdminReportsTabState extends State<AdminReportsTab> {
+  String _status = 'pending';
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
+      Db.fs.collection('reports').orderBy('at', descending: true).limit(300).snapshots();
+
+  static const _reasons = {
+    'spam': 'Spam o publicidad',
+    'offensive': 'Ofensivo o acoso',
+    'impersonation': 'Suplantación',
+    'other': 'Otro motivo',
+  };
+
+  Future<void> _act(QueryDocumentSnapshot<Map<String, dynamic>> d, String status) async {
+    try {
+      await d.reference.update({'status': status, 'reviewedAt': FieldValue.serverTimestamp()});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo guardar: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _stream,
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('Sin acceso o error: ${snap.error}'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snap.data!.docs;
+        String st(Map<String, dynamic> d) => (d['status'] ?? 'pending').toString();
+        final counts = <String, int>{};
+        for (final d in docs) {
+          counts[st(d.data())] = (counts[st(d.data())] ?? 0) + 1;
+        }
+        final shown = docs.where((d) => st(d.data()) == _status).toList();
+        return _wrap([
+          PanelCard(
+            title: 'Denuncias de usuarios',
+            subtitle: 'Lo que la gente envía con "Bloquear o denunciar". Revisa el perfil denunciado y, si hace falta, escribe a la persona o borra su cuenta desde Firebase.',
+            child: _Filter(
+              options: const [('pending', 'Pendientes'), ('reviewed', 'Revisadas'), ('dismissed', 'Descartadas')],
+              value: _status,
+              counts: counts,
+              onChanged: (v) => setState(() => _status = v),
+            ),
+          ),
+          if (shown.isEmpty)
+            const EmptyState(emoji: '🛡️', title: 'Nada por aquí', message: 'Cuando alguien denuncie a otro usuario aparecerá aquí.', inList: true),
+          for (final d in shown)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FutureBuilder(
+                      future: Db.getProfile((d.data()['target'] ?? '').toString()),
+                      builder: (context, p) => Text(
+                        'Denunciado: ${p.data?.alias ?? '(sin perfil)'}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      ),
+                    ),
+                    Text('${_reasons[d.data()['reason']] ?? d.data()['reason']} · ${_when(d.data()['at'])}', style: const TextStyle(fontSize: 12)),
+                    SelectableText('Usuario: ${d.data()['target']} · Denuncia de: ${d.data()['uid']}', style: const TextStyle(fontSize: 11)),
+                    if ((d.data()['note'] ?? '').toString().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('“${d.data()['note']}”', style: const TextStyle(fontStyle: FontStyle.italic)),
+                      ),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, children: [
+                      if (_status != 'reviewed')
+                        FilledButton.icon(onPressed: () => _act(d, 'reviewed'), icon: const Icon(Icons.check_rounded), label: const Text('Revisada')),
+                      if (_status != 'dismissed')
+                        OutlinedButton.icon(onPressed: () => _act(d, 'dismissed'), icon: const Icon(Icons.close_rounded), label: const Text('Descartar')),
+                      if (_status != 'pending')
+                        TextButton(onPressed: () => _act(d, 'pending'), child: const Text('Volver a pendientes')),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}

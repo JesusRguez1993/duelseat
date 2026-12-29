@@ -114,6 +114,7 @@ service cloud.firestore {
         allow update: if signedIn() && me() == userId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
         allow create: if signedIn() && me() != userId
+          && !blockedBy(userId)
           && request.resource.data.from == me()
           && request.resource.data.read == false
           && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'link', 'from', 'read', 'at'])
@@ -146,6 +147,12 @@ service cloud.firestore {
         allow read, write: if signedIn() && me() == userId
           && exists(/databases/$(database)/documents/features/$(userId));
       }
+    }
+
+    // ¿Me ha bloqueado esta persona? (users/{u}/private/blocks.uids)
+    function blockedBy(u) {
+      return exists(/databases/$(database)/documents/users/$(u)/private/blocks)
+        && me() in get(/databases/$(database)/documents/users/$(u)/private/blocks).data.get('uids', []);
     }
 
     // ------------------------------------------------------------ Métricas
@@ -294,6 +301,24 @@ service cloud.firestore {
         && request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
 
+    // "Bloquear y denunciar" a un usuario: cualquiera con sesión verificada envía una denuncia;
+    // solo el administrador las lee y las marca como revisadas.
+    match /reports/{id} {
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['uid', 'target', 'reason', 'note', 'at', 'status'])
+        && request.resource.data.uid == me()
+        && shortStr(request.resource.data.target, 128) && request.resource.data.target.size() > 0
+        && request.resource.data.target != me()
+        && request.resource.data.reason in ['spam', 'offensive', 'impersonation', 'other']
+        && optStr(request.resource.data, 'note', 500)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+        && request.resource.data.status in ['pending', 'reviewed', 'dismissed'];
+    }
+
     // Correcciones aprobadas de fichas del catálogo: las lee la app para mostrarlas.
     match /placeFixes/{placeId} {
       allow read: if signedIn();
@@ -384,7 +409,8 @@ service cloud.firestore {
         && request.resource.data.requester == me()
         && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['users', 'requester', 'status', 'via', 'createdAt'])
-        && (!('via' in request.resource.data) || request.resource.data.via == 'invite');
+        && (!('via' in request.resource.data) || request.resource.data.via == 'invite')
+        && !blockedBy(request.resource.data.users[0] == me() ? request.resource.data.users[1] : request.resource.data.users[0]);
       allow update: if isParty()
         && resource.data.requester != me()
         && resource.data.status == 'pending'
