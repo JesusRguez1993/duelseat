@@ -12,6 +12,7 @@ import '../utils/legal.dart';
 import 'admin_metrics_screen.dart';
 import 'profile_edit_screen.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -126,6 +127,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             MaterialPageRoute(
                                 builder: (_) => ProfileEditScreen(initial: p)),
                           ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.school_outlined),
+                          title: Text(tr('Ver la guía')),
+                          onTap: () => Tutorial.open(context),
                         ),
                         ListTile(
                           leading: const Icon(Icons.logout),

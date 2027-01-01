@@ -99,6 +99,8 @@ if (okLoad && local && process.env.BOT1_PASSWORD) {
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.waitForTimeout(4000);
     await enableA11y();
+    // Guía de bienvenida (solo la primera vez): se salta.
+    await byText('Saltar').first().click({ timeout: 8000 }).catch(() => {});
     await see('Hola', 30000);
     await enableA11y();
   }, { noShot: true });

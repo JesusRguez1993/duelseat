@@ -14,6 +14,7 @@ import 'home_screen.dart';
 import 'my_restaurants_screen.dart';
 import 'stats_screen.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -71,6 +72,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (mounted) showSnack(context, trf('Solicitud de amistad enviada a {0} 👋', [p.alias]));
       }).catchError((_) {});
     }
+    // Guía de bienvenida: una vez por persona (nuevos y ya registrados).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Tutorial.maybeShow(context);
+    });
     final code = InviteLink.take();
     if (code != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
