@@ -127,3 +127,33 @@ table.doc { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 1
 table.doc th, table.doc td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.doc th { color: var(--aub); }
 .note { font-size: 14px; color: var(--muted); }
+
+/* Mapa del sol (/sol/) */
+.sol-head { padding: 36px 0 8px; }
+.sol-head h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 12px 0 8px; color: var(--aub); letter-spacing: -.8px; }
+.sol-head .lead { max-width: 680px; color: var(--muted); margin: 0; }
+.sol-wrap { padding: 14px 0 28px; }
+.sol-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.sol-city { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--aub); margin-right: 6px; }
+.sol-city select { font: inherit; font-weight: 600; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.chip { font: inherit; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; color: var(--aub); cursor: pointer; }
+.chip.on { background: var(--aub); color: #fff; border-color: var(--aub); }
+.sol-time { display: flex; align-items: center; gap: 14px; margin: 6px 0 12px; }
+.sol-time b { min-width: 118px; color: var(--aub); }
+.sol-time input { flex: 1; accent-color: #ffb020; }
+#sol-map { height: min(68vh, 640px); min-height: 380px; border-radius: var(--r); border: 1px solid var(--line); overflow: hidden; }
+.sol-status { margin: 10px 2px 0; font-weight: 600; color: var(--aub2); min-height: 1.6em; }
+.sol-cta { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+  background: var(--peach-soft); border-radius: var(--r); padding: 16px 20px; }
+.sol-pop b { display: block; font-size: 15px; color: var(--aub); }
+.sol-pop small { display: block; color: var(--muted); }
+.sol-sum { margin: 8px 0 6px; font-weight: 700; color: #4b3f55; }
+.sol-sum.on { color: #8a5a00; }
+.sol-bar { position: relative; height: 8px; border-radius: 4px; background: #e7e1ec; overflow: hidden; }
+.sol-bar i { position: absolute; top: 0; bottom: 0; background: #ffc23d; }
+.sol-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+.sol-eq { font-size: 13px; margin: 4px 0; }
+.sol-pop .btn { margin-top: 8px; color: #fff; display: inline-block; }
+.doc-narrow { max-width: 760px; }
+.doc-narrow .small, p.small { font-size: 14px; color: var(--muted); }

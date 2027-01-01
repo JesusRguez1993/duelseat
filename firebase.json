@@ -298,7 +298,7 @@
             },
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://fundingchoicesmessages.google.com; connect-src 'self' https://data.duelseat.com https://*.googleapis.com https://*.google.com https://*.doubleclick.net https://*.googlesyndication.com https://fundingchoicesmessages.google.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://*.doubleclick.net https://*.google.com https://*.googlesyndication.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+              "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://fundingchoicesmessages.google.com; connect-src 'self' https://data.duelseat.com https://duelseat-prod-data.web.app https://*.googleapis.com https://*.google.com https://*.doubleclick.net https://*.googlesyndication.com https://fundingchoicesmessages.google.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://*.doubleclick.net https://*.google.com https://*.googlesyndication.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
             },
             {
               "key": "Permissions-Policy",

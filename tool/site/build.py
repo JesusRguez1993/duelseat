@@ -50,6 +50,7 @@ HEAD = """<!DOCTYPE html>
   <a class="brand" href="/"><img src="/img/icon-192.png" alt="">DuelsEat</a>
   <nav class="links">
     <a href="/#como-funciona">Cómo funciona</a>
+    <a href="/sol/">Terrazas al sol</a>
     <a href="/guias/">Guías</a>
     <a href="/abrir-un-restaurante/">Para restaurantes</a>
     <a class="btn small" href="/#apuntarme">Apuntarme</a>
@@ -117,7 +118,7 @@ HOME = """
     <div class="feat"><div class="ico">⭐</div><h3>Puntúa por apartados</h3><p>Comida, atención, ambiente, calidad-precio, espera… Tú decides qué cuenta. Y cada visita queda guardada para ver si mejora o empeora.</p></div>
     <div class="feat"><div class="ico">❤️</div><h3>Listas con tu pareja</h3><p>Una lista compartida de sitios pendientes y visitados. Se acabó el "elige tú" a las diez de la noche.</p></div>
     <div class="feat"><div class="ico">⚔️</div><h3>Duelos entre amigos</h3><p>Cada uno propone un restaurante, todos puntúan a ciegas y la app decide quién gana. El último, paga.</p></div>
-    <div class="feat"><div class="ico">☀️</div><h3>Terrazas al sol</h3><p>Calculamos el sol y la sombra de cada terraza según los edificios de alrededor. Elige sol o sombra antes de salir.</p></div>
+    <div class="feat"><div class="ico">☀️</div><h3>Terrazas al sol</h3><p>Calculamos el sol y la sombra de cada terraza según los edificios de alrededor. Elige sol o sombra antes de salir. <a href="/sol/">Pruébalo en el mapa</a>.</p></div>
     <div class="feat"><div class="ico">🧭</div><h3>Recomendaciones que aciertan</h3><p>Sitios cerca de ti según lo que te ha gustado antes, sin reseñas compradas ni estrellas infladas.</p></div>
     <div class="feat"><div class="ico">🔒</div><h3>Tus datos son tuyos</h3><p>No vendemos datos personales. Las medias de la comunidad solo aparecen cuando hay al menos 5 personas.</p></div>
   </div>
@@ -850,6 +851,56 @@ if (!navigator.webdriver && !/bot|crawl|spider|lighthouse|headless/i.test(naviga
 """
 with open(os.path.join(OUT, "m.js"), "w", encoding="utf-8") as f:
     f.write(M_JS)
+
+
+# ------------------------------------------------------------ Mapa del sol
+SOL = f"""
+<section class="sol-head"><div class="wrap">
+  <span class="eyebrow" data-t="badge">☀️ Gratis y sin registro</span>
+  <h1 data-t="title">Terrazas al sol ahora</h1>
+  <p class="lead" data-t="lead">Todas las terrazas de la ciudad, con el sol y la sombra calculados según los edificios de alrededor. Mueve la hora para planear.</p>
+</div></section>
+<section class="sol-wrap"><div class="wrap" id="sol-app" data-data="https://data.{DOMAIN},https://duelseat-prod-data.web.app" data-app="{APP}">
+  <div class="sol-controls">
+    <label class="sol-city"><span data-t="city">Ciudad</span> <select id="sol-city" aria-label="Ciudad"></select></label>
+    <button class="chip on" data-day="0" data-t="today">Hoy</button>
+    <button class="chip" data-day="1" data-t="tomorrow">Mañana</button>
+    <button class="chip" id="sol-now" data-t="now">Ahora</button>
+    <button class="chip" id="sol-near" data-t="near">Cerca de mí</button>
+  </div>
+  <div class="sol-time"><b id="sol-label">Hoy</b><input id="sol-time" type="range" min="420" max="1320" step="15" aria-label="Hora"></div>
+  <div id="sol-map" role="application" aria-label="Mapa de terrazas"></div>
+  <p id="sol-status" class="sol-status" aria-live="polite"></p>
+  <div class="sol-cta"><span data-t="cta">¿Quieres saber qué terraza prefieren tus amigos? Prueba DuelsEat, es gratis.</span>
+    <a class="btn peach" href="{APP}" data-t="ctaBtn">Abrir la app</a></div>
+</div></section>
+<section><div class="wrap doc-narrow">
+  <h2 data-t="how">¿Cómo se calcula?</h2>
+  <div data-lang="en" hidden>
+  <p>For each terrace we compute its <b>horizon</b>: how high the surrounding buildings rise in all 360 directions, using the
+  footprint and number of floors of every building in Spain's <b>Cadastre</b>. Your browser then works out where the sun is at
+  each moment (NOAA algorithm) and compares it with that horizon. If the sun is above the rooftops, there's sun.</p>
+  <p>Madrid terraces come from the City Council's official census (with umbrellas, awnings and heaters); Barcelona from its open
+  data; the rest of Spain from OpenStreetMap. Clouds, open awnings and most trees are not taken into account yet. The Basque
+  Country and Navarre have their own cadastre and are not included yet.</p>
+  </div>
+  <div data-lang="es">
+  <p>Para cada terraza calculamos su <b>horizonte</b>: la altura de los edificios que la rodean en las 360 direcciones,
+  a partir de la huella y las plantas de cada edificio del <b>Catastro</b>. Después, tu navegador calcula dónde está el sol
+  en cada momento (algoritmo de la NOAA) y lo compara con ese horizonte. Si el sol queda por encima de los edificios, hay sol.</p>
+  <p>Las terrazas de Madrid salen del censo oficial del Ayuntamiento (con sombrillas, toldos y estufas); las de Barcelona, de sus
+  datos abiertos, y en el resto de España, de OpenStreetMap. No tenemos en cuenta nubes, toldos abiertos ni, de momento, todos los árboles. País Vasco y Navarra tienen
+  catastro propio y aún no están.</p>
+  </div>
+  <p class="small">Datos: Dirección General del Catastro, Ayuntamiento de Madrid y Ajuntament de Barcelona (datos abiertos), © colaboradores de OpenStreetMap.
+  Mapa: © colaboradores de OpenStreetMap. <a href="/guias/terrazas-al-sol.html">Guía: cómo encontrar terrazas al sol</a>.</p>
+</div></section>
+<script src="/vendor/leaflet/leaflet.js" defer></script>
+<script src="/sol.js" defer></script>
+"""
+page("sol/index.html", "Terrazas al sol ahora: mapa en directo · DuelsEat",
+     "Mapa gratuito de terrazas con sol o sombra en Madrid y el resto de España, calculado con los edificios del Catastro. Mueve la hora y planea.",
+     SOL, extra='<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">')
 
 # ------------------------------------------------------------- Para Google
 with open(os.path.join(OUT, "robots.txt"), "w") as f:
