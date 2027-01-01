@@ -143,6 +143,12 @@ class _TourOverlayState extends State<_TourOverlay> {
 
   void _locate() {
     if (!mounted || _skippedMsg) return;
+    // Si ha tocado la pestaña de verdad (p. ej. con el lector de pantalla), se avanza.
+    if (_step.onTap != null && _i + 1 < _steps.length && homeTab.value == _steps[_i + 1].tab
+        && homeTab.value != _step.tab) {
+      _next();
+      return;
+    }
     if (homeTab.value != _step.tab) homeTab.value = _step.tab;
     final box = _step.target().currentContext?.findRenderObject();
     Rect? r;
