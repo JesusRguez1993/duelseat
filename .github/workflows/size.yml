@@ -1,12 +1,11 @@
-name: Medir peso de la web
+name: Comprobar web pública
 on: workflow_dispatch
 jobs:
-  size:
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Comprobar caché
+      - name: ads.txt y redirecciones
         run: |
-          h(){ echo "== $1"; curl -s -o /dev/null -D - -H "Accept-Encoding: br" "$1" | grep -iE "^HTTP|cf-cache-status|^server:|content-length|cache-control|access-control" ; }
-          for u in https://app.duelseat.com/ https://app.duelseat.com/main.dart.js https://app.duelseat.com/main.dart.js https://app.duelseat.com/.well-known/assetlinks.json https://app.duelseat.com/flutter_bootstrap.js https://data.duelseat.com/catalog/latest.json https://duelseat-prod-data.web.app/catalog/latest.json; do h "$u"; done
-          curl -s https://app.duelseat.com/.well-known/assetlinks.json | head -c 200; echo
-          C=$(curl -s https://duelseat-prod-data.web.app/catalog/latest.json | jq -r .release); for i in 1 2; do h "https://data.duelseat.com/catalog/$C/t/-186_2020.json"; done
+          for u in https://duelseat.com/ads.txt https://www.duelseat.com/ads.txt http://duelseat.com/ads.txt https://duelseat.com/ https://www.duelseat.com/ http://duelseat.com/ https://duelseat.com/index.html https://duelseat.com/guias/ https://duelseat.com/guias https://duelseat-web.web.app/ads.txt; do
+            echo "== $u"; curl -s -o /tmp/b -D - "$u" | grep -iE "^HTTP|^location|^server|cf-cache"; head -c 120 /tmp/b; echo; done
+          curl -s https://duelseat.com/sitemap.xml | head -40
