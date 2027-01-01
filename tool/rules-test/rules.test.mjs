@@ -76,7 +76,7 @@ test('ataque: cambiar el perfil de otro', async () => {
 // Como la app: perfil e índice en el mismo lote.
 const saveAlias = (uid, alias, oldKey) => {
   const d = db(uid);
-  const key = alias.toLowerCase().trim().replace(/^@+/, '').replace(/\//g, '_');
+  const key = alias.replace(/[A-Z]/g, (c) => c.toLowerCase()).trim().replace(/^@+/, '').replace(/\//g, '_');
   const batch = writeBatch(d);
   batch.set(doc(d, 'users', uid), profile(alias, { aliasLower: key }), { merge: true });
   batch.set(doc(d, 'aliasIndex', key), { uid });
@@ -498,22 +498,13 @@ test('socios: cualquiera lee la configuración; solo el administrador la cambia'
   await assertFails(setDoc(doc(db(B), 'affiliates', 'config'), { delivery: [] }));
 });
 
-// Diagnóstico temporal: cómo pasan las reglas a minúsculas las letras no ASCII (Å, Ñ, É).
-test('diagnóstico: alias con letras no ASCII', async () => {
-  for (const [label, lower] of [
-    ['unicode', (s) => s.toLowerCase()],
-    ['ascii', (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase())],
-  ]) {
-    await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'users', C)); });
-    const alias = 'Mikael Ågren Bayat';
-    const key = lower(alias);
-    const d = db(C);
-    const batch = writeBatch(d);
-    batch.set(doc(d, 'users', C), profile(alias, { aliasLower: key }), { merge: true });
-    batch.set(doc(d, 'aliasIndex', key), { uid: C });
-    let ok = true;
-    try { await batch.commit(); } catch { ok = false; }
-    console.log(`DIAG-ALIAS ${label}: ${ok ? 'PASA' : 'RECHAZADO'}`);
-    await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'aliasIndex', key)); });
-  }
+test('alias: con letras no ASCII ("Mikael Ågren"), como lo guarda la app', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'users', C)); });
+  const alias = 'Mikael Ågren Bayat';
+  const key = alias.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  const d = db(C);
+  const batch = writeBatch(d);
+  batch.set(doc(d, 'users', C), profile(alias, { aliasLower: key }), { merge: true });
+  batch.set(doc(d, 'aliasIndex', key), { uid: C });
+  await assertSucceeds(batch.commit());
 });

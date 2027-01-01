@@ -136,9 +136,14 @@ class Db {
   }
 
   /// Alias en minúsculas, sin "@" delante ni barras (vale como id de documento).
-  /// Las reglas de Firestore calculan lo mismo (aliasKeyOf).
-  static String aliasKey(String alias) =>
-      alias.toLowerCase().trim().replaceFirst(RegExp(r'^@+'), '').replaceAll('/', '_');
+  /// Las reglas de Firestore calculan lo mismo (aliasKeyOf), y su lower() solo pasa a
+  /// minúsculas las letras sin acento (A-Z): "Å", "Ñ" o "É" se quedan como están. Aquí se
+  /// hace igual; si no, un alias como "Mikael Ågren" no se podía guardar.
+  static String aliasKey(String alias) => alias
+      .replaceAllMapped(RegExp('[A-Z]'), (m) => m[0]!.toLowerCase())
+      .trim()
+      .replaceFirst(RegExp(r'^@+'), '')
+      .replaceAll('/', '_');
 
   /// Palabras que nadie puede usar como alias (las mismas que en las reglas).
   static const reservedAliases = {
@@ -451,8 +456,16 @@ class Db {
     if (q.length < 2) return const [];
     final me = uid;
     final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(q);
-    final idx = await fs.collection(isEmail ? 'emailIndex' : 'aliasIndex').doc(isEmail ? q : aliasKey(q)).get();
-    final other = idx.data()?['uid'] as String?;
+    String? other;
+    if (isEmail) {
+      other = (await fs.collection('emailIndex').doc(q).get()).data()?['uid'] as String?;
+    } else {
+      // Tal cual lo escribe (respeta "Å", "Ñ"...) y, si no aparece, todo en minúsculas.
+      for (final key in {aliasKey(raw), aliasKey(q)}) {
+        other = (await fs.collection('aliasIndex').doc(key).get()).data()?['uid'] as String?;
+        if (other != null) break;
+      }
+    }
     if (other == null || other == me) return const [];
     final p = await getProfile(other);
     return p == null ? const [] : [p];

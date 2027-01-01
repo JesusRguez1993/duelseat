@@ -42,7 +42,8 @@
 <body>
   <div id="splash" role="status" aria-label="Cargando DuelsEat">
     <div class="name">Duels<span>Eat</span></div>
-    <div class="tag">¿Quién elige mejor dónde comer?</div>
+    <div class="tag" id="splash-tag">¿Quién elige mejor dónde comer?</div>
+    <script>if(!/^es/i.test(navigator.language||"es")){var t=document.getElementById("splash-tag");if(t)t.textContent="Who picks the best place to eat?";}</script>
     <svg viewBox="0 0 120 130" aria-hidden="true">
       <g class="spark" stroke="#6FD6B8" stroke-width="5" stroke-linecap="round">
         <path d="M60 4 V-8 M46 8 L38 -2 M74 8 L82 -2 M44 20 H34 M76 20 H86"/>

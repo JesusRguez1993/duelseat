@@ -104,7 +104,6 @@ jobs:
             "cd tool/rules-test && node --test rules.test.mjs" > rules.txt 2>&1 \
             || { grep -E "not ok|Error|error" rules.txt | head -30 | sed 's/^/::error::/'; tail -60 rules.txt; exit 1; }
           grep -E "^# (pass|fail)" rules.txt | sed 's/^/::notice::Reglas /'
-          grep -E "DIAG-" rules.txt || true
       - name: Deploy a Firebase (duelseat-dev)
         env:
           SA: ${{ secrets.FIREBASE_SA_DEV }}
