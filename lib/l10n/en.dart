@@ -649,6 +649,7 @@ const Map<String, String> kEn = {
   'En tu perfil tienes esta guía ("Ver la guía") para repasarla cuando quieras. ¡A comer!': 'Your profile has this guide ("See the guide") whenever you want it again. Let\'s eat!',
   'Toca el botón 👆': 'Tap the button 👆',
   'Entendido': 'Got it',
+  'Botón resaltado': 'Highlighted button',
   'Vegetariana': 'Vegetarian',
   'Venezolana': 'Venezuelan',
   'Ver en el mapa': 'See on the map',

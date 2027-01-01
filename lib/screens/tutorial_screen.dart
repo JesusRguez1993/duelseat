@@ -247,7 +247,8 @@ class _TourOverlayState extends State<_TourOverlay> {
 
     return Material(
       type: MaterialType.transparency,
-      child: Stack(children: [
+      // Con lector de pantalla solo se "ve" la guía, no la app de debajo.
+      child: BlockSemantics(child: Stack(children: [
         // Velo oscuro con un hueco en el botón. Los toques fuera del hueco no hacen nada.
         Positioned.fill(
           child: GestureDetector(
@@ -259,8 +260,14 @@ class _TourOverlayState extends State<_TourOverlay> {
           ),
         ),
         if (hole != null) Positioned.fromRect(rect: hole, child: const IgnorePointer(child: _Pulse())),
+        // El hueco como botón accesible (lector de pantalla). No captura toques normales.
+        if (hole != null && needsTap)
+          Positioned.fromRect(
+            rect: hole,
+            child: Semantics(button: true, label: tr('Botón resaltado'), onTap: _tapHole, child: const SizedBox.expand()),
+          ),
         Positioned(left: left, top: top, bottom: bottom, width: width, child: bubble),
-      ]),
+      ])),
     );
   }
 }

@@ -91,7 +91,7 @@ if (TOUR) {
     done.push(`tour-${i}`);
     try {
       if (taps[i]) {
-        const b = page.getByRole('button', { name: taps[i], exact: true }).last();
+        const b = page.getByRole('button', { name: 'Botón resaltado' }).first();
         const box = await b.boundingBox();
         console.log(`paso ${i}: pulso ${taps[i]} en ${Math.round(box.x)},${Math.round(box.y)}`);
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
