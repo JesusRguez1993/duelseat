@@ -4,7 +4,9 @@
 import fs from 'node:fs';
 import { chromium, devices } from 'playwright';
 
-const URL = (process.env.APP_URL || 'https://duelseat-dev.web.app') + '/?shots=1';
+// TOUR=1: capturas de la guía interactiva (sin ?shots=1, que la desactiva).
+const TOUR = process.env.TOUR === '1';
+const URL = (process.env.APP_URL || 'https://duelseat-dev.web.app') + (TOUR ? '/' : '/?shots=1');
 const base = (process.env.ADMIN_EMAILS || '').split(/[,\s]+/)[0] || '';
 const [local, domain] = base.split('@');
 fs.mkdirSync('store', { recursive: true });
@@ -78,6 +80,29 @@ await wait(5000);
 await enableA11y();
 await byText('Hola').waitFor({ timeout: 30000 });
 await wait(3000);
+
+if (TOUR) {
+  // Pasos de la guía: en los de "Toca X" se pulsa la pestaña resaltada; en el resto, "Siguiente".
+  const taps = { 3: 'Duelos', 5: 'Mis sitios', 7: 'Amigos', 9: 'Inicio' };
+  await wait(2500);
+  for (let i = 1; i <= 10; i++) {
+    await wait(1500);
+    await page.screenshot({ path: `store/tour-${String(i).padStart(2, '0')}.png` });
+    done.push(`tour-${i}`);
+    try {
+      if (taps[i]) {
+        const b = page.getByRole('button', { name: new RegExp(`^${taps[i]}`) }).last();
+        const box = await b.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      } else if (i < 10) {
+        await page.getByRole('button', { name: 'Siguiente' }).first().click({ timeout: 8000 });
+      }
+    } catch (e) { console.log(`❌ paso ${i}: ${String(e.message || e).split('\n')[0]}`); }
+  }
+  console.log(`Capturas: ${done.length}`);
+  await browser.close();
+  process.exit(0);
+}
 
 await wait(6000);
 await step('Inicio', async () => { await nav('Duelos'); await nav('Inicio'); await wait(6000); await shot('01-inicio'); });

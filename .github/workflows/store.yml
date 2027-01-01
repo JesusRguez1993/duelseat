@@ -13,6 +13,10 @@ on:
         description: "Dirección de la app (vacío = app de prueba)"
         required: false
         default: ""
+      tour:
+        description: "Capturas de la guía interactiva en lugar de la ficha"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -63,6 +67,7 @@ jobs:
           BOT1_PASSWORD: ${{ secrets.BOT1_PASSWORD }}
           ONLY: ${{ inputs.only }}
           APP_URL: ${{ inputs.app_url }}
+          TOUR: ${{ inputs.tour && '1' || '' }}
         run: node store.mjs | tee store.txt; echo "::notice::$(tail -1 store.txt)"
       - name: Subir
         env:
