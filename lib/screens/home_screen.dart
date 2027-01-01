@@ -32,6 +32,7 @@ import 'my_restaurant_actions.dart';
 import 'profile_screen.dart';
 import 'shared_list_screen.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 /// Inicio: buscador, resumen breve, reservas, Terrazas y Duelos a la vista y un único
 /// "Cerca de ti". La primera vez, una sola pregunta para empezar.
@@ -192,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Expanded(
                               child: _BigTile(
+                                key: TourKeys.terraces,
                                 emoji: '☀️',
                                 title: tr('Terrazas al sol'),
                                 text: tr('¿Dónde da el sol ahora?'),
@@ -320,7 +322,7 @@ class _Header extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _TopButtons(profile: profile, friendRequests: friendRequests),
+                  _TopButtons(profile: profile, friendRequests: friendRequests, tour: true),
                   const SizedBox(height: 16),
                   Text(
                     alias.isEmpty ? tr('Hola') : trf('Hola, {0}', [alias]),
@@ -333,7 +335,7 @@ class _Header extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   // Buscar cualquier sitio "sin más": ver su ficha y su Media DuelsEat.
-                  Material(
+                  KeyedSubtree(key: TourKeys.search, child: Material(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
                     child: InkWell(
@@ -354,7 +356,7 @@ class _Header extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -369,14 +371,16 @@ class _Header extends StatelessWidget {
 class _TopButtons extends StatelessWidget {
   final UserProfile? profile;
   final Stream<List<Friendship>> friendRequests;
-  const _TopButtons({required this.profile, required this.friendRequests});
+  /// Solo la cabecera de Inicio lleva la clave de la guía (la barra fija es una copia).
+  final bool tour;
+  const _TopButtons({required this.profile, required this.friendRequests, this.tour = false});
 
   @override
   Widget build(BuildContext context) {
     final alias = profile?.alias ?? '';
     return Row(
       children: [
-        Tooltip(
+        KeyedSubtree(key: tour ? TourKeys.avatar : null, child: Tooltip(
           message: tr('Mi perfil'),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -387,7 +391,7 @@ class _TopButtons extends StatelessWidget {
               child: ProfileAvatar(profile: profile, name: alias, radius: 21),
             ),
           ),
-        ),
+        )),
         const SizedBox(width: 10),
         Image.asset('assets/brand/logo.png', width: 36, height: 36),
         const Spacer(),
@@ -493,6 +497,7 @@ class _BigTile extends StatelessWidget {
   final String? badge;
   final VoidCallback onTap;
   const _BigTile({
+    super.key,
     required this.emoji,
     required this.title,
     required this.text,

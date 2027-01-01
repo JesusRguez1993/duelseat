@@ -152,6 +152,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final item = _items[i];
     final selected = i == _index;
     return Semantics(
+      key: TourKeys.nav[i],
       selected: selected,
       button: true,
       label: tr(item.label),

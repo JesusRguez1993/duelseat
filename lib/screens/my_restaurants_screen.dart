@@ -17,6 +17,7 @@ import 'duplicates_screen.dart';
 import 'visit_inbox_screen.dart';
 import 'my_restaurant_actions.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 /// Mis sitios: Quiero ir · Visitados · Favoritos · Listas compartidas.
 /// Un sitio puede estar a la vez en varios (p. ej. visitado y "quiero volver").
@@ -211,6 +212,7 @@ class _PlacesTabState extends State<_PlacesTab> with AutomaticKeepAliveClientMix
     final places = widget.places;
     final fab = switch (widget.kind) {
       _Kind.want => FloatingActionButton.extended(
+          key: TourKeys.wantFab,
           heroTag: null,
           onPressed: () => addMyRestaurant(context, visited: false),
           icon: const Icon(Icons.bookmark_add_outlined),

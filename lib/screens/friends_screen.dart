@@ -16,6 +16,7 @@ import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'duel_create_screen.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 /// Pestaña Amigos: solicitudes recibidas, enviadas y lista de amigos.
 class FriendsScreen extends StatefulWidget {
@@ -33,6 +34,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Amigos'))),
       floatingActionButton: FloatingActionButton.extended(
+        key: TourKeys.friendFab,
         heroTag: 'fab-friends',
         onPressed: () => openFriendSearch(context),
         icon: const Icon(Icons.person_add_alt_1_rounded),

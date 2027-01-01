@@ -11,6 +11,7 @@ import 'duel_express.dart';
 import 'duel_screen.dart';
 import 'join_flow.dart';
 import '../l10n/i18n.dart';
+import 'tutorial_screen.dart';
 
 class DuelsScreen extends StatefulWidget {
   const DuelsScreen({super.key});
@@ -89,6 +90,7 @@ class _DuelsScreenState extends State<DuelsScreen> {
                     ),
             ),
             FloatingActionButton.extended(
+              key: TourKeys.duelFab,
               heroTag: 'fab-duels',
               onPressed: () => setState(() => _fabOpen = !_fabOpen),
               icon: AnimatedRotation(
