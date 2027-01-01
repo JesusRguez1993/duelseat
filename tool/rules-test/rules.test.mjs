@@ -497,3 +497,23 @@ test('socios: cualquiera lee la configuración; solo el administrador la cambia'
   await assertSucceeds(getDoc(doc(anon(), 'affiliates', 'config')));
   await assertFails(setDoc(doc(db(B), 'affiliates', 'config'), { delivery: [] }));
 });
+
+// Diagnóstico temporal: cómo pasan las reglas a minúsculas las letras no ASCII (Å, Ñ, É).
+test('diagnóstico: alias con letras no ASCII', async () => {
+  for (const [label, lower] of [
+    ['unicode', (s) => s.toLowerCase()],
+    ['ascii', (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase())],
+  ]) {
+    await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'users', C)); });
+    const alias = 'Mikael Ågren Bayat';
+    const key = lower(alias);
+    const d = db(C);
+    const batch = writeBatch(d);
+    batch.set(doc(d, 'users', C), profile(alias, { aliasLower: key }), { merge: true });
+    batch.set(doc(d, 'aliasIndex', key), { uid: C });
+    let ok = true;
+    try { await batch.commit(); } catch { ok = false; }
+    console.log(`DIAG-ALIAS ${label}: ${ok ? 'PASA' : 'RECHAZADO'}`);
+    await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore(), 'aliasIndex', key)); });
+  }
+});
