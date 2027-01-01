@@ -91,8 +91,9 @@ if (TOUR) {
     done.push(`tour-${i}`);
     try {
       if (taps[i]) {
-        const b = page.getByRole('button', { name: new RegExp(`^${taps[i]}`) }).last();
+        const b = page.getByRole('button', { name: taps[i], exact: true }).last();
         const box = await b.boundingBox();
+        console.log(`paso ${i}: pulso ${taps[i]} en ${Math.round(box.x)},${Math.round(box.y)}`);
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       } else if (i < 10) {
         await page.getByRole('button', { name: 'Siguiente' }).first().click({ timeout: 8000 });
