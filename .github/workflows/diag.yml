@@ -1,0 +1,23 @@
+name: Diagnóstico de perfiles (solo lectura)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - working-directory: tool/migrate
+        run: npm ci --no-audit --no-fund --silent
+      - name: Diagnóstico
+        working-directory: tool/migrate
+        env:
+          SA_PROD: ${{ secrets.FIREBASE_SA_DATA_PROD || secrets.FIREBASE_SA_PROD }}
+        run: |
+          printf '%s' "$SA_PROD" > "$RUNNER_TEMP/prod.json"
+          SA_PROD_FILE="$RUNNER_TEMP/prod.json" node diag-profiles.mjs
+          rm -f "$RUNNER_TEMP/prod.json"
