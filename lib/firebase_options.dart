@@ -27,7 +27,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions _prodWeb = FirebaseOptions(
     apiKey: 'AIzaSyCQdf3A857rNfEi5ErO2WCc21FYV68AhiE',
-    authDomain: 'duelseat-prod.firebaseapp.com',
+    // Dominio propio: así el inicio de sesión con Google muestra "app.duelseat.com" y no
+    // "duelseat-prod.firebaseapp.com". Necesita https://app.duelseat.com/__/auth/handler
+    // entre los URI de redirección del cliente OAuth (Google Cloud Console), ya añadido.
+    authDomain: 'app.duelseat.com',
     projectId: 'duelseat-prod',
     storageBucket: 'duelseat-prod.firebasestorage.app',
     messagingSenderId: '696893763914',
